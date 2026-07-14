@@ -1,0 +1,70 @@
+"""Single-round orchestration: container -> header -> scan -> listeners -> outcome."""
+from pathlib import Path
+
+from .container import decompress_stream, read_header_magic
+from .errors import EndOfStream, StreamError
+from .events import (
+    RoundState, read_atk_op_swap, read_defuser_timer, read_match_feedback,
+    read_player, read_spawn, read_time,
+)
+from .header import player_index_by_username, read_header
+from .scan import census, scan
+from .serialize import round_to_dict
+from .stream import ByteReader
+
+PATTERNS = [
+    ("player", bytes.fromhex("2207949bdc"), read_player),
+    ("atk_op_swap", bytes.fromhex("22a9260be4"), read_atk_op_swap),
+    ("spawn", bytes.fromhex("af9899ca"), read_spawn),
+    ("time", bytes.fromhex("1f07efc9"), read_time),
+    ("match_feedback", bytes.fromhex("5934e58b04"), read_match_feedback),
+    ("defuser_timer", bytes.fromhex("22a9c858d9"), read_defuser_timer),
+]
+
+
+def derive_round_outcome(st: RoundState) -> None:
+    # time.go:46 roundEnd, Y9S4+ path only. Won comes from starting scores;
+    # winCondition is only ever set by defuser events on these versions.
+    t0, t1 = st.header.teams
+    team0_won = t0.starting_score < t0.score
+    t0.won = team0_won
+    t1.won = not team0_won
+    planter = -1
+    for u in st.match_feedback:
+        if u.type == "DefuserPlantComplete":
+            planter = player_index_by_username(st.header, u.username)
+        elif u.type == "DefuserDisableComplete":
+            i = player_index_by_username(st.header, u.username)
+            if i > -1:
+                ti = st.header.players[i].team_index
+                st.header.teams[ti].won = True
+                st.header.teams[ti].win_condition = "DisabledDefuser"
+            return
+    if planter > -1:
+        ti = st.header.players[planter].team_index
+        st.header.teams[ti].won = True
+        st.header.teams[ti].win_condition = "DefusedBomb"
+
+
+def parse_round(path: str | Path, strict: bool = True) -> dict:
+    data = Path(path).read_bytes()
+    r = ByteReader(data)
+    read_header_magic(r)
+    header = read_header(r)
+    stream, sections = decompress_stream(data, r.offset)
+    hits = scan(stream, [sig for _, sig, _ in PATTERNS])
+    st = RoundState(header=header)
+    errors: list[dict] = []
+    for h in hits:
+        name, _, listener = PATTERNS[h.pattern_index]
+        try:
+            listener(ByteReader(stream, h.offset), st)
+        except EndOfStream:
+            break  # benign near stream end; mirrors Go's Ok(io.EOF)
+        except StreamError as e:
+            if strict:
+                raise
+            errors.append({"listener": name, "offset": h.offset, "error": str(e)})
+    derive_round_outcome(st)
+    names = [n for n, _, _ in PATTERNS]
+    return round_to_dict(st, census(hits, names, len(stream), sections), errors)

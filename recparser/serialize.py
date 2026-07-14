@@ -1,0 +1,91 @@
+"""RoundState -> r6-dissect-parity JSON dict. Field names and omit-empty
+behavior mirror the Go struct tags exactly (the differential eval depends on
+byte-identical key names)."""
+from .events import MatchUpdate, RoundState
+from .header import HeaderPlayer
+from .ids import gamemode_name, map_name, matchtype_name, operator_name
+
+MATCH_UPDATE_TYPE_IDS = {
+    "Kill": 0, "Death": 1, "DefuserPlantStart": 2, "DefuserPlantComplete": 3,
+    "DefuserDisableStart": 4, "DefuserDisableComplete": 5, "LocateObjective": 6,
+    "OperatorSwap": 7, "Battleye": 8, "PlayerLeave": 9, "Other": 10,
+}
+
+
+def _player_to_dict(p: HeaderPlayer) -> dict:
+    d: dict = {}
+    if p.id:
+        d["id"] = p.id
+    if p.profile_id:
+        d["profileID"] = p.profile_id
+    d["username"] = p.username
+    d["teamIndex"] = p.team_index
+    d["operator"] = {"name": operator_name(p.operator), "id": p.operator}
+    if p.hero_name:
+        d["heroName"] = p.hero_name
+    d["alliance"] = p.alliance
+    if p.role_image:
+        d["roleImage"] = p.role_image
+    if p.role_name:
+        d["roleName"] = p.role_name
+    if p.role_portrait:
+        d["rolePortrait"] = p.role_portrait
+    if p.spawn:
+        d["spawn"] = p.spawn
+    return d
+
+
+def _update_to_dict(u: MatchUpdate) -> dict:
+    d: dict = {"type": {"name": u.type, "id": MATCH_UPDATE_TYPE_IDS[u.type]}}
+    if u.username:
+        d["username"] = u.username
+    if u.target:
+        d["target"] = u.target
+    if u.headshot is not None:
+        d["headshot"] = u.headshot
+    d["time"] = u.time
+    d["timeInSeconds"] = u.time_in_seconds
+    if u.operator:
+        d["operator"] = {"name": operator_name(u.operator), "id": u.operator}
+    return d
+
+
+def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
+    h = st.header
+    teams = []
+    for t in h.teams:
+        td: dict = {"name": t.name, "startingScore": t.starting_score,
+                    "score": t.score, "won": t.won}
+        if t.win_condition:
+            td["winCondition"] = t.win_condition
+        if t.role:
+            td["role"] = t.role
+        teams.append(td)
+    d: dict = {
+        "gameVersion": h.game_version,
+        "codeVersion": h.code_version,
+        "timestamp": h.timestamp.strftime("%Y-%m-%dT%H:%M:%SZ") if h.timestamp else "",
+        "matchType": {"name": matchtype_name(h.match_type), "id": h.match_type},
+        "map": {"name": map_name(h.map_id), "id": h.map_id},
+    }
+    if h.site:
+        d["site"] = h.site
+    d["recordingPlayerID"] = h.recording_player_id
+    if h.recording_profile_id:
+        d["recordingProfileID"] = h.recording_profile_id
+    d["additionalTags"] = h.additional_tags
+    d["gamemode"] = {"name": gamemode_name(h.game_mode), "id": h.game_mode}
+    d["roundsPerMatch"] = h.rounds_per_match
+    d["roundsPerMatchOvertime"] = h.rounds_per_match_overtime
+    d["roundNumber"] = h.round_number
+    d["overtimeRoundNumber"] = h.overtime_round_number
+    d["teams"] = teams
+    d["players"] = [_player_to_dict(p) for p in h.players]
+    d["gmSettings"] = h.gm_settings
+    if h.playlist_category:
+        d["playlistCategory"] = h.playlist_category
+    d["matchID"] = h.match_id
+    d["matchFeedback"] = [_update_to_dict(u) for u in st.match_feedback]
+    d["_census"] = census_d
+    d["_errors"] = errors
+    return d
