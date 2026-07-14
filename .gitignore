@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+.pytest_cache/
+*.rec
+*.egg-info/
+tools/r6-dissect-src/
+tools/*.exe
+eval/roots.local.json
