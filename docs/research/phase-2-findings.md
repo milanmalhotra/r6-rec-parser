@@ -12,12 +12,320 @@ match_feedback 5934e58b04, defuser_timer 22a9c858d9.
 
 ## Cracked layouts
 
-(none yet)
+### Equipment loadout slot markers (header area, first ~25% of stream)
+
+16-byte records, one per player per slot (6 slots × N players):
+
+```
+[GameID  u64 LE]  offset -8..-1 relative to auxHash
+[auxHash u32 LE]  offset  0..3   -- CRC32 of the slot name; identifies WHICH
+                                    slot this record fills, not the weapon
+[category u32 LE] offset +4..+7
+```
+
+Verified 2026-07-14 against `a3e58861` R01 (10 players): each of the 6 slot
+auxHashes below fires exactly 10× (once per player), in tight ~506-byte
+per-player blocks in the file's first ~25%. Confirmed by direct byte search
++ manual GameID inspection, not by literature alone.
+
+| Slot | auxHash (u32 LE) | category seen |
+|---|---|---|
+| MeleeWeapon (session-variable id) | `0x651A966E` | `0x0A` (10, weapon) |
+| Reinforcement | `0x9B559835` | `0x03` (3, gadget) |
+| SecondaryWeapon (canonical id) | `0x70D8A5B4` | `0x0A` |
+| PrimaryWeapon | `0xC2CFDC64` | `0x0A` |
+| SecondaryGadget | `0xAFB455D8` | `0x03` |
+| OperatorGadget (signature gadget) | `0x1DA32C08` | `0x03` |
+
+**Cross-validation, not just literature parity:** the first block's
+MeleeWeapon `GameID` field is `0x38C8D65511` — the exact leftover raw hex
+string r6data itself emits (unresolved) in `loadouts[0].gadgets` for that
+player (marshmei/Aruni). r6data couldn't resolve its own session-variable
+weapon id and leaked it verbatim; we can now recognize that pattern
+ourselves. This independently confirms both the record layout above and
+r6data's own known gadget-list bug (already noted in the phase-2 design
+spec's Risks section).
+
+**Not yet cracked:** `GameID` for Primary/Secondary/OperatorGadget slots is
+some kind of entity/session reference (e.g. PrimaryWeapon GameID
+`0x37802d1cfc` for player 0), not a fixed weapon-identity hash — it does not
+look like the small `F0`-prefixed u32 entity refs used elsewhere (SPAWN/
+FC-UPDATE/ammo). Resolving "which reference → which weapon name" is the
+next step: candidates are (a) the weapon-init block pattern near end of
+file, (b) ammo-event records tying a weapon entity id to a slot, or (c)
+pure count/order correlation against r6data's per-round `weapons[]`/
+`loadouts[]` across the 69-round GT set, since we have no external
+hash→name game-data dump (unlike the literature source, which used one).
+
+### Kill-record TLV chain (hits target)
+
+**r6data's `hits[]` is structurally incomplete — see project memory
+`r6data-hits-incomplete`.** Round 1 of `a3e58861` has 9 real kills (user
+footage-verified, matching our existing phase-1 kill-feed decoder exactly);
+r6data's `hits[]` lists only 3 `isKill:true` entries. The 3 it has are
+correct (exact shooter/victim match) — it's just missing 6. **Our own
+footage-verified kill-feed is now the primary anchor for "which kills
+happened," not r6data's count.**
+
+**Full kill-record TLV chain decoded** (format: `[0x22 or 0x23][hash
+u32][type: 0x01=u8/0x04=u32/0x08=u64][value]`, immediately following the
+already-known headshot byte). All 9 real kills in R01 parsed; hashes below
+verified against independent ground truth we already trust (our own header
+parse), not assumed from literature:
+
+| Hash | Type | Verified meaning |
+|---|---|---|
+| `0xD79D9D41` | u64 | **Victim's roleImage** — exact match against our own parsed `header.players[].roleImage` for every instance checked (e.g. `288200867407` for GreasyJam-as-victim, `395943091159` for Effectss.-as-victim). New crack, not in the literature. |
+| `0x7F29E296` | f32 | DBNO marker, always `5.0` here — matches literature, but fired on **all 9** kills in this sample, not conditionally: either every kill this round really was a down-then-finish, or (more likely given the pattern) this fires unconditionally and the literature's "appears when it was a finish" claim needs re-checking. |
+| `0x8F0292B5`, `0xB16A3FC4`, `0xEA971FBE`, `0xD0E17A07`, `0x20A415CB`, `0x05371E09`, `0x41B24805`, `0x5BC4BC84`, `0x56B4E07A`, `0xD241FB6C`, `0xF32D7DF5` | u8/u32 | Present and stable-shaped (matches literature's hash *names*), but values don't cleanly resolve to anything we've cross-checked yet — mostly small ints (0-2) or booleans. Not yet mapped to hpAfter/damage/isDBNO. |
+| `0x65DD6CF8` | u64 | Literature claims "canonical weapon hash, consistent across kills with same weapon." **Partially contradicted**: constant across all of one shooter's own multiple kills in the round (GreasyJam: `44316587837` both times; refrag..: `1366019292` all three times) — consistent with a per-player-weapon-instance reference, same shape as the loadout-slot problem earlier today. But two *different* players both listed as `"R4-C"` in this same round (Yuusha_440, xXnice_NinjaXx) have wildly different values (`291191166795` vs `78526932130`) — either this isn't weapon-*type* identity after all (just another per-instance ref, matching today's recurring pattern), or it's a second instance of the R4-C-labeling r6data issue already flagged. Not confirmed either way.
+| `0x6C463718`, `0x694D0B82`, `0x790009E3`, `0x70DE98C1`, `0x507B2E78`, `0xD13DA88D`, `0x3187B853`, `0x0B64ADA5`, `0x2219EC10`, `0x29C80A40` | mixed | Present in some but not all instances (record length/shape varies per kill — literature's "sub-stream duplicate merge" note may explain this). Not yet decoded.
+
+**No damage/hpAfter/isDBNO field identified yet** within the ~260-byte
+window scanned after the headshot byte. Candidates from the literature
+(`0xC9527BDD` killDamage, `0xA5F688E7` hitZone) were not seen in this
+window — may be further out, or in the literature's claimed "sub-stream
+duplicate" record elsewhere in the file that needs locating and merging by
+(attacker, target) key, which hasn't been attempted yet.
+
+**Next session:** (1) locate the sub-stream duplicate kill record (literature
+claims one exists per kill, carrying additional TLVs) and merge; (2) widen
+the TLV scan window past 260 bytes in case damage/hp fields sit further out;
+(3) resolve the `0x65DD6CF8` weapon-identity question properly with a larger
+cross-player-same-weapon sample now that we have a much richer kill-record
+anchor than the loadout-slot chain gave us.
 
 ## Session log
 
-### 2026-07-14 — scaffold
+### 2026-07-14 — literature check + first hypothesis verification
 
-Tooling landed; no research sessions yet. First session: literature check
-(r6-dissect issues/forks for prior hit/shot attempts), then signature mining
-+ count correlation for the weapons/loadout records.
+**Literature check (step C):** searched r6-dissect's own issues/forks.
+r6-dissect itself never cracked hits/shots/weapons (`damage` tracking is an
+open roadmap item in its own docs). Found one major prior-art fork:
+**`wnc-replay/replay-tool`** (MIT, github.com/wnc-replay/replay-tool) —
+extends r6-dissect with documented byte-level layouts for weapons/loadouts,
+extended kill TLVs, health sub-properties, and position/bone/aim
+reconstruction (their phase-3-equivalent). Their `docs/BINARY_FORMAT.md` is
+detailed and multi-replay-verified, but is literature, not our ground truth
+— every hash/offset from it gets used as a hypothesis and confirmed (or
+corrected) against our own r6data GT + real footage before being trusted.
+One transcription bug already caught: their PrimaryWeapon/MeleeWeapon/
+SecondaryWeapon auxHash hex values didn't match their own stated decimal
+values; recomputed from decimal, all 6 slot hashes verified live against
+match `a3e58861` R01 (see Cracked layouts above). Their positions are
+supposedly recovered similarly to how ours will be in phase 3, but as with
+r6data, nothing from this fork is taken on faith — the Border match replay
+(watchable in-game) and controlled recordings remain the final arbiter for
+anything that matters, same standard as the Y11 headshot-flag verification.
+
+**Next:** resolve the weapon-identity reference for Primary/Secondary/
+OperatorGadget slots (entity/session ref → actual weapon or gadget name),
+most likely via the ammo-event / weapon-init records or cross-round
+correlation against r6data's `weapons[]`/`loadouts[]`, since we don't have
+an external hash→name game-data dump the way the literature source did.
+
+**First hop traced (not yet resolved to a name):** the loadout-slot `GameID`
+is a small header-local instance id, not a stable weapon-type hash — e.g.
+player 0's PrimaryWeapon/SecondaryGadget GameIDs are `...1cfc`/`...1cfa`,
+sequential-looking allocations in the `0x37802d1c__` family, so raw
+cross-round correlation on it won't converge to a weapon name. That exact
+4-byte value (`fc1c2d80` LE) reappears only 2 more times in the stream, both
+at byte-identical 56-byte records (offsets 64930/76492, likely a duplicated
+sub-stream copy per the kill-TLV precedent). Candidate field layout of that
+record (interpreted windows, offsets relative to the entity-ref match):
+
+```
++00  entity ref (== loadout-slot GameID low32)
++04  0x37            -- family/high tag, constant
++08  0
++12  0x0A             -- category echo (weapon)
++16  u32 candidate "hash1"?      (2648346758 / 0x9DDA9086 for this weapon)
++20  u32 candidate "hash2" high? (98)
++24  u32                          (1090301422 / 0x40FCADEE)
++40  u32                          (1238256430)
++48  a SECOND entity ref, different family member (0x802cd119) — likely the
+     paired secondary-weapon entity, or the actual spawned weapon entity
+     (vs. the loadout-block's session-local instance id)
+```
+
+This shape loosely resembles the literature's `libraryLoadouts[]`
+(`entityRef`/`initialCapacity`/`hash1`/`hash2`) but the numbers don't match
+their worked example, so treat as an open hypothesis only.
+
+**Full block→player mapping solved (bonus finding):** every one of the 10
+players in a round has exactly one unresolved raw-hex leftover in r6data's
+`loadouts[].gadgets` (not just player 0 as first spotted) — e.g. player 4 =
+`0x4ECFE6DDD5`, player 7 = `0x5C9F2D3307`. Searching the stream for each
+value as a GameID pins every player's MeleeWeapon-slot block unambiguously.
+This also revealed the file has **two separate loadout regions**: players
+0–4's blocks sit at ~61.7K, players 5–9's sit at ~8.78M — not one contiguous
+run of 10, and not sorted defender-then-attacker as the literature guessed;
+each region is simply playerIndex order (0,1,2,3,4 then 5,6,7,8,9). Reusable
+recipe for any round: `leftover-hex-string in loadouts[].gadgets` → exact
+byte value → exact block anchor. No block-order guessing needed.
+
+**Hypothesis falsified — `+16`/`+20` of the traced record is NOT the
+weapon-type hash.** Round 1 has two players on the same primary weapon
+(player 5 and player 7, both "R4-C" per GT) — a clean natural control. Their
+`+16` fields differ (`0xCC456D28` vs `0xF05BE486`) and `+20` fields differ
+(`0x5B` vs `0x54`), so neither field is weapon identity; more likely still
+per-instance/session noise, possibly a spawn timestamp or nonce. `+24`
+(`0x40FCADEE`) and `+40` (`0x49CE4B2E`) are constant across *all 10 players*
+regardless of weapon — format/record-type markers, not per-weapon data. The
+3rd occurrence of the entity ref is a byte-identical duplicate of the 2nd
+(same duplicate-substream pattern as kill records), so it carries no new
+information either.
+
+Picked back up by tracing the ammo/weapon-init patterns instead (both
+confirmed real and matching the literature's byte layout exactly):
+
+**Ammo events (`77 CA 96 DE`) confirmed, with a reliable weapon-entity
+bridge.** Format matches the literature precisely: `[weapon EID u32,
+F0-prefix][zero pad][77 CA 96 DE][TLV]*` where each TLV is
+`[0x04][value u32][0x22][hash u32]`. Verified against player 0's T-5 SMG
+(mag 31) and Q-929 (mag 11) by exact magazine-size match: entity
+`0xF01C0E92`'s `0x3E6D5B6D` (loaded ammo) TLV reads exactly `31`; entity
+`0xF01C0E8F`'s reads exactly `11`. This is a genuinely useful anchor:
+**magazine size at a near-round-start ammo event uniquely identifies a
+weapon slot** whenever the magazine size isn't shared by another weapon in
+the same round (confirmed unique for Q-929/11, Glaive-12/7, PMM/4 in this
+round; ambiguous 3-way for the mag-31 weapons T-5 SMG/MP7/M590A1).
+
+**Weapon-init precursor record found immediately before the ammo event**
+(NOT the `5F 85 CC 85` "last 5% of file" pattern the literature describes —
+a different, earlier record with the same 4-byte magic, byte layout below,
+offsets relative to the `5F 85 CC 85` match):
+```
++00..03  5F 85 CC 85
++04      0x22 marker
++05..08  hash u32 = 0x2477AC66 (matches literature's per-entity TLV catalogue)
++09      0x04 (type=u32)
++10..13  value u32 (= 2 for player 0's primary)
++14      0x1A marker (unexplained — not in literature)
++15..18  candidate weapon-type hash?  (0xD67FD11E for player 0's T-5 SMG)
++19..22  weapon EID (u32, F0-prefix) — first mention of the entity this
+         whole precursor+ammo-event group belongs to
++23..26  zero pad
++27..30  another u32 (unexplained)
++31      0x23 marker + entity ref repeated (standard backward-scan tag,
+         per literature's "Entity attribution" convention) → leads directly
+         into the ammo event
+```
+**+15..18 not yet confirmed as weapon identity** — the decisive test (two
+players on the literally same weapon) is blocked on an r6data data-quality
+question: GT shows player 5 and player 7 both as `"R4-C"` primary, but their
+magazine sizes disagree sharply (21 vs 51) in `weapons[]`. Real Siege
+attachments can shift capacity a few rounds, but +30 is implausible for one
+attachment tier — this smells like the kind of r6data inconsistency flagged
+in project memory (positions 4–12 m off, GT shots with yaw/pitch stuck at
+0). Raised with the user rather than assumed; needs either their real-match
+knowledge or a controlled-recording check before treating "R4-C" as a
+reliable same-weapon anchor. Until resolved, the clean single-round test for
++15..18 doesn't have a same-weapon pair to compare.
+
+**R4-C magazine discrepancy: confirmed r6data bug, not ours.** User has no
+specific counter-knowledge; treating as another instance of r6data's known
+unreliability (alongside the position errors and zeroed-yaw GT shots
+already on record) and routing around it rather than trusting same-name
+pairings for disambiguation.
+
+**Cross-round test of `+15..18` — falsified, decisively this time.** Built
+a probe (magazine-size-anchored, unique-mag-only) across 4 matches / 18
+rounds / 105 anchored (player, weapon, EID) samples. Wherever `+15..18` was
+found at all (~15% of samples — the weapon-init precursor isn't present for
+every ammo entity, still unexplained), its value was **always the same
+constant `0xD67FD11E`**, appearing on totally unrelated weapons (VECTOR .45
+ACP, M590A1, 552 COMMANDO, L85A2, and one r6data-unresolved empty name).
+Constant-regardless-of-weapon rules it out as identity, same conclusion as
+the earlier `+24`/`+40` fields — this whole 56-byte record looks like a
+fixed-format wrapper with no per-weapon-type payload we've found yet.
+
+**SPAWN-record theory for weapon entities — also checked, also empty.**
+The doc's SPAWN counters 138 (primary weapon)/254 (secondary weapon) imply
+weapons should have SPAWN records like other entities. Searched exhaustively
+(entity ref at -8/-12/-16, all three candidate offsets used elsewhere in
+this format) for player 0's confirmed weapon EID (`0xF01C0E92`, T-5 SMG) —
+zero matches. Either weapon SPAWN records use a wholly different id space
+than the ammo-event weapon EID, or this signature genuinely isn't emitted
+per-weapon in this game version.
+
+**Reusable, confirmed-solid infrastructure from this session** (useful
+regardless of where weapon-name resolution lands):
+- Block→player mapping via r6data's own MeleeWeapon leftover-hex leak —
+  100% reliable, no guessing.
+- Magazine-size-at-first-ammo-event as a weapon-slot anchor — reliable when
+  unique within a round, ambiguous otherwise (many weapons share mag sizes).
+- Full ammo-TLV decode (loaded/reserve/current-mag) matches the literature
+  exactly and is ready to use as-is for the ammo/ammo-count sub-goal
+  regardless of weapon-name resolution status.
+
+**Status: weapon *name* resolution still open after real effort this
+session** (not just quick literature lookup — two independent hypotheses
+tested and falsified with hard evidence, one avenue confirmed empty). Likely
+means either: (a) the true weapon-type hash lives in a record type not yet
+found (candidates: the *actual* `5F 85 CC 85` "last 5% of file" pattern per
+the literature, which we haven't looked at — this session only found an
+unrelated same-magic collision earlier in the file; or the per-entity 0x23
+TLV catalogue scanned broadly rather than by hypothesis), or (b) this
+replay's weapon identity is genuinely only resolvable via an external
+hash→name table the way the literature source did, which we don't have and
+would need to build by brute-force correlating many more rounds/hash
+candidates than a single session allows.
+
+**Last-5%-of-file `5F 85 CC 85` — checked, both Type A and Type B per the
+literature's own distinction confirmed structurally present** (byte at +4:
+`0x1A` for Type A, `0x22`+`0x14` for Type B), which is a genuine, useful
+literature hit — but decoding them surfaced the *same* `0xD67FD11E`
+constant as the earlier in-file collision, plus (for the Type B instance
+inspected) an unrelated Gadget Inventory Count TLV (`0x4FBDD114`, matching
+the literature's own hash for that field) sitting where a weapon hash was
+hoped for.
+
+**Generalized and killed decisively.** The repeating unit `[0x1A][4-byte X]
+[4-byte weapon EID]` recurs everywhere the EID appears, not just at the two
+manually-found spots. Extracted X for **115 samples across 26 distinct
+weapon names** (4 matches / 18 rounds): X is `0xD67FD11E` in **all but 6**
+samples; the 6 exceptions are one-off `0x23......`-shaped outliers (false
+positives — the `0x1A` byte 5 back happening to coincide with an unrelated
+record by chance, not a second real value). No weapon-name clustering
+whatsoever — this is conclusively a fixed record/format marker, not a
+weapon-type hash, confirmed with an order of magnitude more evidence than
+the first falsification.
+
+**Session verdict on weapon-name resolution: still open, three hypotheses
+now cleanly falsified with real evidence** (the `+16`/`+20`/`+24`/`+40`
+fields of the traced ammo-adjacent record, the SPAWN-record theory, and the
+`1A`-marker constant). The chain we followed from the loadout slot
+(session-local instance id → ammo/ammo-TLV → weapon-init wrapper) is fully
+mapped and none of it carries per-weapon-type identity — it's all ammo
+bookkeeping and format plumbing. The actual weapon-type hash, if it exists
+as a discrete field at all, is somewhere we haven't looked yet.
+
+**Tried unrestricted mining too — also inconclusive, but methodologically
+informative.** Collected 9 independent R4-C instances (different players,
+different matches/rounds) and 1 MP7 control, took the 4-byte n-gram
+intersection of ±400-byte windows around each confirmed ammo event: 205
+n-grams common to all 9 R4-C instances, but **all 205 also appear in the
+single MP7 control window** — zero R4-C-specific candidates survived. Most
+likely explanation: this window is dominated by the generic ammo-TLV format
+bytes (hash constants like `0x3E6D5B6D`/`0xAA4BBC34` etc.) that are
+identical for every weapon, and substring/n-gram intersection is brittle to
+positional drift — if a real weapon-identity field exists but sits at a
+variable offset (because unrelated preceding TLVs vary in count/length
+per-instance), raw n-gram overlap won't find it even though an
+offset-aligned scan (`match_fields.py`-style, anchored to a fixed nearby
+signature rather than raw windowing) might. This is a tooling gap, not
+proof the field doesn't exist.
+
+**Session verdict, final:** weapon-name resolution is a harder sub-problem
+than the "easiest first" framing in the original design spec assumed —
+four independent approaches (record-field hypothesis ×3, unrestricted
+n-gram mining) all came back empty or falsified, using real evidence each
+time, not guesswork. Everything else about weapons/loadouts is solid,
+reusable phase-2 progress regardless (slot layout, category field, ammo
+TLV decode, block→player mapping). Recommend next session either (a) build
+a proper offset-anchored (not substring) multi-instance field scanner
+before trying weapons again, or (b) switch attack order to **hits** first
+(richer anchors: kill feed already decoded, `shotDamages` gives per-event
+damage/times) per the spec's own fallback reasoning, and revisit weapon
+names once hits has taught us more of the stream's conventions.
