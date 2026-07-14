@@ -69,9 +69,10 @@ def compare_shots(ours: list[dict], ref: list[dict], idx2name: dict[int, str],
     our_by_seq = {s.get("seq"): s for s in ours if s.get("seq") is not None}
     for r in ref:
         s = our_by_seq.get(r.get("seq"))
-        if s is None:
-            continue
         possible += 1
+        if s is None:
+            mismatches.append(f"shot seq={r.get('seq')}: unmatched (ref only)")
+            continue
         dt = abs(s.get("timeSecs", 0.0) - r.get("timeInSeconds", 0.0))
         aim_ok = (abs(s.get("yaw", 0.0) - r.get("yaw", 0.0)) <= 0.01
                   and abs(s.get("pitch", 0.0) - r.get("pitch", 0.0)) <= 0.01)

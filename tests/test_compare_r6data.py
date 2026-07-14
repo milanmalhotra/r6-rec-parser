@@ -65,6 +65,14 @@ def test_shot_count_mismatch_costs():
     assert p < q and mm
 
 
+def test_shot_seq_unmatched_costs_one_point_even_when_counts_match():
+    ref = [{"playerIndex": 0, "seq": 1, "timeInSeconds": 10.0, "yaw": 0.0, "pitch": 0.0}]
+    ours = [{"shooter": "alice", "seq": 99, "timeSecs": 10.0, "yaw": 0.0, "pitch": 0.0}]
+    p, q, mm = compare_shots(ours, ref, IDX)
+    assert q - p == len(mm) == 1
+    assert "unmatched" in mm[0]
+
+
 def test_loadout_field_mismatch_one_line_per_field():
     ref = [{"playerIndex": 0, "operatorName": "Ash", "primaryWeapon": "R4-C",
             "secondaryWeapon": "5.7 USG", "gadgets": ["BREACH CHARGE"]}]
