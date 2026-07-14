@@ -82,3 +82,38 @@ def read_spawn(r: ByteReader, st: RoundState) -> None:
             if defense_team or defense_role:
                 p.spawn = formatted
         st.header.site = formatted
+
+
+KILL_INDICATOR = bytes.fromhex("22d9133cba")
+
+
+def read_match_feedback(r: ByteReader, st: RoundState) -> None:
+    # feedback.go:60, Y9S1Update3+ path only (older paths not ported).
+    r.skip(38)
+    size = r.uint8()
+    if size != 0:
+        # Y9S1+ dropped textual feedback (objective locate, BattlEye, leave);
+        # Go returns nil here for modern versions — mirror.
+        return
+    if r.bytes(5) != KILL_INDICATOR:
+        return
+    username = r.string()
+    r.skip(15)  # unknown (kill type?)
+    target = r.string()
+    if not username and target:
+        st.match_feedback.append(MatchUpdate(
+            type="Death", username=target, time=st.time_raw, time_in_seconds=st.time,
+        ))
+        return
+    if not username:
+        return
+    u = MatchUpdate(
+        type="Kill", username=username, target=target,
+        time=st.time_raw, time_in_seconds=st.time,
+    )
+    r.skip(56)  # unknown
+    u.headshot = r.uint8() == 1
+    for v in st.match_feedback:
+        if v.type == "Kill" and v.username == u.username and v.target == u.target:
+            return  # Go dedup rule
+    st.match_feedback.append(u)
