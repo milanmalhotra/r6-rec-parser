@@ -22,3 +22,9 @@ def test_mine_excludes_substrings_of_known_signatures():
 def test_mine_skips_constant_ngrams():
     counts = mine_ngrams(bytes(100))
     assert b"\x00\x00\x00\x00" not in counts
+
+
+def test_known_signatures_track_recparser_patterns():
+    from recparser.round import PATTERNS
+    from tools.research.mine_signatures import KNOWN_SIGNATURES
+    assert KNOWN_SIGNATURES == tuple(sig for _, sig, _ in PATTERNS)

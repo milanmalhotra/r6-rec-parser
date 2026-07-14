@@ -13,11 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from recparser.round import PATTERNS
 from tools.research.dump_records import load_stream  # noqa: E402
 
-KNOWN_SIGNATURES = tuple(bytes.fromhex(s) for s in (
-    "2207949bdc", "22a9260be4", "af9899ca", "1f07efc9", "5934e58b04", "22a9c858d9",
-))
+KNOWN_SIGNATURES = tuple(sig for _, sig, _ in PATTERNS)
 
 
 def mine_ngrams(stream: bytes, n: int = 4, known: tuple[bytes, ...] = ()) -> Counter:
