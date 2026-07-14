@@ -1,0 +1,79 @@
+# r6-rec-parser — Project Context for Claude
+
+## What this project is
+
+Reverse-engineering Rainbow Six Siege `.rec` match replay files into versioned JSON —
+a standalone, public, portfolio project. Pure Python, zero runtime dependencies.
+
+Why it exists: the r6data replay-upload endpoint (used by the sibling **Siege Coach**
+project) has a ~50-upload lifetime quota, returns demonstrably wrong positions
+(4–12 m off), and its parser is proprietary. This project replaces it with a local
+parser we can inspect, fix, and extend.
+
+**Read these before doing anything substantial:**
+- `docs/specs/2026-07-13-rec-parser-design.md` — the approved design (architecture,
+  phased roadmap, ground-truth strategy, error-handling contract).
+- `docs/plans/2026-07-13-phase-0-1-known-format.md` — the current implementation
+  plan (13 TDD tasks). Execute via subagent-driven development; work on branch
+  `phase-0-1`.
+
+## Roadmap & status
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Container (dissect magic + chunked zstd) + signature census | planned |
+| 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | planned |
+| 2 | Crack shot/hit records (RE vs r6data's stored `hits`) | future |
+| 3 | Player positions (controlled recordings; novel research — nobody has this right) | future |
+| 4 | Siege Coach integration (tracked in Siege-Coach issue #66) | future |
+
+Update the roadmap status column and `CHANGELOG.md` whenever a phase or scored eval
+run completes. Every version ends with a measured eval score — no exceptions.
+
+## Hard rules
+
+- **Python:** run everything via `venv\Scripts\python` (create venv with `py -3.14`).
+  Bare `python` on this machine is a broken 3.8. Requires 3.14+ (stdlib
+  `compression.zstd`).
+- **Zero runtime deps.** pytest is dev-only. Don't add packages without asking.
+- **NEVER commit `.rec` files** or decompressed streams (large + contain other
+  players' usernames). Test fixtures are synthetic bytes built in test code;
+  integration tests `skipif` when the real sample is absent.
+- **Mirror r6-dissect faithfully** (pinned commit
+  `e6c2ca80f7f895e320ca0f8ded0f30136888ffac`), quirks included — the differential
+  eval measures parity. Deviate only where the Go is demonstrably buggy, with a
+  comment at the site.
+- **Parsers must not guess silently.** Strict mode raises with a byte offset;
+  lenient mode records per-record errors. Unknown record types are census entries,
+  not errors.
+- **Never commit without asking**, except on feature branches during
+  subagent-driven plan execution (standing exception carried over from Siege Coach).
+- Subagent model floor: sonnet — never haiku, even for mechanical tasks.
+
+## How the user wants to work
+
+Same working style as Siege Coach: **explain before doing, one step at a time,
+learning-first** (the user wants to understand binary reverse engineering, not just
+have it done). Brainstorm → spec → plan → subagent-driven execution for any new
+feature. Keep `CHANGELOG.md` as the source of truth for what's shipped.
+
+## Key local paths (not in this repo)
+
+- Real sample match (3 rounds, Border, validated in the plan):
+  `C:\Users\mnm04\Desktop\Siege Coach\Saved Border Match\Match-2026-07-11_19-40-20-14148\`
+- Live game replays (30 folders): `C:\Program Files (x86)\Steam\steamapps\common\Tom Clancy's Rainbow Six Siege\MatchReplay`
+- Eval roots config: `eval/roots.local.json` (gitignored; see `eval/roots.example.json`)
+
+## Ground truth
+
+- Phases 0–1: patched r6-dissect build (`tools/build_dissect.ps1` — 2-line
+  panic fix) → reference JSONs in `eval/reference/` (committed).
+- Phase 2: r6data stored responses (Siege Coach repo,
+  `tests/fixtures/_replay_response.json` + DB `raw_response` rows). Their position
+  fields are known-wrong — never use as position ground truth.
+- Phase 3: controlled recordings with facts written down before parsing.
+
+## Attribution
+
+r6-dissect (redraskal, MIT) is the format documentation for the known parts —
+credit stays in README.
