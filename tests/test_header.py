@@ -5,7 +5,14 @@ import pytest
 
 from recparser.container import decompress_stream, read_header_magic
 from recparser.errors import InvalidRecFile, UnsupportedVersion
-from recparser.header import Header, read_header, read_header_string
+from recparser.header import (
+    Header,
+    HeaderPlayer,
+    player_index_by_dissect_id,
+    player_index_by_username,
+    read_header,
+    read_header_string,
+)
 from recparser.stream import ByteReader
 
 SAMPLE = Path(os.environ.get(
@@ -100,6 +107,25 @@ def test_old_version_rejected():
         read_header(ByteReader(props(*old, ("startingteamscore0", "0"),
                                      ("startingteamscore1", "0"),
                                      ("teamscore0", "0"), ("teamscore1", "0")) + b"\xff"))
+
+
+def test_player_index_by_username():
+    h = Header(players=[HeaderPlayer(username="alice"), HeaderPlayer(username="bob")])
+    assert player_index_by_username(h, "bob") == 1
+    assert player_index_by_username(h, "nobody") == -1
+
+
+def test_player_index_by_dissect_id():
+    h = Header(players=[
+        HeaderPlayer(username="alice", dissect_id=b"aaaa"),
+        HeaderPlayer(username="empty", dissect_id=b""),
+        HeaderPlayer(username="bob", dissect_id=b"bbbb"),
+    ])
+    assert player_index_by_dissect_id(h, b"bbbb") == 2
+    assert player_index_by_dissect_id(h, b"unknown") == -1
+    # A player with an empty dissect_id must never match, even when queried
+    # with b"" — otherwise the first empty-id player would always "win".
+    assert player_index_by_dissect_id(h, b"") == -1
 
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
