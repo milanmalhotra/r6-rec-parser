@@ -35,6 +35,9 @@ def derive_round_outcome(st: RoundState) -> None:
             planter = player_index_by_username(st.header, u.username)
         elif u.type == "DefuserDisableComplete":
             i = player_index_by_username(st.header, u.username)
+            # Deviation from Go: time.go:83 indexes Players[-1] and panics when
+            # the username is unresolved (e.g. player dropped by
+            # derive_team_roles); we no-op instead.
             if i > -1:
                 ti = st.header.players[i].team_index
                 st.header.teams[ti].won = True

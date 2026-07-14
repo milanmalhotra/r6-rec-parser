@@ -15,10 +15,6 @@ from .ids import MIN_SUPPORTED_CODE
 from .stream import ByteReader
 
 _SEP = b"\x00" * 7
-_PLAYER_KEYS = {
-    "playerid", "playername", "team", "heroname", "alliance",
-    "roleimage", "rolename", "roleportrait",
-}
 
 
 @dataclass

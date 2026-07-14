@@ -2,7 +2,7 @@
 
 Mirrors reader.go readChunkedData/readHeaderMagic and header.go
 testFileCompression at pinned commit e6c2ca8. Deviation from Go (commented
-below): on a zstd magic that fails to decompress with zero output (a false
+below): on a zstd magic match that raises ZstdError on decompress (a false
 positive inside uncompressed data), we advance the search past it instead of
 failing the whole file — Go would error here; robustness win, parity-neutral.
 """

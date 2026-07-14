@@ -21,8 +21,8 @@ parser we can inspect, fix, and extend.
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Container (dissect magic + chunked zstd) + signature census | planned |
-| 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | planned |
+| 0 | Container (dissect magic + chunked zstd) + signature census | done |
+| 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | done (eval 100.0%, 29 matches / 113 rounds, 2026-07-13) |
 | 2 | Crack shot/hit records (RE vs r6data's stored `hits`) | future |
 | 3 | Player positions (controlled recordings; novel research — nobody has this right) | future |
 | 4 | Siege Coach integration (tracked in Siege-Coach issue #66) | future |

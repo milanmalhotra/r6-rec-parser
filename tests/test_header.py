@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from recparser.container import decompress_stream, read_header_magic
+from recparser.container import read_header_magic
 from recparser.errors import InvalidRecFile, UnsupportedVersion
 from recparser.header import (
     Header,
@@ -96,7 +96,9 @@ def test_closed_player_block_is_kept():
     two = [("playerid", "111"), ("playername", "alice"), ("team", "0"),
            ("playerid", "222"), ("playername", "bob"), ("team", "1")]
     h = read_header(ByteReader(_full(player_keys=two)))
-    # 'id' (matchID, in BASE tail order after players)... see note below.
+    # In BASE, the 'id' key appears BEFORE the player block, so bob's block
+    # stays open and is dropped at loop end, while alice's was closed by
+    # bob's 'playerid' — Go-faithful asymmetry.
     assert [p.username for p in h.players] == ["alice"]
     assert h.players[0].id == 111 and h.players[0].team_index == 0
 
