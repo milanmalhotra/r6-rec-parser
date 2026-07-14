@@ -57,6 +57,85 @@ pure count/order correlation against r6data's per-round `weapons[]`/
 `loadouts[]` across the 69-round GT set, since we have no external
 hash→name game-data dump (unlike the literature source, which used one).
 
+**Session 3 (2026-07-14) — two more systematic approaches, both
+comprehensively negative; format's hash algorithm confirmed as plain
+CRC32.** Built a proper offset-anchored, multi-instance "group-purity"
+scanner per session 1's own recommendation (tool: ad hoc, not committed —
+see "Reusable, confirmed-solid infrastructure" below for what should be
+committed), anchored on the confirmed ammo-event magazine-size bridge:
+
+1. **Corpus.** Across all 14 matches / 69 rounds of the r6data GT set,
+   matched each player's primary/secondary weapon to its magazine size
+   (`loadouts[]` + `weapons[]`), kept only mag sizes unique within a round
+   (unambiguous anchors), scanned every `.rec` for the `77 CA 96 DE` ammo
+   marker, matched the loaded-ammo TLV value back to a magazine size, and
+   captured one sample per distinct weapon-entity id. Result: **1123
+   samples across 74 weapon names with ≥2 independent samples each** —
+   good statistical power, spanning every match in the GT set.
+2. **Raw offset scan.** For every byte offset in a ±512-byte window around
+   the ammo marker and every type (u8/u16/u32), tested whether the value is
+   constant within a weapon-name group and differs across groups. Sanity-
+   checked against known constants first (the `0x04` TLV type byte and the
+   `0x1A`/`0xD67FD11E` precursor marker both recovered correctly at their
+   known relative offsets, confirming the window/offset math is correct).
+   **Result: zero offsets reach even 85% within-group consistency.** The
+   `0x1A` precursor itself only appears at its expected fixed offset in
+   ~40% of samples — the record preceding the ammo marker has variable
+   length, so raw fixed-offset comparison is inherently unreliable there
+   (the same "positional drift" problem session 1's n-gram experiment
+   flagged, now demonstrated directly rather than inferred).
+3. **Hash-keyed TLV scan (drift-proof).** Forward-parsed the ammo event's
+   TLV chain structurally (`[type][value][0x22][hash]` repeating, confirmed
+   exact byte grammar: type `0x04`→u32/`0x08`→u64/`0x01`→u8, value, then a
+   marker byte and a 4-byte hash) instead of reading fixed offsets — this
+   sidesteps positional drift entirely since each field is found by its own
+   hash tag regardless of chain length. All ~20 hash-tagged fields in the
+   chain resolved cleanly (`0x3E6D5B6D`=loaded ammo, `0xAA4BBC34`=reserve
+   ammo, `0x219E95DE`=total ammo, `0x9A52D8F5`=constant `1.0f`, plus 14 more
+   constant boolean/format flags, all confirmed matching known values).
+   **None of the ~20 fields is both universally present and consistent
+   within a weapon-name group while varying across groups** — every field
+   is either a fixed format constant (same value for every weapon) or an
+   inherently noisy per-instance/per-moment value (ammo counts). No
+   candidate survived.
+4. **CRC32 dictionary attack.** Verified the format's hash tags are plain
+   CRC32 (zlib/ISO-HDLC) by recomputing the loadout slot hashes from their
+   known slot-name strings — 5 of 6 matched exactly (`PrimaryWeapon`,
+   `SecondaryWeapon`, `MeleeWeapon`, `Reinforcement`, `SecondaryGadget` all
+   reproduce their documented auxHash bit-for-bit; only `OperatorGadget`'s
+   exact source string remains unknown). With the algorithm confirmed,
+   computed CRC32 for all 102 distinct weapon names in the GT set (multiple
+   string-format variants: as-is, upper/lowercase, spaces stripped/
+   hyphenated/underscored) against every mystery hash catalogued so far
+   (kill-record TLV, ammo TLV, the `0x1A` marker). **Zero matches.**
+
+**Verdict: weapon-type identity is not present as a discrete field in the
+ammo-event region, the kill-record TLV chain, or the loadout-slot chain —
+three separate record families, now six independent falsified approaches
+across two sessions** (session 1: loadout GameID chain, SPAWN-record
+theory, `0x1A`-marker constant, n-gram mining; session 2: this offset scan,
+hash-keyed TLV scan, CRC32 dictionary attack). The recurring pattern holds
+without exception: every "weapon identity" candidate found anywhere in the
+per-round event stream is a session-local **instance** reference, never a
+stable **type** hash. Two live hypotheses remain for a future session: (a)
+the type hash lives somewhere in the file not yet searched (candidates:
+the true `5F 85 CC 85` "last 5% of file" pattern per the literature — this
+project only found an unrelated same-magic collision earlier in the file so
+far — or a per-match "weapon catalog" record type never scanned for); or
+(b) this replay format genuinely does not encode weapon type as a
+discoverable hash at all, and resolution requires an external game-data
+dump (as the literature fork used) or a controlled recording where the
+weapon is known in advance and correlated by process of elimination rather
+than found as a field.
+
+**Reusable infrastructure from this session** (worth committing as a
+`tools/research/` tool if weapon-name work continues, currently only in an
+ad hoc scratch script): the magazine-size-anchored corpus builder across
+the full 69-round GT set, the drift-proof TLV chain parser
+(`[type][value][marker][hash]`), and the group-purity scorer (offset- and
+hash-keyed variants) generalize to any future "does this field encode type
+X" question, not just weapons.
+
 ### Kill-record TLV chain (hits target)
 
 **r6data's `hits[]` is structurally incomplete — see project memory
@@ -446,3 +525,29 @@ likely a Siege replay-engine visual desync than a real second hit, the same
 class of unreliability this project already treats r6data's positions with.
 Trusted the raw stream over the footage read for that one case. Full
 writeup and the confirmed hash table are in "Kill-record TLV chain" above.
+
+### 2026-07-14 — session 3: weapon-name resolution, comprehensively negative
+
+Picked weapon-name resolution back up, following session 1's own
+recommendation to build a proper offset-anchored, multi-instance
+group-purity scanner before trying more ad hoc hypotheses. Built the
+scanner in two forms — a raw fixed-offset version and a drift-proof
+hash-keyed version that structurally parses the ammo event's TLV chain —
+across a 1123-sample corpus spanning all 14 matches / 69 rounds. Both
+sanity-checked correctly against known constants first (the `0x04` type
+byte and the `0x1A`/`0xD67FD11E` precursor marker recovered exactly where
+expected), then both came back with zero candidates: nothing in a ±512-byte
+window around the ammo event, and none of the ~20 hash-tagged TLV fields,
+is both consistent within a weapon-name group and different across groups.
+
+Also used the loadout-slot hashes (already known to be slot-name strings)
+to confirm the format's hash tags are plain CRC32 — 5/6 reproduced exactly
+from their name strings — then ran a CRC32 dictionary attack (102 weapon
+names, multiple string-format variants) against every unmapped hash
+catalogued so far. Zero matches. Combined with session 1's four falsified
+hypotheses, that's six independent negative results across three separate
+record families (loadout, ammo, kill), all pointing the same direction:
+every weapon-identity-shaped value found anywhere in the per-round stream
+is a session-local instance reference, never a stable type hash. Full
+writeup, including the two remaining hypotheses for where a type hash could
+still be hiding, in "Cracked layouts" above.
