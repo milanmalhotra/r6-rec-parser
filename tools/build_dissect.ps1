@@ -24,7 +24,17 @@ $roles = Join-Path $src "dissect\operator_roles.go"
 (Get-Content $roles -Raw) -replace
   'panic\(fmt\.Sprintf\("role unknown for operator ID %d", i\)\)',
   'return TeamRole("")' | Set-Content $roles -Encoding utf8
-# drop the now-unused fmt import if the compiler complains (see step notes)
+
+# Patch 1 removes the only fmt.Sprintf call in operator_roles.go, which
+# orphans the "fmt" import ("fmt" imported and not used) and makes `go build`
+# fail on every clean clone. Drop the import here so the build is
+# reproducible without a manual recovery step. Handles both the single-line
+# `import "fmt"` form (current upstream) and a `"fmt"` line inside a
+# parenthesized import block, in case upstream reshapes it later. Idempotent:
+# neither pattern matches (no-op) if the import is already gone.
+(Get-Content $roles -Raw) -replace
+  '(?m)^import "fmt"\r?\n', '' -replace
+  '(?m)^\s*"fmt"\r?\n', '' | Set-Content $roles -Encoding utf8
 
 # Patch 2: header.go deriveTeamRoles — skip unknown roles
 $header = Join-Path $src "dissect\header.go"
@@ -33,7 +43,25 @@ $header = Join-Path $src "dissect\header.go"
   "role := p.Operator.Role()`n`t`tif role == `"`" {`n`t`t`tcontinue`n`t`t}" |
   Set-Content $header -Encoding utf8
 
+$exe = Join-Path $PSScriptRoot "r6-dissect-patched.exe"
 Push-Location $src
-go build -o (Join-Path $PSScriptRoot "r6-dissect-patched.exe") .
+go build -o $exe .
+$buildExitCode = $LASTEXITCODE
 Pop-Location
+
+# PowerShell 5.1's $ErrorActionPreference = "Stop" only converts terminating
+# PowerShell errors to exceptions — it does NOT make a failing native command
+# (like `go build`) stop the script or produce a non-zero exit here. Without
+# this explicit check, a compile failure would fall through silently and the
+# script would still print the "built" success message below.
+if ($buildExitCode -ne 0) {
+    throw "go build failed with exit code $buildExitCode"
+}
+
+# Belt-and-suspenders: confirm the exe actually landed on disk before
+# declaring success, in case `go build` exits 0 but -o was misresolved.
+if (-not (Test-Path $exe)) {
+    throw "go build reported success (exit 0) but $exe was not created"
+}
+
 Write-Host "built tools/r6-dissect-patched.exe from $pinned (patched)"
