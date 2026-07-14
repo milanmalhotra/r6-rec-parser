@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Phase 2: infrastructure + scored baseline (2026-07-14)
+
+- Landed phase-2 infrastructure on branch `phase-2`: r6data ground-truth
+  references (14 matches / 69 rounds) + alignment manifest
+  (`eval/reference-r6data/`, `eval/extract_r6data_reference.py`).
+- Research tooling: record dumper, signature miner, per-round count
+  correlator, field-layout matcher (`tools/research/`).
+- Explained-parity eval scaffold: comparators + runner + mismatch-triage
+  file (`eval/compare_r6data.py`, `eval/run_eval_r6data.py`,
+  `eval/mismatch-triage.json`).
+- First scored pre-decoder baseline against r6data ground truth: raw=0.05%,
+  net=0.05%, unexplained=26053 (2026-07-14). Phase-1 differential eval
+  unchanged at 100.0%.
+
 ## v0.1.0 — Phase 0–1: container + known format (2026-07-13)
 
 - Pure-Python .rec parser: container (dissect magic + chunked zstd), header

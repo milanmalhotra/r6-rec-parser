@@ -1,0 +1,1207 @@
+{
+ "hits": [
+  {
+   "shotX": 45.213706970214844,
+   "shotY": 31.36736488342285,
+   "shotZ": 6.464168071746826,
+   "damage": 100,
+   "isDBNO": false,
+   "isKill": true,
+   "hpAfter": 0,
+   "headshot": false,
+   "hitTimeSecs": 33.81100996965756,
+   "victimIndex": 9,
+   "shooterIndex": 2,
+   "shotTimeSecs": 31.884768833607126
+  },
+  {
+   "shotX": 45.213706970214844,
+   "shotY": 31.36736488342285,
+   "shotZ": 6.464168071746826,
+   "damage": 95,
+   "isDBNO": true,
+   "isKill": false,
+   "hpAfter": 5,
+   "headshot": false,
+   "hitTimeSecs": 33.81100996965756,
+   "victimIndex": 9,
+   "shooterIndex": 2,
+   "shotTimeSecs": 31.884768833607126
+  }
+ ],
+ "shots": [
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 137.18796116504853
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 137.92543689320388
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 138.60298410638987
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 139.24520966398222
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 140.40772420943495
+  },
+  {
+   "x": 49.259002685546875,
+   "y": 30.8700008392334,
+   "z": 6.400000095367432,
+   "seq": 38545347,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 141.123473541384
+  },
+  {
+   "x": 30.374631881713867,
+   "y": 42.067955017089844,
+   "z": 6.839799880981445,
+   "seq": 37836016,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 141.80529172320217
+  },
+  {
+   "x": 2.8990001678466797,
+   "y": 46.832000732421875,
+   "z": 6.200000286102295,
+   "seq": 36248239,
+   "yaw": 116.75396552418793,
+   "pitch": -17.74018559887783,
+   "playerIndex": 2,
+   "timeInSeconds": 144.26351351351352
+  },
+  {
+   "x": 30.94350814819336,
+   "y": 40.0367546081543,
+   "z": 6.458784580230713,
+   "seq": 33746709,
+   "yaw": 71.0629004351096,
+   "pitch": -82.27088944737415,
+   "playerIndex": 2,
+   "timeInSeconds": 144.86936936936937
+  },
+  {
+   "x": 30.94350814819336,
+   "y": 40.0367546081543,
+   "z": 6.458784580230713,
+   "seq": 33746709,
+   "yaw": 71.0629004351096,
+   "pitch": -82.27088944737415,
+   "playerIndex": 2,
+   "timeInSeconds": 145.47565118912797
+  },
+  {
+   "x": 30.992937088012695,
+   "y": 40.026123046875,
+   "z": 7.148220539093018,
+   "seq": 33644735,
+   "yaw": -117.40756605658916,
+   "pitch": 20.692045821670725,
+   "playerIndex": 2,
+   "timeInSeconds": 146.08479619160963
+  },
+  {
+   "x": 49.900245666503906,
+   "y": 55.5000114440918,
+   "z": 6.400000095367432,
+   "seq": 33085582,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 146.68402261231776
+  },
+  {
+   "x": 28.009336471557617,
+   "y": 37.1500129699707,
+   "z": 7.891859531402588,
+   "seq": 31953292,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 147.29490690032858
+  },
+  {
+   "x": 19.6901912689209,
+   "y": 53.48984146118164,
+   "z": 3.0593292713165283,
+   "seq": 31127978,
+   "yaw": 90.44863989888576,
+   "pitch": -84.6240840095989,
+   "playerIndex": 2,
+   "timeInSeconds": 148.42746913580248
+  },
+  {
+   "x": 50.67500305175781,
+   "y": 31.772001266479492,
+   "z": 6.400000095367432,
+   "seq": 30383845,
+   "yaw": 126.66355797178898,
+   "pitch": -75.45470830963376,
+   "playerIndex": 2,
+   "timeInSeconds": 149.2133425990271
+  },
+  {
+   "x": 26.49068832397461,
+   "y": 49.257022857666016,
+   "z": 6.549999237060547,
+   "seq": 29015600,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 150.68142808101612
+  },
+  {
+   "x": 26.407001495361328,
+   "y": 39.28000259399414,
+   "z": 6.400000095367432,
+   "seq": 26446957,
+   "yaw": 124.70032157096121,
+   "pitch": -23.467989981827458,
+   "playerIndex": 2,
+   "timeInSeconds": 153.10911808669655
+  },
+  {
+   "x": 24.600141525268555,
+   "y": 39.248085021972656,
+   "z": 11.100425720214844,
+   "seq": 25929704,
+   "yaw": -55.44419549284381,
+   "pitch": 20.998626479354044,
+   "playerIndex": 2,
+   "timeInSeconds": 153.6898355754858
+  },
+  {
+   "x": 51.711002349853516,
+   "y": 39.10900115966797,
+   "z": 6.400000095367432,
+   "seq": 24892529,
+   "yaw": -55.45140707952167,
+   "pitch": 21.59584608621812,
+   "playerIndex": 2,
+   "timeInSeconds": 154.2315303430079
+  },
+  {
+   "x": 52.803001403808594,
+   "y": 42.086002349853516,
+   "z": 6.400000095367432,
+   "seq": 24411890,
+   "yaw": -75.83842805659125,
+   "pitch": 8.37066392919553,
+   "playerIndex": 2,
+   "timeInSeconds": 155.1673866090713
+  },
+  {
+   "x": 30.59613037109375,
+   "y": 33.146568298339844,
+   "z": 6.585893630981445,
+   "seq": 23663360,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 155.8585313174946
+  },
+  {
+   "x": 35.26300048828125,
+   "y": 30.71000099182129,
+   "z": 6.400000095367432,
+   "seq": 22904318,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 156.61629245826137
+  },
+  {
+   "x": 30.893726348876953,
+   "y": 27.841163635253906,
+   "z": 7.299300193786621,
+   "seq": 20778656,
+   "yaw": 42.701273977337905,
+   "pitch": 28.69454418771427,
+   "playerIndex": 2,
+   "timeInSeconds": 158.97158322056833
+  },
+  {
+   "x": 0.6255660653114319,
+   "y": 0.15268492698669434,
+   "z": 0.707103431224823,
+   "seq": 20102906,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 159.55686853766616
+  },
+  {
+   "x": 30.8343505859375,
+   "y": 27.841163635253906,
+   "z": 7.299300193786621,
+   "seq": 19098037,
+   "yaw": -6.407818086684258,
+   "pitch": 44.51246823295403,
+   "playerIndex": 2,
+   "timeInSeconds": 160.22458270106222
+  },
+  {
+   "x": 49.900245666503906,
+   "y": 55.5000114440918,
+   "z": 6.400000095367432,
+   "seq": 33085582,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 2,
+   "timeInSeconds": 146.7791598216381
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 31.884768833607126
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 0.663193748747746
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 1.279920477137177
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 3.5942342342342344
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 4.123500666370502
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 4.734784540204354
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 10.979043280182232
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 10.979043280182232
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 11.445368445368445
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 13.667946690761237
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 13.78134176643325
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 13.84910774791055
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 13.925005647165124
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 14.012877263581489
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 14.012877263581489
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 14.0841046277666
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 14.370623742454729
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 15.073140495867769
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 18.290099238402956
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 18.84491114701131
+  },
+  {
+   "x": 45.213706970214844,
+   "y": 31.36736488342285,
+   "z": 6.464168071746826,
+   "seq": 39021678,
+   "yaw": -8.268723823012703,
+   "pitch": -9.726534257062216,
+   "playerIndex": 2,
+   "timeInSeconds": 19.43456614509246
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 29.765304499920497
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 33.64542696142176
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 33.64542696142176
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 33.8604247941049
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 33.8604247941049
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 33.968501661609594
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 33.968501661609594
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 34.03651685393258
+  },
+  {
+   "x": 34.7660026550293,
+   "y": 29.886001586914062,
+   "z": 6.400000095367432,
+   "seq": 38853788,
+   "yaw": -11.53312607715691,
+   "pitch": 70.5451179946233,
+   "playerIndex": 0,
+   "timeInSeconds": 34.10032102728732
+  },
+  {
+   "x": 44.909812927246094,
+   "y": 32.04667663574219,
+   "z": 6.656318664550781,
+   "seq": 39430321,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 3,
+   "timeInSeconds": 49.748180494905384
+  },
+  {
+   "x": 44.909812927246094,
+   "y": 32.04667663574219,
+   "z": 6.656318664550781,
+   "seq": 39430321,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 3,
+   "timeInSeconds": 58.10295003010235
+  },
+  {
+   "x": 44.909812927246094,
+   "y": 32.04667663574219,
+   "z": 6.656318664550781,
+   "seq": 39430321,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 3,
+   "timeInSeconds": 58.10295003010235
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 160.81958762886597
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 160.88724226804123
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 160.9465206185567
+  },
+  {
+   "x": 29.453001022338867,
+   "y": 38.2390022277832,
+   "z": 6.400000095367432,
+   "seq": 17825998,
+   "yaw": 0,
+   "pitch": 0,
+   "playerIndex": 1,
+   "timeInSeconds": 161.20973782771534
+  },
+  {
+   "x": 37.92323684692383,
+   "y": 51.46493148803711,
+   "z": 8.918689727783203,
+   "seq": 11827479,
+   "yaw": -89.99994908672156,
+   "pitch": -9.698913721174648e-06,
+   "playerIndex": 1,
+   "timeInSeconds": 166.9176029962547
+  },
+  {
+   "x": 37.92323684692383,
+   "y": 51.46493148803711,
+   "z": 8.918689727783203,
+   "seq": 11827479,
+   "yaw": -89.99994908672156,
+   "pitch": -9.698913721174648e-06,
+   "playerIndex": 1,
+   "timeInSeconds": 166.9176029962547
+  }
+ ],
+ "shotDamages": [
+  {
+   "damage": 100,
+   "isKill": true,
+   "victimIndex": 9,
+   "shooterIndex": 2,
+   "shotTimeSecs": 31.884768833607126
+  },
+  {
+   "damage": 95,
+   "isKill": false,
+   "victimIndex": 9,
+   "shooterIndex": 2,
+   "shotTimeSecs": 31.884768833607126
+  }
+ ],
+ "weapons": [
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 181,
+    "magazineSize": 31,
+    "weaponCategory": "AR/SMG"
+   },
+   "secondary": {
+    "isPrimary": false,
+    "initialAmmo": 131,
+    "magazineSize": 27,
+    "weaponCategory": "AR/SMG"
+   },
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 181,
+     "magazineSize": 31,
+     "weaponCategory": "AR/SMG"
+    },
+    {
+     "isPrimary": false,
+     "initialAmmo": 131,
+     "magazineSize": 27,
+     "weaponCategory": "AR/SMG"
+    }
+   ],
+   "playerIndex": 0
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 181,
+    "magazineSize": 31,
+    "weaponCategory": "AR/SMG"
+   },
+   "secondary": {
+    "isPrimary": false,
+    "initialAmmo": 121,
+    "magazineSize": 21,
+    "weaponCategory": "AR/SMG"
+   },
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 181,
+     "magazineSize": 31,
+     "weaponCategory": "AR/SMG"
+    },
+    {
+     "isPrimary": false,
+     "initialAmmo": 121,
+     "magazineSize": 21,
+     "weaponCategory": "AR/SMG"
+    }
+   ],
+   "playerIndex": 1
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 64,
+    "magazineSize": 8,
+    "weaponCategory": "Pistol/SMG"
+   },
+   "secondary": {
+    "isPrimary": false,
+    "initialAmmo": 50,
+    "magazineSize": 7,
+    "weaponCategory": "Pistol/SMG"
+   },
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 64,
+     "magazineSize": 8,
+     "weaponCategory": "Pistol/SMG"
+    },
+    {
+     "isPrimary": false,
+     "initialAmmo": 50,
+     "magazineSize": 7,
+     "weaponCategory": "Pistol/SMG"
+    }
+   ],
+   "playerIndex": 2
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 181,
+    "magazineSize": 31,
+    "weaponCategory": "AR/SMG"
+   },
+   "secondary": {
+    "isPrimary": false,
+    "initialAmmo": 129,
+    "magazineSize": 33,
+    "weaponCategory": "AR/SMG"
+   },
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 181,
+     "magazineSize": 31,
+     "weaponCategory": "AR/SMG"
+    },
+    {
+     "isPrimary": false,
+     "initialAmmo": 129,
+     "magazineSize": 33,
+     "weaponCategory": "AR/SMG"
+    }
+   ],
+   "playerIndex": 3
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 101,
+    "magazineSize": 11,
+    "weaponCategory": "AR/SMG"
+   },
+   "secondary": null,
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 101,
+     "magazineSize": 11,
+     "weaponCategory": "AR/SMG"
+    }
+   ],
+   "playerIndex": 4
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 133,
+    "magazineSize": 34,
+    "weaponCategory": "AR/SMG"
+   },
+   "secondary": {
+    "isPrimary": false,
+    "initialAmmo": 121,
+    "magazineSize": 21,
+    "weaponCategory": "AR/SMG"
+   },
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 133,
+     "magazineSize": 34,
+     "weaponCategory": "AR/SMG"
+    },
+    {
+     "isPrimary": false,
+     "initialAmmo": 121,
+     "magazineSize": 21,
+     "weaponCategory": "AR/SMG"
+    }
+   ],
+   "playerIndex": 5
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 109,
+    "magazineSize": 19,
+    "weaponCategory": "AR/SMG"
+   },
+   "secondary": {
+    "isPrimary": false,
+    "initialAmmo": 4,
+    "magazineSize": 1,
+    "weaponCategory": "Gadget"
+   },
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 109,
+     "magazineSize": 19,
+     "weaponCategory": "AR/SMG"
+    },
+    {
+     "isPrimary": false,
+     "initialAmmo": 4,
+     "magazineSize": 1,
+     "weaponCategory": "Gadget"
+    }
+   ],
+   "playerIndex": 6
+  },
+  {
+   "primary": {
+    "isPrimary": true,
+    "initialAmmo": 88,
+    "magazineSize": 9,
+    "weaponCategory": "Pistol/SMG"
+   },
+   "secondary": null,
+   "allWeapons": [
+    {
+     "isPrimary": true,
+     "initialAmmo": 88,
+     "magazineSize": 9,
+     "weaponCategory": "Pistol/SMG"
+    }
+   ],
+   "playerIndex": 7
+  }
+ ],
+ "loadouts": [
+  {
+   "gadgets": [
+    "GLANCE SMART GLASSES",
+    "NITRO CELL (WARDEN)",
+    "REINFORCEMENT",
+    "0x38C8D6554D",
+    "SMG-12",
+    "M590A1"
+   ],
+   "playerIndex": 0,
+   "operatorName": "Warden",
+   "primaryWeapon": "M590A1",
+   "secondaryWeapon": "SMG-12"
+  },
+  {
+   "gadgets": [
+    "BLACK EYE",
+    "NITRO CELL (VALKYRIE)",
+    "REINFORCEMENT",
+    "0x38C8D65549",
+    "D-50",
+    "MPX"
+   ],
+   "playerIndex": 1,
+   "operatorName": "Valkyrie",
+   "primaryWeapon": "MPX",
+   "secondaryWeapon": "D-50"
+  },
+  {
+   "gadgets": [
+    "F-NATT DREAD MINE",
+    "BULLETPROOF CAMERA",
+    "REINFORCEMENT",
+    "0x5BA42DDD4C",
+    "5.7 USG",
+    "MP7"
+   ],
+   "playerIndex": 2,
+   "operatorName": "Fenrir",
+   "primaryWeapon": "MP7",
+   "secondaryWeapon": "5.7 USG"
+  },
+  {
+   "gadgets": [
+    "QUILL GRENADE",
+    "BARBED WIRE",
+    "REINFORCEMENT",
+    "0x53D5D2BEE5",
+    "C75 Auto",
+    "UZK50GI"
+   ],
+   "playerIndex": 3,
+   "operatorName": "Thorn",
+   "primaryWeapon": "UZK50GI",
+   "secondaryWeapon": "C75 Auto"
+  },
+  {
+   "gadgets": [
+    "GU MINE",
+    "BULLETPROOF CAMERA",
+    "REINFORCEMENT",
+    "0x38C8D65511",
+    "Q-929",
+    "T-5 SMG"
+   ],
+   "playerIndex": 4,
+   "operatorName": "Lesion",
+   "primaryWeapon": "T-5 SMG",
+   "secondaryWeapon": "Q-929"
+  },
+  {
+   "gadgets": [
+    "DOM PANEL",
+    "SMOKE GRENADE",
+    "0x6047CFF0C8",
+    "Reaper MK2",
+    "0x67B5E74093"
+   ],
+   "playerIndex": 5,
+   "operatorName": "Rauora",
+   "primaryWeapon": "0x67B5E74093",
+   "secondaryWeapon": "Reaper MK2"
+  },
+  {
+   "gadgets": [
+    "LV EXPLOSIVE LANCE",
+    "SMOKE GRENADE (KALI)",
+    "0x38C8D654D5",
+    "SPSMG9",
+    "CSRX300"
+   ],
+   "playerIndex": 6,
+   "operatorName": "Kali",
+   "primaryWeapon": "CSRX300",
+   "secondaryWeapon": "SPSMG9"
+  },
+  {
+   "gadgets": [
+    "EXTENDABLE SHIELD",
+    "SMOKE GRENADE",
+    "0x38C8D6551B",
+    "P9"
+   ],
+   "playerIndex": 7,
+   "operatorName": "Nomad",
+   "primaryWeapon": "",
+   "secondaryWeapon": "P9"
+  },
+  {
+   "gadgets": [
+    "RADAR",
+    "STUN GRENADE",
+    "0x64D62DC506",
+    "0x68A6F1853B",
+    "F2"
+   ],
+   "playerIndex": 8,
+   "operatorName": "Solid Snake",
+   "primaryWeapon": "F2",
+   "secondaryWeapon": "0x68A6F1853B"
+  },
+  {
+   "gadgets": [
+    "ADRENAL SURGE",
+    "FRAG GRENADE",
+    "0x38C8D654F9",
+    "GSH-18",
+    "6P41"
+   ],
+   "playerIndex": 9,
+   "operatorName": "Finka",
+   "primaryWeapon": "6P41",
+   "secondaryWeapon": "GSH-18"
+  }
+ ],
+ "equipmentSwitches": [
+  {
+   "timeSecs": 135.00704362955253,
+   "weaponEid": 4027859794,
+   "playerIndex": 0
+  },
+  {
+   "timeSecs": 135.0063261037094,
+   "weaponEid": 4027859839,
+   "playerIndex": 0
+  },
+  {
+   "timeSecs": 135.00602424800985,
+   "weaponEid": 4027859836,
+   "playerIndex": 1
+  },
+  {
+   "timeSecs": 135.00481979428423,
+   "weaponEid": 4027859822,
+   "playerIndex": 1
+  },
+  {
+   "timeSecs": 135.00451793858468,
+   "weaponEid": 4027859819,
+   "playerIndex": 2
+  },
+  {
+   "timeSecs": 135.00383901068346,
+   "weaponEid": 4027859782,
+   "playerIndex": 2
+  },
+  {
+   "timeSecs": 135.00353715498395,
+   "weaponEid": 4027859779,
+   "playerIndex": 3
+  },
+  {
+   "timeSecs": 135.0028908868797,
+   "weaponEid": 4027859809,
+   "playerIndex": 3
+  },
+  {
+   "timeSecs": 135.00258903118018,
+   "weaponEid": 4027859806,
+   "playerIndex": 4
+  },
+  {
+   "timeSecs": 178.1753243257792,
+   "weaponEid": 4027855346,
+   "playerIndex": 5
+  },
+  {
+   "timeSecs": 178.3131291381816,
+   "weaponEid": 4027857626,
+   "playerIndex": 6
+  },
+  {
+   "timeSecs": 178.32954728965925,
+   "weaponEid": 4027857622,
+   "playerIndex": 5
+  },
+  {
+   "timeSecs": 178.51009312590838,
+   "weaponEid": 4027857339,
+   "playerIndex": 6
+  },
+  {
+   "timeSecs": 178.90084513107607,
+   "weaponEid": 4027852437,
+   "playerIndex": 7
+  },
+  {
+   "timeSecs": 49.748180494905384,
+   "weaponEid": 4027859779,
+   "playerIndex": 3
+  },
+  {
+   "timeSecs": 56.44666789058197,
+   "weaponEid": 4027859809,
+   "playerIndex": 3
+  }
+ ],
+ "players": [
+  {
+   "playerIndex": 0,
+   "username": "DropzOnTop",
+   "operator": "Warden",
+   "teamIndex": 0,
+   "isAttacker": false
+  },
+  {
+   "playerIndex": 1,
+   "username": "LividPickle",
+   "operator": "Valkyrie",
+   "teamIndex": 0,
+   "isAttacker": false
+  },
+  {
+   "playerIndex": 2,
+   "username": "silashillsilly",
+   "operator": "Fenrir",
+   "teamIndex": 0,
+   "isAttacker": false
+  },
+  {
+   "playerIndex": 3,
+   "username": "GreasyJam",
+   "operator": "Thorn",
+   "teamIndex": 0,
+   "isAttacker": false
+  },
+  {
+   "playerIndex": 4,
+   "username": "Xquiset",
+   "operator": "Lesion",
+   "teamIndex": 0,
+   "isAttacker": false
+  },
+  {
+   "playerIndex": 5,
+   "username": "DucXy",
+   "operator": "Rauora",
+   "teamIndex": 1,
+   "isAttacker": true
+  },
+  {
+   "playerIndex": 6,
+   "username": "YvngSternum",
+   "operator": "Kali",
+   "teamIndex": 1,
+   "isAttacker": true
+  },
+  {
+   "playerIndex": 7,
+   "username": "oosli",
+   "operator": "Nomad",
+   "teamIndex": 1,
+   "isAttacker": true
+  },
+  {
+   "playerIndex": 8,
+   "username": "DeadlyPearl",
+   "operator": "Solid Snake",
+   "teamIndex": 1,
+   "isAttacker": true
+  },
+  {
+   "playerIndex": 9,
+   "username": "Guino.",
+   "operator": "Finka",
+   "teamIndex": 1,
+   "isAttacker": true
+  }
+ ],
+ "header": {
+  "matchID": "45d476e7-1b73-44c7-9e51-581e077ec869",
+  "map": "Coastline",
+  "roundNumber": 3
+ }
+}
