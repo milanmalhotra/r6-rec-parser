@@ -39,6 +39,23 @@ def test_defuser_plant_start_and_complete():
     assert st.match_feedback[-1].username == "alice"
 
 
+def test_defuser_complete_unresolved_id_falls_back_to_first_player():
+    # Mirrors r6-dissect: lastDefuserPlayerIndex is a plain int (zero-value 0).
+    # When no defuser-start event resolves a player id, a "0.00" complete event
+    # attributes to Players[0] -- NOT the last player. (Regression: a -1 default
+    # made Python index Players[-1], flipping the round winner. See time.go win
+    # derivation, which reads this event's team.)
+    st = _state()
+    st.header.players = [
+        HeaderPlayer(username="first", team_index=0, dissect_id=b"\x01\x02\x03\x04"),
+        HeaderPlayer(username="last", team_index=1, dissect_id=b"\x05\x06\x07\x08"),
+    ]
+    # complete with an id that matches nobody (00 00 00 00)
+    read_defuser_timer(ByteReader(s("0.00") + b"\x00" * 34 + b"\x00\x00\x00\x00" + b"pad"), st)
+    assert [x.type for x in st.match_feedback] == ["DefuserPlantComplete"]
+    assert st.match_feedback[-1].username == "first"
+
+
 def test_read_spawn_sets_site_and_defender_spawns():
     st = _state()
     st.header.players = [

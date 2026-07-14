@@ -26,7 +26,11 @@ class RoundState:
     time: float = 0.0
     time_raw: str = ""
     planted: bool = False
-    last_defuser_player_index: int = -1
+    # Mirrors Go's `lastDefuserPlayerIndex int` zero-value (0), NOT -1: when no
+    # defuser-start event resolves a player id, a "0.00" complete event falls
+    # back to Players[0]. A -1 here would index Players[-1] in Python and pick
+    # the wrong team, flipping the round winner (defuse.go:48 / time.go).
+    last_defuser_player_index: int = 0
     players_read: int = 0
     match_feedback: list[MatchUpdate] = field(default_factory=list)
 
