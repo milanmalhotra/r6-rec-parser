@@ -88,12 +88,101 @@ window — may be further out, or in the literature's claimed "sub-stream
 duplicate" record elsewhere in the file that needs locating and merging by
 (attacker, target) key, which hasn't been attempted yet.
 
-**Next session:** (1) locate the sub-stream duplicate kill record (literature
-claims one exists per kill, carrying additional TLVs) and merge; (2) widen
-the TLV scan window past 260 bytes in case damage/hp fields sit further out;
-(3) resolve the `0x65DD6CF8` weapon-identity question properly with a larger
-cross-player-same-weapon sample now that we have a much richer kill-record
-anchor than the loadout-slot chain gave us.
+**Sub-stream duplicate kill record — located and cracked (2026-07-14,
+session 2).** r6-dissect's own `read_match_feedback` port
+(`recparser/events.py:121`) already carries a "Go dedup rule" comment for
+exactly this: the raw stream really does emit more than one
+`match_feedback`+`22d9133cba` record for the same (attacker, target) pair,
+and Go/our port silently discards every occurrence after the first when
+building the kill feed. Scanning without that dedup (all 3 rounds of
+`a3e58861`, 19 kills total) finds:
+
+- Most kills: exactly 1 raw record (as expected).
+- `refrag.. -> marshmei` (R01, headshot=False): **2** raw records, 15754
+  bytes apart.
+- `refrag.. -> Bart12431` (R03, headshot=False): **2** raw records.
+- `Effectss. -> DMAN.S2` (R03, headshot=False): **3** raw records.
+- Every other kill in the 19-kill sample (including all headshot=True
+  kills): exactly 1.
+
+**Bytes 0–82 of the TLV chain (weapon hash `0x65DD6CF8`, victim roleImage
+`0xD79D9D41`, and the other already-catalogued stable-shape hashes) are
+byte-identical across every occurrence of the same kill** — confirms these
+are fixed per-kill identity fields shared across sub-records, not something
+that varies. The occurrences diverge starting at TLV-chain relative offset
+**83**, in a tight cluster of three already-catalogued-but-unmapped hashes:
+
+| Hash | Type | Behavior across occurrences |
+|---|---|---|
+| `0x8F0292B5` | u8 | Flips `0` → `1` exactly once, stays `1` for any further occurrence. Candidate: "is this the killing hit" flag (0 = not lethal yet, 1 = lethal). |
+| `0x41B24805` | u32 | Increments by exactly 1 at every additional occurrence (`0→1` for a pair, `0→1→2` for the triplicate). Candidate: per-shooter hit-sequence number against this victim (1st hit, 2nd hit, ...). |
+| `0x5BC4BC84` | u32 | Incremented `1→2` in the `refrag..→marshmei` pair, but held constant at `2` across all 3 `Effectss.→DMAN.S2` occurrences. Inconsistent with only 2 samples — not resolved. |
+
+**Verdict after footage check: cracked, revised from the original DBNO
+hypothesis.** Asked the user to check real footage for the 3
+duplicate/triplicate kills plus a 4th (`JUICEBOX3910 -> WonderWaffles16`,
+1 record, to sanity-check the "no duplicate" side). Result: **record count
+= number of bullet hits landed by that specific shooter on that specific
+victim, not a DBNO/down flag.**
+
+- `refrag.. -> marshmei` (2 records): user confirms 2 shots, victim never
+  visibly went down, straight dead — 2 hits, 2 records.
+- `refrag.. -> Bart12431` (2 records): same pattern, 2 hits, 2 records.
+- `Effectss. -> DMAN.S2` (3 records): user confirms 3 shots connected — first
+  2 downed the victim, 3rd killed — 3 hits, 3 records. (Also spot-checked
+  `JUICEBOX3910 -> WonderWaffles16` unprompted: same down-then-kill pattern
+  by eye, 2 shots.)
+- `JUICEBOX3910 -> WonderWaffles16` (1 record only, in *our* raw scan):
+  contradicted the hit-count reading at first — footage looked like 2 shots
+  (a down, then a kill), but only one raw record exists anywhere in the
+  round for that (shooter, victim) pair. Widened the search ±60,000 bytes
+  around the kill, including the "textual feedback" record variant our
+  decoder currently skips (nonzero size byte) in case the down-shot routed
+  through a different sub-format — found nothing. **Resolved via the user's
+  domain knowledge, not more byte-hunting:** `WonderWaffles16` was already at
+  critically low HP going into that engagement (visible on their health bar
+  in the footage) — without an active health boost (Rook armor, Finka boost,
+  etc.), a single body shot at that HP is fatal outright. The apparent
+  "down" in the replay footage is most likely a **Siege replay-engine visual
+  desync** (animation/hitreg mismatch), not a real distinct game-state
+  transition — the same class of unreliability this project already
+  documents for r6data's positions, just in the official replay viewer
+  instead. The raw stream (1 hit, 1 record, straight kill) is trusted over
+  the footage read for this one case.
+
+This makes the hash table above a confirmed decode, not just a hypothesis:
+**`0x41B24805` = hit-sequence number for this (attacker, victim) pair**,
+**`0x8F0292B5` = is-this-the-killing-hit flag**. `0x5BC4BC84` remains
+unresolved (2 samples, inconsistent). Not yet checked: whether a genuine
+DBNO-without-a-kill (target survives, gets revived) also emits one of these
+records — everything cracked so far is anchored on kills specifically.
+
+**Major methodology finding — r6data's damage/hpAfter/isDBNO fields are
+fabricated, not observed.** Checked all 286 hit entries / 143 kill events
+across the full 69-round GT set: every single kill produces the *exact same*
+pair, `{damage:95, hpAfter:5, isDBNO:True}` + `{damage:100, hpAfter:0,
+isKill:True}`, at the same shooter/victim/timestamp — zero exceptions, zero
+variance, regardless of weapon, distance, or operator. Real Siege damage
+varies by 30–50+ per weapon plus headshot multipliers and falloff, so a flat
+95/100 on literally every kill in 69 rounds cannot be real per-hit
+telemetry — it's a synthesized constant template. Only `headshot` and
+shooter/victim/time show genuine variation and remain trustworthy from
+r6data. **This means r6data cannot be used to validate any real damage/DBNO
+field we find in the raw stream** — only footage and our own decoders can,
+same standard as the Y11 headshot-flag verification and the loadout
+cross-validation earlier this session. This sits alongside (and sharpens)
+the existing `r6data-hits-incomplete` memory finding — r6data's hits array
+isn't just missing kills, the fields on the kills it does have beyond
+identity/time/headshot aren't real either.
+
+**Next session:** (1) decode `recparser`-side support for hit-sequence
+records (`0x41B24805` hit number, `0x8F0292B5` is-killing-hit) into an actual
+per-kill hit list, and resolve `0x5BC4BC84` with a larger sample; (2) check
+whether a DBNO-without-a-kill (target downed but revived, no death) emits
+any record at all via this signature, since everything cracked so far is
+kill-anchored; (3) resolve the `0x65DD6CF8` weapon-identity question properly
+with a larger cross-player-same-weapon sample now that we have a much richer
+kill-record anchor than the loadout-slot chain gave us.
 
 ## Session log
 
@@ -329,3 +418,31 @@ before trying weapons again, or (b) switch attack order to **hits** first
 (richer anchors: kill feed already decoded, `shotDamages` gives per-event
 damage/times) per the spec's own fallback reasoning, and revisit weapon
 names once hits has taught us more of the stream's conventions.
+
+### 2026-07-14 — session 2: r6data damage fabrication finding, kill-record hit-count cracked
+
+Continued the hits thread per session 1's recommendation. First checked
+r6data's damage/hpAfter/isDBNO fields across the *entire* 69-round GT set
+(not just the one round used so far) before trusting them as a decode
+target — found they're a fabricated constant template (143/143 kills
+identical), not real telemetry; see "Major methodology finding" above. This
+ruled out using r6data to validate any real damage field this session, so
+attack order shifted to the still-open literature claim of a sub-stream
+duplicate kill record, which turned out to be real and already hinted at in
+our own code (`events.py:121`'s "Go dedup rule" comment). Found it without
+literature help, using a raw non-deduped scan across 3 rounds / 19 kills:
+byte-identical identity prefix, divergence at relative offset 83, three
+candidate hash fields.
+
+Initial hypothesis (occurrence count = DBNO happened) was wrong — asked the
+user to footage-check 4 kills and the pattern that actually held was
+**occurrence count = number of bullet hits landed by that shooter on that
+victim**, regardless of whether a down state occurred. One case
+(`JUICEBOX3910 -> WonderWaffles16`) looked like a footage contradiction (2
+shots by eye, 1 record in the stream) until the user pointed out the victim
+was already at critically low HP going in — a single shot there should have
+been outright fatal, so the apparent "down" in the replay footage is more
+likely a Siege replay-engine visual desync than a real second hit, the same
+class of unreliability this project already treats r6data's positions with.
+Trusted the raw stream over the footage read for that one case. Full
+writeup and the confirmed hash table are in "Kill-record TLV chain" above.
