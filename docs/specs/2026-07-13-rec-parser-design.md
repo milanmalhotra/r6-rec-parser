@@ -103,13 +103,57 @@ not part of the shipped package.
 |---|---|---|
 | **0 — Open the container** | Header parse + zstd stream walk + census report over all ~31 local matches (30 match folders + the saved Border match) | Walks every round of every match without crashing; census lists all record types with counts/sizes |
 | **1 — Port the known format** | JSON output: header, players, operators, teams, kill feed (+headshot, time), outcomes. Differential eval harness | Scored field-by-field parity vs patched r6-dissect reference JSONs across all local matches. **Quota-independence milestone** |
-| **2 — Crack shots/hits** | `hits`-equivalent output (timestamp, damage, shooter, victim, DBNO/kill flags) | Scored vs r6data's stored `hits` arrays for uploaded matches (positions excluded — theirs are wrong) |
+| **2 — Crack shots/hits** | `hits`-equivalent output (timestamp, damage, shooter, victim, DBNO/kill flags) + per-player weapon per round | Scored vs r6data's stored `hits` arrays for uploaded matches (positions excluded — theirs are wrong); weapons vs r6data `weapons`/`loadouts` |
 | **3 — Positions** | Kill/death (and ideally movement) positions | Within ~1 m of known locations, validated via controlled recordings + the calibrated Border blueprint overlay (vs r6data's 4–12 m errors) |
 | **4 — Siege Coach integration** | Siege Coach consumes the parser; `hybrid-replay-ingestion` formally superseded; #55 unblocked | Own brainstorm/spec in the Siege Coach repo |
 
 Phase 3 is genuine research and can fail or land partially (e.g. positions only at
 kill events, not continuous movement). The phasing means phases 0–2 pay off
 regardless.
+
+## Data-point backlog (triaged 2026-07-13, post-phase-1)
+
+Full inventory of what is provably in the `.rec` stream, cross-referenced from
+r6-dissect's decoders and r6data's stored `analysis` response (the Siege Coach
+fixture `_replay_response.json`) after phase 1 shipped at 100% parity. Each
+phase's brainstorm scopes from this menu; anything extracted must join the
+scored eval like everything else.
+
+**Shipped (phases 0–1):** header/match context, teams + outcomes, players
+(operator, spawn, profile), kill feed (killer/victim/headshot/clock time),
+defuser events, operator swaps, signature census.
+
+**Claimed — phase 1 follow-up (port, not research; scoreboard signatures
+`EC DA 4F 80`, `4D 73 7F 9E`, `1C D2 B1 9D` already documented by r6-dissect):**
+per-player per-round score, kills, died, **assists** (nowhere else available),
+headshot count/%, 1vX clutch flag; match-level rollups.
+
+**Claimed — phase 2 (research vs r6data `hits`/`shots` ground truth):**
+- hits: shooter, victim, shot time + hit time, damage, HP-after, isKill,
+  **isDBNO**, headshot
+- shots: every trigger pull (shooter, time, seq, aim yaw/pitch) — misses
+  included (fixture: 362 shots vs 6 hits in one round)
+- **weapons: what weapon each player used per round** (r6data surfaces
+  `weapons`/`loadouts`/`equipmentSwitches`; needed for weapon-level coaching
+  stats and to attribute shots/hits to a gun)
+
+**Claimed — phase 3:** kill/death positions → movement traces (x/y/z), aim
+direction; ~1 m accuracy via controlled recordings.
+
+**Unclaimed — confirmed present in the stream, no phase owns them yet
+(triage into phase 2/3 brainstorms as they come up):**
+- Revive events / DBNO pickups (pairs with phase 2's isDBNO)
+- Trades (derivable from kill feed timestamps — analysis-side, no new decoding)
+- Health updates over time (damage timelines)
+- Reinforcements + destruction events (wall/hatch play)
+- Drone events (intel play)
+- Timer phases (prep vs action; we already decode 215 clock ticks/round)
+- Room-level location strings — the spawn signature (`AF 98 99 CA`) fires
+  ~739×/round in the census, almost certainly the "2F Yellow Corridor"-style
+  location updates r6data surfaces; a candidate room-level position system
+  and phase-3 stepping stone that needs no float-coordinate cracking
+- Death timings, score updates, spectator periods, camera frames (low value,
+  confirmed present)
 
 ## Ground truth & eval harness
 
