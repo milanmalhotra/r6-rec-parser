@@ -2,7 +2,7 @@
 pinned commit; only the >= Y9S4 code paths exist here (see version floor)."""
 from dataclasses import dataclass, field
 
-from .header import Header, player_index_by_dissect_id
+from .header import Header, HeaderPlayer, player_index_by_dissect_id
 from .ids import RECRUIT, role_of
 from .stream import ByteReader
 
@@ -117,3 +117,109 @@ def read_match_feedback(r: ByteReader, st: RoundState) -> None:
         if v.type == "Kill" and v.username == u.username and v.target == u.target:
             return  # Go dedup rule
     st.match_feedback.append(u)
+
+
+ID_INDICATOR = bytes.fromhex("33d83d4f23")
+SPAWN_INDICATOR = bytes.fromhex("af9899ca")
+PROFILE_ID_INDICATOR = bytes.fromhex("8a509bd0")
+UI_ID_INDICATOR = bytes.fromhex("38dfee88")
+PLAYER_SWAP_INDICATOR = bytes.fromhex("40f21504")
+
+
+def derive_team_roles(header: Header) -> None:
+    # header.go:539. Deviation (commented): unknown operator roles are skipped
+    # instead of panicking — this is the fork-fix that makes new-season
+    # operators non-fatal; role inference just moves to the next player.
+    header.players = [p for p in header.players if p.operator != 0]
+    for p in header.players:
+        if p.operator == RECRUIT:
+            continue
+        role = role_of(p.operator)
+        if role is None:
+            continue
+        opposite = p.team_index ^ 1
+        if role == "Attack":
+            header.teams[p.team_index].role = "Attack"
+            header.teams[opposite].role = "Defense"
+        else:
+            header.teams[p.team_index].role = "Defense"
+            header.teams[opposite].role = "Attack"
+        break
+
+
+def read_player(r: ByteReader, st: RoundState) -> None:
+    # player.go:10 (>= Y9S4 branch set only).
+    st.players_read += 1
+    try:
+        _read_player_inner(r, st)
+    finally:
+        # Go registers a defer after the increment; it runs on every exit.
+        if st.players_read == 10:
+            derive_team_roles(st.header)
+
+
+def _read_player_inner(r: ByteReader, st: RoundState) -> None:
+    username = r.string()
+    r.seek(PLAYER_SWAP_INDICATOR)
+    r.skip(8)
+    if r.bytes(1)[0] == 0x9D:  # duplicate packet marker
+        return
+    op = r.uint64()
+    if op == 0:  # empty player slot
+        return
+    if r.bytes(1)[0] != 0x22:
+        return  # "strange invalid player"
+    r.seek(ID_INDICATOR)
+    dissect_id = r.bytes(4)
+    r.seek(SPAWN_INDICATOR)
+    spawn = r.string()
+    if spawn == "":
+        r.skip(10)
+        if r.bytes(1) != b"\x1b":
+            return
+    team_index = 1 if st.players_read > 5 else 0
+    r.seek(UI_ID_INDICATOR)
+    r.skip(13)
+    ui_id = r.uint64()
+    profile_id = ""
+    unknown_id = 0
+    if st.header.recording_profile_id:
+        r.seek(PROFILE_ID_INDICATOR)
+        profile_id = r.string()
+        r.skip(5)
+        unknown_id = r.uint64()
+    p = HeaderPlayer(
+        id=unknown_id, profile_id=profile_id, username=username,
+        team_index=team_index, operator=op, spawn=spawn,
+        dissect_id=dissect_id, ui_id=ui_id,
+    )
+    if p.operator != RECRUIT and role_of(p.operator) == "Defense":
+        p.spawn = st.header.site  # defender spawn is the site
+    for existing in st.header.players:
+        if existing.username == p.username or (
+            existing.dissect_id and existing.dissect_id == p.dissect_id
+        ):
+            existing.profile_id = p.profile_id
+            existing.username = p.username
+            existing.operator = p.operator
+            existing.spawn = p.spawn
+            existing.dissect_id = p.dissect_id
+            existing.ui_id = p.ui_id
+            return
+    if username:
+        st.header.players.append(p)
+
+
+def read_atk_op_swap(r: ByteReader, st: RoundState) -> None:
+    # player.go:173, Y9S3+ path.
+    op = r.uint64()
+    r.skip(402)
+    ui_id = r.uint64()
+    for p in st.header.players:
+        if p.ui_id == ui_id:
+            p.operator = op
+            st.match_feedback.append(MatchUpdate(
+                type="OperatorSwap", username=p.username,
+                time=st.time_raw, time_in_seconds=st.time, operator=op,
+            ))
+            break
