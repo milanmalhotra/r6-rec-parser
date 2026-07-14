@@ -1,0 +1,84 @@
+"""Event-stream listeners. Faithful ports of the r6-dissect decoders at the
+pinned commit; only the >= Y9S4 code paths exist here (see version floor)."""
+from dataclasses import dataclass, field
+
+from .header import Header, player_index_by_dissect_id
+from .ids import RECRUIT, role_of
+from .stream import ByteReader
+
+CURRENT_SITE_PATTERN = bytes.fromhex("fcc6a86001")
+
+
+@dataclass
+class MatchUpdate:
+    type: str
+    username: str = ""
+    target: str = ""
+    headshot: bool | None = None
+    time: str = ""
+    time_in_seconds: float = 0.0
+    operator: int = 0
+
+
+@dataclass
+class RoundState:
+    header: Header
+    time: float = 0.0
+    time_raw: str = ""
+    planted: bool = False
+    last_defuser_player_index: int = -1
+    players_read: int = 0
+    match_feedback: list[MatchUpdate] = field(default_factory=list)
+
+
+def read_time(r: ByteReader, st: RoundState) -> None:
+    # time.go:11 (Y8S1+): countdown clock as uint32 seconds.
+    t = r.uint32()
+    st.time = float(t)
+    st.time_raw = f"{t // 60}:{t % 60:02d}"
+
+
+def read_defuser_timer(r: ByteReader, st: RoundState) -> None:
+    # defuse.go:9
+    timer = r.string()
+    r.skip(34)
+    dissect_id = r.bytes(4)
+    i = player_index_by_dissect_id(st.header, dissect_id)
+    action = "DefuserDisableStart" if st.planted else "DefuserPlantStart"
+    if i > -1:
+        st.match_feedback.append(MatchUpdate(
+            type=action, username=st.header.players[i].username,
+            time=st.time_raw, time_in_seconds=st.time,
+        ))
+        st.last_defuser_player_index = i
+    if not timer.startswith("0.00"):
+        return
+    if st.planted:
+        action = "DefuserDisableComplete"
+    else:
+        action = "DefuserPlantComplete"
+        st.planted = True
+    st.match_feedback.append(MatchUpdate(
+        type=action,
+        username=st.header.players[st.last_defuser_player_index].username,
+        time=st.time_raw, time_in_seconds=st.time,
+    ))
+
+
+def read_spawn(r: ByteReader, st: RoundState) -> None:
+    # site.go:12
+    location = r.string()
+    r.skip(150)
+    pattern = r.bytes(5)
+    if "<br/>" not in location:
+        return
+    if st.header.site == "" or pattern == CURRENT_SITE_PATTERN:
+        formatted = location.replace("<br/>", ", ", 1)
+        for p in st.header.players:
+            defense_team = st.header.teams[p.team_index].role == "Defense"
+            defense_role = (
+                p.operator not in (0, RECRUIT) and role_of(p.operator) == "Defense"
+            )
+            if defense_team or defense_role:
+                p.spawn = formatted
+        st.header.site = formatted
