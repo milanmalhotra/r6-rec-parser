@@ -3,6 +3,9 @@ from pathlib import Path
 
 import pytest
 
+import recparser.round as round_module
+from recparser.container import DISSECT_MAGIC
+from recparser.errors import EndOfStream, StreamError
 from recparser.events import MatchUpdate, RoundState
 from recparser.header import Header, HeaderPlayer, Team
 from recparser.round import derive_round_outcome, parse_round
@@ -72,6 +75,103 @@ def test_round_to_dict_shape():
     assert f["type"] == {"name": "Kill", "id": 0}
     assert f["headshot"] is True and f["timeInSeconds"] == 143.0
     assert "_census" in d and "_errors" in d
+
+
+# --- synthetic .rec builders (mirrors tests/test_container.py & test_header.py) ---
+
+_SEP = b"\x00" * 7
+
+
+def _compress(payload: bytes) -> bytes:
+    try:
+        from compression.zstd import compress
+    except ImportError:
+        from pyzstd import compress
+    return compress(payload)
+
+
+def _magic_blob() -> bytes:
+    return DISSECT_MAGIC + b"\x01\x02" + b"\x00" * 7 + b"\x05" + b"\x00" * 7
+
+
+def _hstr(s: str) -> bytes:
+    b = s.encode()
+    return bytes([len(b)]) + _SEP + b
+
+
+def _props(*pairs: tuple[str, str]) -> bytes:
+    return b"".join(_hstr(k) + _hstr(v) for k, v in pairs)
+
+
+_HEADER_BASE = [
+    ("version", "Y11S2_Alpha04"), ("code", "9769907"),
+    ("datetime", "2026-07-11-19-41-15"), ("matchtype", "1"),
+    ("worldid", "407987100456"), ("recordingplayerid", "42"),
+    ("recordingprofileid", "prof-uuid"), ("additionaltags", ""),
+    ("gamemodeid", "400168582901"), ("roundspermatch", "4"),
+    ("roundspermatchovertime", "3"), ("roundnumber", "1"),
+    ("overtimeroundnumber", "0"), ("teamname0", "YOUR TEAM"),
+    ("teamname1", "ENEMY TEAM"), ("gmsetting", "180"),
+    ("id", "match-uuid"), ("playlistcategory", "22"),
+]
+
+
+def _write_synthetic_rec(tmp_path: Path, raw_stream: bytes) -> Path:
+    header = _props(*_HEADER_BASE, ("startingteamscore0", "0"),
+                     ("startingteamscore1", "1"),
+                     ("teamscore0", "1"), ("teamscore1", "1"))
+    data = _magic_blob() + header + _compress(raw_stream)
+    path = tmp_path / "synthetic.rec"
+    path.write_bytes(data)
+    return path
+
+
+def test_parse_round_records_stream_error_lenient_and_raises_strict(tmp_path, monkeypatch):
+    sig = bytes.fromhex("2207949bdc")  # "player" signature, content unused: listener is patched
+    raw_stream = sig + b"\x00" * 8
+    path = _write_synthetic_rec(tmp_path, raw_stream)
+
+    def bad_listener(r, st):
+        raise StreamError("boom", offset=1)
+
+    monkeypatch.setattr(round_module, "PATTERNS", [("player", sig, bad_listener)])
+
+    expected_offset = len(sig)  # scan hit offset = index right after the signature
+    expected_message = str(StreamError("boom", offset=1))
+
+    d = parse_round(path, strict=False)
+    assert d["_errors"] == [
+        {"listener": "player", "offset": expected_offset, "error": expected_message}
+    ]
+
+    with pytest.raises(StreamError):
+        parse_round(path, strict=True)
+
+
+def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch):
+    sig1 = bytes.fromhex("2207949bdc")  # "player"
+    sig2 = bytes.fromhex("1f07efc9")    # "time" - must appear AFTER sig1 in the stream
+    raw_stream = sig1 + b"\x00" * 4 + sig2 + b"\x00" * 4
+    path = _write_synthetic_rec(tmp_path, raw_stream)
+
+    calls: list[str] = []
+
+    def eos_listener(r, st):
+        raise EndOfStream("eos", 0)
+
+    def spy_listener(r, st):
+        calls.append("spy")
+
+    monkeypatch.setattr(
+        round_module, "PATTERNS",
+        [("player", sig1, eos_listener), ("time", sig2, spy_listener)],
+    )
+
+    for strict in (True, False):
+        calls.clear()
+        d = parse_round(path, strict=strict)
+        assert d["_errors"] == []
+        assert calls == []  # the second listener (after the break) was never invoked
 
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
