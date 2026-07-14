@@ -69,9 +69,11 @@ known-wrong data.
 usernames already committed there). The script stays in the repo so the
 pipeline is reproducible.
 
-**Match↔folder alignment.** r6data match IDs are UUIDs; local folders are
-timestamps. Align by round count + map + kill-feed fingerprint (killer/victim
-sequences from our phase-1 parse vs r6data's kill list — unambiguous).
+**Match↔folder alignment.** Verified 2026-07-14: the `.rec` header's own
+`matchID` is the same UUID r6data keys its responses by (a phase-1 reference
+round carries the identical UUID as its DB row), so alignment is a direct
+matchID equality — parse each folder's header, match UUIDs. Round count per
+match is cross-checked at extraction time as a sanity guard.
 Result lands in a committed manifest `eval/reference-r6data/manifest.json`:
 UUID → folder name, plus a `known_bad_fields` list (seeded with the position
 fields: `shotX/Y/Z`, shot `x/y/z`) that the eval must refuse to score.
