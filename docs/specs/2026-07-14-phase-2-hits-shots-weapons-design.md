@@ -23,19 +23,45 @@ timelines, reinforcements, drones, location strings, …). Position *validation*
 is phase 3; if positions fall out of shot records for free we emit them
 flagged as unvalidated.
 
-## Success criterion — explained parity
+## Success criterion — split by data reliability (revised 2026-07-15)
 
 r6data is fallible ground truth (its positions are provably 4–12 m off), so
-the phase-1 bar of "100% parity, quirks included" does not transfer. Instead:
+the phase-1 bar of "100% parity, quirks included" does not transfer. The
+original version of this section used one blanket "explained parity" bar
+(≥95% net agreement vs r6data, zero unexplained) across hits + weapons +
+shots. Revised after building the hit-sequence decoder confirmed r6data's
+`hits[]` is not just imprecise but structurally unreliable for exactly the
+fields phase 2 needs — it's missing most real kills in the one
+footage-verified round checked, and its damage/hpAfter/isDBNO fields are a
+fabricated constant template, not observed telemetry (see project memory
+`r6data-hits-incomplete`). Scoring against it would either wrongly fail
+correct output or require triaging away almost every mismatch as
+`r6data-bug`, which defeats the point of a scored gate. The done-gate is now
+split by data type instead of one rule for all three:
 
-- **Net agreement ≥ 95%** on scored fields across the eval set (net = after
-  excluding mismatches triaged as r6data's bug), and
-- **zero unexplained mismatches**: every persistent diff is investigated and
-  classified in a committed triage file as either *our bug* (fix it) or
-  *r6data's bug* (document the evidence, exclude from the denominator).
+- **Weapons/loadouts**: keep the original r6data-scored gate — **net
+  agreement ≥ 95%** (after excluding mismatches triaged as r6data's bug) and
+  **zero unexplained mismatches**, per the "Eval extension" mechanics below.
+  Nothing found so far suggests r6data's `weapons[]`/`loadouts[]` fields are
+  unreliable the way its hits data is.
+- **Hits**: r6data is no longer the scoring source — it structurally cannot
+  validate what this decoder emits (no hitNumber/per-bullet concept on
+  r6data's side, and the fields it does carry there are fabricated). Done
+  bar instead: decoder output verified against real footage for a
+  representative sample of kills. The hit-sequence decoder (shipped
+  2026-07-15) was verified against 4 footage-confirmed kills spanning two
+  rounds of one match; damage/hpAfter/isDBNO/DBNO-state were explicitly
+  descoped by the user as unneeded, so there is no gap to fill there.
+- **Shots**: not yet decided. r6data's shot aim data already has an
+  unconfirmed reliability flag (some ground-truth shots show yaw/pitch stuck
+  at 0.0) — similar in kind to what was found for hits, though not yet
+  investigated to the same depth. Assess once shot decoding starts; lean
+  toward the same footage-verification bar as hits unless r6data's shots
+  prove trustworthy on inspection.
 
-Phase 2 is done when both hold for hits + weapons + shots and the scored run
-is recorded in `CHANGELOG.md` and the roadmap.
+Phase 2 is done when weapons/loadouts hit their r6data-scored bar, hits'
+footage-verification bar is judged sufficient, and shots' bar (once decided)
+is met — recorded in `CHANGELOG.md` and the roadmap.
 
 ## Ground truth
 
@@ -191,17 +217,27 @@ Phase-1 eval (`run_eval.py` vs r6-dissect refs) stays untouched and must stay
 at 100% — it is the regression net while combat decoding lands. Phase 2 adds
 a **second scorer**, `eval/run_eval_r6data.py` + `eval/compare_r6data.py`,
 same shape as the existing pair (per-match table, results JSON under
-`eval/results/`):
+`eval/results/`) — but per the revised Success Criterion above, this scorer
+now applies to **weapons/loadouts only**, not hits (and, pending
+investigation, likely not shots):
 
-- **Hits:** multiset match on (shooter, victim, damage, isKill, isDBNO,
-  headshot) with times compared under tolerance (±0.5 s after the
-  clock-mapping research determines how our countdown ticks map to r6data's
-  elapsed float seconds — the mapping itself is a research deliverable).
+- **Hits — descoped from this scorer (2026-07-15).** `compare_hits()` still
+  exists in `eval/compare_r6data.py` and `run_eval_r6data.py` still calls it
+  unconditionally, but its output should not be treated as meaningful: it
+  keys on `damage`/`isKill`/`isDBNO`, fields r6data fabricates and this
+  project's hits decoder deliberately doesn't emit, so every real hit shows
+  up as a false "extra (ours only)" mismatch. Rework or remove this
+  comparator before trusting any number it produces; hits are scored via
+  footage verification instead (see Success Criterion).
 - **Shots:** per-player counts per round, then (seq, time) alignment on the
   intersection; yaw/pitch compared under a small epsilon on aligned pairs.
+  Whether this scorer is trustworthy for shots is an open question (r6data's
+  own shot aim data has an unconfirmed zeroed-yaw/pitch flag) — resolve
+  before relying on its number as a done-gate.
 - **Loadouts/weapons:** exact string/field match per player. Only fields we
   claim to emit are scored: weapon/gadget names always; ammo/magazine counts
-  join the scorer only if that optional sub-goal lands.
+  join the scorer only if that optional sub-goal lands. This is the one
+  section of this scorer still treated as a real done-gate.
 - `known_bad_fields` from the manifest are never scored.
 
 **Triage file** `eval/mismatch-triage.json` (committed): each persistent
@@ -210,7 +246,7 @@ mismatch gets an entry — match UUID, round, field, ours vs theirs, verdict
 The scorer reads it and reports three numbers: raw agreement %, agreement %
 net of `r6data-bug` entries, and the count of `unexplained`. `ours-bug`
 entries don't adjust the score — they are TODOs and keep hurting until fixed.
-Done gate: net agreement ≥ 95% and unexplained == 0.
+Done gate (weapons/loadouts only): net agreement ≥ 95% and unexplained == 0.
 
 ## Testing & workflow
 
@@ -226,11 +262,13 @@ Done gate: net agreement ≥ 95% and unexplained == 0.
 - **Branch `phase-2`**; standing commit exception applies during subagent
   plan execution. Research findings-log commits ride the same branch.
 - **Rhythm:** interactive research session cracks a layout into the findings
-  log → subagent tasks productionize it (decoder + tests + serializer + eval
-  wiring) → scored eval run → next record type. Three milestones — weapons,
-  hits, shots — each ending with a committed scored run; the phase closes by
-  updating `CHANGELOG.md`, the roadmap status column, and the backlog
-  section of the 2026-07-13 design spec.
+  log → subagent tasks productionize it (decoder + tests + serializer) →
+  verification appropriate to that data type (r6data-scored eval run for
+  weapons/loadouts; footage-verification for hits, and likely shots per the
+  revised Success Criterion) → next record type. Three milestones — weapons,
+  hits, shots — each ending with its own verification being recorded; the
+  phase closes by updating `CHANGELOG.md`, the roadmap status column, and
+  the backlog section of the 2026-07-13 design spec.
 - **Version:** ships as the next minor version with the scored run recorded —
   every version ends with a measured eval score, no exceptions.
 
