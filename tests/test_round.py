@@ -191,6 +191,20 @@ def test_derive_kill_flags_marks_max_hit_number_per_pair():
 
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
+def test_round_to_dict_includes_hits():
+    st = _state()
+    st.combat = CombatState(hits=[
+        Hit(shooter="alice", victim="bob", hit_number=1, time="2:20",
+            time_in_seconds=140.0, headshot=True, is_kill=True),
+    ])
+    d = round_to_dict(st, {"streamBytes": 1}, [])
+    assert d["hits"] == [{
+        "shooter": "alice", "victim": "bob", "hitNumber": 1,
+        "timeSecs": 140.0, "headshot": True, "isKill": True,
+    }]
+
+
+@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_parse_round_real_file():
     d = parse_round(SAMPLE)
     assert d["matchID"] == "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c"
