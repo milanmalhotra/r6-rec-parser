@@ -195,7 +195,7 @@ that varies. The occurrences diverge starting at TLV-chain relative offset
 |---|---|---|
 | `0x8F0292B5` | u8 | Flips `0` → `1` exactly once, stays `1` for any further occurrence. **Confirmed (session 4, 183/183 samples): "is this hit not the first one" — not a lethality flag**, see below. |
 | `0x41B24805` | u32 | Increments by exactly 1 at every additional occurrence (`0→1` for a pair, `0→1→2` for the triplicate). Candidate: per-shooter hit-sequence number against this victim (1st hit, 2nd hit, ...). |
-| `0x5BC4BC84` | u32 | Incremented `1→2` in the `refrag..→marshmei` pair, but held constant at `2` across all 3 `Effectss.→DMAN.S2` occurrences. Inconsistent with only 2 samples — not resolved. |
+| `0x5BC4BC84` | u32 | Value space `{1,2}`; `2` for every hit after the first one, unconditionally. Not weapon slot (falsified session 5 — see below), not headshot, not victim operator, not any other cataloged field. First hit's `1` vs `2` value still unexplained. |
 
 **Verdict after footage check: cracked, revised from the original DBNO
 hypothesis.** Asked the user to check real footage for the 3
@@ -259,13 +259,63 @@ common, not a rare edge case).
   rules out a per-victim running counter (tested directly: only 418/730
   records matched a "victim's Nth hit received this round, any attacker"
   hypothesis) and rules out team/side (those don't change mid-engagement).
-  Leading unconfirmed candidate: which weapon slot (primary=1/secondary=2)
-  fired that specific hit — mechanically plausible (swap mid-fight) but
-  we have no per-hit weapon ground truth to confirm it against.
+  Leading unconfirmed candidate (at session-4 end): which weapon slot
+  (primary=1/secondary=2) fired that specific hit.
 
 DBNO-without-a-kill still not investigated — would need a footage-verified
 round where a target was downed but revived (survived), which we don't
 have flagged yet.
+
+**Session 5 (2026-07-14) — weapon-slot hypothesis for `0x5BC4BC84`
+decisively falsified; field re-characterized, still unresolved.** Tested the
+leading candidate directly against data already in hand (no new footage
+needed): if `0x5BC4BC84` really tracked which weapon slot fired a hit, then
+within a multi-hit kill, the already-confirmed `weapon_hash` (`0x65DD6CF8`)
+should change exactly when `0x5BC4BC84` changes (weapon swap) and stay
+constant otherwise. Checked all 249 consecutive-hit pairs across the 183
+multi-hit kills in the full GT set: `weapon_hash` **never changes, in any
+pair** — but `0x5BC4BC84` changes in 89/249 of those same pairs anyway.
+A field that's supposed to mean "which weapon" cannot change while the
+weapon identity itself stays fixed every single time. **Falsified,
+decisively.**
+
+Re-examined the raw per-hit sequences directly instead of testing narrow
+hypotheses blind (dumped `(headshot, 0x8F0292B5, 0x5BC4BC84)` per hit for
+all 183 multi-hit kills). Real shape: **`0x5BC4BC84` is `2` for every hit
+after the first, with zero exceptions** — it's not "changes mid-sequence"
+in general, it's specifically "the first hit is either `1` or `2`, and
+every subsequent hit is unconditionally `2`." Tested whether this is just
+`0x8F0292B5` ("is this hit not the first one," confirmed 0/1) re-encoded as
+`{1,2}`: only 338/432 (78%) match `mystery == flag + 1`, and every mismatch
+is `flag=0` (first hit) paired with `mystery=2` — i.e. some first hits are
+"born" already at the same value later hits settle into. Not a re-encoding
+of the same information.
+
+Tried to explain the first-hit `1` vs `2` split (89 vs 94 across 183 kills,
+close to a coin flip) three ways: **headshot on that hit** (weak, 55%/45%
+vs 41%/59% — not a clean signal); **every other TLV hash present in all
+183 first-hit records** (11 candidates checked, broad sweep — none show a
+disjoint/small value-set per mystery-group; the two identity-shaped hashes,
+`0xD79D9D41` victim roleImage and unmapped `0xB616D882`, both have ~40
+distinct values in *each* group, i.e. no correlation); **victim's operator**
+(from r6data `players[].operator`) — too few samples per operator (mostly
+1-4) to draw a real conclusion, and the intuitive follow-up hypothesis
+(operator armor rating affecting whether a first hit "registers" as
+critical) rests on the old pre-rework armor/speed system that current
+Siege versions may no longer use, so this angle wasn't pursued further
+without confirming that premise first.
+
+**Verdict:** `0x5BC4BC84` remains an open field, but the search space is
+narrower and better-defined than before: whatever determines the *first*
+hit's value is not weapon identity, not headshot (cleanly), not victim
+operator (in the data available), and not any other cataloged TLV field in
+the kill record. Leading remaining candidates: something about the shot
+itself not captured anywhere in this TLV chain (distance/hitbox/damage
+falloff — would need phase-3 position data or a controlled recording), or
+genuine server-side state we can't reconstruct from this record alone.
+Recommend leaving this deprioritized rather than continuing to guess-and-
+check — three real hypotheses were tested this session with hard evidence,
+same standard as the weapon-name work in session 3.
 
 **Major methodology finding — r6data's damage/hpAfter/isDBNO fields are
 fabricated, not observed.** Checked all 286 hit entries / 143 kill events
@@ -287,12 +337,15 @@ identity/time/headshot aren't real either.
 
 **Next session:** (1) decode `recparser`-side support for hit-sequence
 records (`0x41B24805` hit number, `0x8F0292B5` is-killing-hit) into an actual
-per-kill hit list, and resolve `0x5BC4BC84` with a larger sample; (2) check
-whether a DBNO-without-a-kill (target downed but revived, no death) emits
-any record at all via this signature, since everything cracked so far is
-kill-anchored; (3) resolve the `0x65DD6CF8` weapon-identity question properly
-with a larger cross-player-same-weapon sample now that we have a much richer
-kill-record anchor than the loadout-slot chain gave us.
+per-kill hit list — this is ready to build now, `0x5BC4BC84` doesn't need to
+block it; (2) check whether a DBNO-without-a-kill (target downed but
+revived, no death) emits any record at all via this signature, since
+everything cracked so far is kill-anchored; (3) resolve the `0x65DD6CF8`
+weapon-identity question properly with a larger cross-player-same-weapon
+sample now that we have a much richer kill-record anchor than the
+loadout-slot chain gave us; (4) `0x5BC4BC84`'s first-hit value is
+deprioritized (see session 5) — revisit only if phase-3 position/distance
+data or a controlled recording becomes available to test against.
 
 ## Session log
 
@@ -608,3 +661,29 @@ its value space to exactly `{1,2}` across 317 samples, and noted it
 changes within a single kill's hit sequence — consistent with "which
 weapon slot fired this hit" but not confirmed. Full writeup in
 "Kill-record TLV chain" above.
+
+### 2026-07-14 — session 5: weapon-slot hypothesis for `0x5BC4BC84` falsified
+
+Tested session 4's leading candidate ("which weapon slot fired this hit")
+directly, without needing new footage: correlated `0x5BC4BC84` against the
+already-confirmed `weapon_hash` (`0x65DD6CF8`) within each multi-hit kill's
+own sequence. A weapon swap should move both fields together; across all
+249 consecutive-hit pairs in the 183 multi-hit kills, `weapon_hash` never
+changed even once, while `0x5BC4BC84` changed in 89 of those pairs anyway —
+decisive falsification.
+
+Re-examined raw per-hit sequences directly rather than testing more narrow
+guesses blind: the real shape is "unconditionally `2` after the first hit,
+`1` or `2` on the first hit" (not a general mid-sequence change). Ruled out
+that this is just the existing `0x8F0292B5` flag re-encoded (only 78% match
+on `mystery == flag + 1`, and every mismatch is a first hit already at `2`).
+Checked headshot (weak, not clean), all 11 other TLV hashes present in
+every first-hit record (broad sweep, nothing correlates), and victim
+operator (samples too small per operator, and the natural armor-based
+follow-up hypothesis wasn't pursued further since it may rely on a
+pre-rework Siege mechanic that no longer applies). Full writeup, including
+the falsification test details, in "Kill-record TLV chain" above.
+Recommendation going forward: deprioritize `0x5BC4BC84`'s first-hit value
+rather than continue guessing — three real hypotheses tested and ruled out
+this session is a legitimate stopping point, same standard as the
+weapon-name work in session 3.
