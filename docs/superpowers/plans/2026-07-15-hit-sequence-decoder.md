@@ -704,24 +704,45 @@ git commit -m "feat: serialize hits array in round_to_dict output"
 
 ---
 
-### Task 6: Integration test against the real footage-verified round
+### Task 6: Integration test against the real footage-verified round — REVISED
+
+**Revised 2026-07-15 after a BLOCKED report from the first implementer
+attempt.** The original version of this task (see the report at
+`.superpowers/sdd/task-6-report.md` if present) assumed all 4 footage-verified
+pairs from research session 2 live in the single R01 round file (`SAMPLE`).
+That's wrong: only `refrag.. -> marshmei` (count 2) is in R01. The other
+three (`refrag.. -> Bart12431` count 2, `Effectss. -> DMAN.S2` count 3,
+`JUICEBOX3910 -> WonderWaffles16` count 1) are in **R03** of the same match —
+`docs/research/phase-2-findings.md` itself already tags two of them `(R03,
+...)`, the implementer just hadn't cross-checked which physical file that
+corresponded to. All four counts and isKill placements were independently
+confirmed correct by hand against the raw files; this is a test-scoping
+defect in the plan, not a decoder bug. Fixed by parsing the whole match
+folder (`recparser.match.parse_match`, already used by `tests/test_match.py`)
+instead of a single round file.
 
 **Files:**
 - Test: `tests/test_round.py`
 
 **Interfaces:**
-- Consumes: `round.parse_round`, the real sample at `SAMPLE` (already defined
-  at the top of `tests/test_round.py`).
+- Consumes: `recparser.match.parse_match` (already exists, see
+  `recparser/match.py` — takes a folder path, returns `{"parserVersion":...,
+  "matchID":..., "rounds": [round_dict, ...]}` sorted by filename), `SAMPLE`
+  (already defined at the top of `tests/test_round.py` — its `.parent` is the
+  match folder containing all 3 round files).
 
 - [ ] **Step 1: Write the test**
 
 ```python
-# tests/test_round.py (append)
+# tests/test_round.py (append) — add this import near the top with the others:
+# from recparser.match import parse_match
+
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_hits_match_footage_verified_counts():
-    d = parse_round(SAMPLE)
+    d = parse_match(SAMPLE.parent)
+    all_hits = [h for r in d["rounds"] for h in r.get("hits", [])]
     by_pair: dict[tuple, list] = {}
-    for h in d["hits"]:
+    for h in all_hits:
         by_pair.setdefault((h["shooter"], h["victim"]), []).append(h)
 
     expected_counts = {
@@ -742,11 +763,13 @@ def test_hits_match_footage_verified_counts():
 
 **If any username doesn't match** (the docs may have lightly reformatted real
 usernames), first run
-`venv\Scripts\python -c "from recparser.round import parse_round; d = parse_round(r'<SAMPLE path>'); print(sorted({(h['shooter'], h['victim']) for h in d['hits'] if len([x for x in d['hits'] if (x['shooter'],x['victim'])==(h['shooter'],h['victim'])])>1}))"`
-to print the real multi-hit pairs and correct the `expected_counts` dict to
-match exactly — don't adjust the counts themselves, only the username
-strings, since the counts are the footage-verified fact from research
-session 2.
+`venv\Scripts\python -c "from recparser.match import parse_match; d = parse_match(r'<SAMPLE.parent path>'); hits=[h for r in d['rounds'] for h in r.get('hits',[])]; from collections import Counter; c=Counter((h['shooter'],h['victim']) for h in hits); print(sorted(p for p,n in c.items() if n>1))"`
+to print the real multi-hit pairs (across all 3 rounds) and correct the
+`expected_counts` dict to match exactly — don't adjust the counts
+themselves, only the username strings, since the counts are the
+footage-verified fact from research session 2. If a hit COUNT (not a
+username spelling) doesn't match, STOP — that's a decoder bug or a wrong
+footage-verified fact, not something to paper over by editing the test.
 
 - [ ] **Step 2: Run it**
 
