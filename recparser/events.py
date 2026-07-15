@@ -1,10 +1,14 @@
 """Event-stream listeners. Faithful ports of the r6-dissect decoders at the
 pinned commit; only the >= Y9S4 code paths exist here (see version floor)."""
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from .header import Header, HeaderPlayer, player_index_by_dissect_id
 from .ids import RECRUIT, role_of
 from .stream import ByteReader
+
+if TYPE_CHECKING:
+    from .combat import CombatState
 
 CURRENT_SITE_PATTERN = bytes.fromhex("fcc6a86001")
 
@@ -33,6 +37,7 @@ class RoundState:
     last_defuser_player_index: int = 0
     players_read: int = 0
     match_feedback: list[MatchUpdate] = field(default_factory=list)
+    combat: "CombatState | None" = None
 
 
 def read_time(r: ByteReader, st: RoundState) -> None:
