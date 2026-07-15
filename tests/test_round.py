@@ -190,7 +190,6 @@ def test_derive_kill_flags_marks_max_hit_number_per_pair():
     assert flags == [("a", "b", 0, False), ("a", "b", 1, True), ("c", "d", 0, True)]
 
 
-@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_round_to_dict_includes_hits():
     st = _state()
     st.combat = CombatState(hits=[
