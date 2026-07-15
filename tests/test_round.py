@@ -8,6 +8,7 @@ from recparser.container import DISSECT_MAGIC
 from recparser.errors import EndOfStream, StreamError
 from recparser.events import MatchUpdate, RoundState
 from recparser.header import Header, HeaderPlayer, Team
+from recparser.match import parse_match
 from recparser.round import derive_round_outcome, parse_round
 from recparser.serialize import round_to_dict
 
@@ -172,6 +173,30 @@ def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch
         d = parse_round(path, strict=strict)
         assert d["_errors"] == []
         assert calls == []  # the second listener (after the break) was never invoked
+
+
+@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
+def test_hits_match_footage_verified_counts():
+    d = parse_match(SAMPLE.parent)
+    all_hits = [h for r in d["rounds"] for h in r.get("hits", [])]
+    by_pair: dict[tuple, list] = {}
+    for h in all_hits:
+        by_pair.setdefault((h["shooter"], h["victim"]), []).append(h)
+
+    expected_counts = {
+        ("refrag..", "marshmei"): 2,
+        ("refrag..", "Bart12431"): 2,
+        ("Effectss.", "DMAN.S2"): 3,
+        ("JUICEBOX3910", "WonderWaffles16"): 1,
+    }
+    for pair, expected in expected_counts.items():
+        assert pair in by_pair, f"missing pair {pair}"
+        hits = by_pair[pair]
+        assert len(hits) == expected, f"{pair}: expected {expected} hits, got {len(hits)}"
+        hits_sorted = sorted(hits, key=lambda h: h["hitNumber"])
+        assert [h["hitNumber"] for h in hits_sorted] == list(range(expected))
+        assert hits_sorted[-1]["isKill"] is True
+        assert all(not h["isKill"] for h in hits_sorted[:-1])
 
 
 from recparser.combat import CombatState, Hit
