@@ -743,3 +743,16 @@ consuming part of the next entry's marker+hash). Read raw bytes directly:
 `int.from_bytes(r.bytes(n), "little")` for `n` in `{1, 4, 8}` keyed by the
 type byte. `ByteReader.uint8()` (no leading skip in the existing
 implementation) is safe to reuse as-is for `type=0x01`.
+
+### 2026-07-15 — hit-sequence decoder productionized
+
+`recparser/combat.py`'s `read_hits` now decodes per-bullet hit records
+(hit count, hit number, per-hit headshot, per-hit timing, derived isKill) into
+the `hits` output field. Verified against the 4 footage-verified kills from
+session 2 (exact hit counts + correct final-hit isKill flag), not against
+r6data — see `docs/specs/2026-07-15-phase-2-hit-sequence-decoder-design.md`
+for why. **Gap flag:** `eval/compare_r6data.py`'s `compare_hits()` still keys
+on `damage`/`isDBNO`, which are r6data-fabricated and not emitted by this
+decoder — that comparator cannot score this output as-is and needs rework
+(narrower key on shooter/victim/headshot, or drop in favor of footage-based
+verification) before any future hits work tries to wire into it.
