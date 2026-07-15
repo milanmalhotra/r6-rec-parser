@@ -751,8 +751,11 @@ implementation) is safe to reuse as-is for `type=0x01`.
 the `hits` output field. Verified against the 4 footage-verified kills from
 session 2 (exact hit counts + correct final-hit isKill flag), not against
 r6data — see `docs/specs/2026-07-15-phase-2-hit-sequence-decoder-design.md`
-for why. **Gap flag:** `eval/compare_r6data.py`'s `compare_hits()` still keys
-on `damage`/`isDBNO`, which are r6data-fabricated and not emitted by this
-decoder — that comparator cannot score this output as-is and needs rework
-(narrower key on shooter/victim/headshot, or drop in favor of footage-based
-verification) before any future hits work tries to wire into it.
+for why. **Gap flag:** `eval/run_eval_r6data.py` already calls `compare_hits()`
+unconditionally (wiring from phase-2-infrastructure, lines 30-32), so the
+comparator is live. Before this branch, `our_round.get("hits")` was always
+empty; now it produces additional "extra (ours only)" mismatches because
+`_hit_key` in `eval/compare_r6data.py` keys on r6data-fabricated `damage`/
+`isDBNO` fields this decoder doesn't emit. This is expected noise on the
+existing baseline, not a regression — reworking the comparator to drop those
+fields remains real future work.
