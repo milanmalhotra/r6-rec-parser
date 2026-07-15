@@ -687,3 +687,59 @@ Recommendation going forward: deprioritize `0x5BC4BC84`'s first-hit value
 rather than continue guessing — three real hypotheses tested and ruled out
 this session is a legitimate stopping point, same standard as the
 weapon-name work in session 3.
+
+### 2026-07-15 — session 6: hit-sequence decoder productionization spike
+
+Before writing `recparser/combat.py`, ran a throwaway spike script against the
+real Border match sample (R01, `refrag.. -> marshmei`, the 2-occurrence pair
+from session 2) to confirm the exact TLV entry byte grammar — specifically
+whether `type=0x04`/`0x08` values carry the extra leading "size" byte that
+`ByteReader.uint32()`/`uint64()` already assume elsewhere in this format (used
+for e.g. the round clock in `read_time`).
+
+**Result: they do not.** Real bytes for the two occurrences (120-byte window
+starting right after the headshot byte):
+
+```
+occ 1: 22 f8 6c dd 65 08 dc cc 6b 51 00 00 00 00 22 41 9d 9d d7 08 7f 1d 30 42
+       18 00 00 00 22 c4 3f 6a b1 01 01 22 be 1f 97 ea 01 01 22 82 d8 16 b6 08
+       64 12 30 42 18 00 00 00 22 07 7a e1 d0 01 01 22 cb 15 a4 20 01 01 22 09
+       1e 37 05 01 01 22 b5 92 02 8f 01 00 22 84 bc c4 5b 04 01 00 00 00 22 05
+       48 b2 41 04 00 00 00 00 22 96 e2 29 7f 04 00 00 a0 40 23 7d 08 1d f0 00
+
+occ 2: ...(byte-identical through offset 82)... 22 b5 92 02 8f 01 01 22 84 bc
+       c4 5b 04 02 00 00 00 22 05 48 b2 41 04 01 00 00 00 22 96 e2 29 7f 04 00
+       00 a0 40 22 10 ec 19 22 01
+```
+
+Parsed entry-by-entry (`marker(1) + hash(4 LE) + type(1) + value(raw N bytes
+LE, N=1/4/8 for type 0x01/0x04/0x08 — no extra byte)`), every entry resolves
+to an already-catalogued hash and the values match documented/expected facts
+exactly:
+
+| Hash (LE-decoded) | Type | Occ 1 value | Occ 2 value | Matches |
+|---|---|---|---|---|
+| `0x65DD6CF8` (weapon hash) | u64 | `1366019292` | same | Exact match to the value already on record for this shooter (`refrag..`) in the "Kill-record TLV chain" table above |
+| `0xD79D9D41` (victim roleImage) | u64 | ~1.04e11 | same | Same magnitude as other catalogued roleImage values |
+| `0xB16A3FC4`, `0xEA971FBE` | u8 | `1` | same | Unchanged, as expected for identity-shaped fields |
+| `0xB616D882` | u64 | ~constant | same | Consistent with session 5's "identity-shaped, ~40 distinct values per group" note |
+| `0xD0E17A07`, `0x20A415CB`, `0x05371E09` | u8 | `1` | same | Unchanged |
+| `0x8F0292B5` (not-first-hit flag) | u8 | `0` | `1` | **Exact confirmation** of the documented `0,1,...` pattern |
+| `0x5BC4BC84` (unresolved mystery field) | u32 | `1` | `2` | **Exact confirmation** of session 5's "first hit 1 or 2, then unconditionally 2" |
+| `0x41B24805` (hit-sequence number) | u32 | `0` | `1` | **Exact confirmation**, live, of the documented hit-number sequence |
+| `0x7F29E296` (DBNO marker) | f32 (type 0x04, interpreted as float by context, not the type tag) | `5.0` | `5.0` | Matches documented constant |
+
+The trailing bytes (`23 7d 08 1d f0 00...` in occ 1, `22 10 ec 19 22 01` in
+occ 2) switch to marker `0x23` and stop fitting the `hash+type+value` shape —
+consistent with the doc's separate note on `0x23` marking a different
+"entity ref" sub-structure. Not investigated further: both target hashes
+(`0x41B24805`, and `0x8F0292B5` as a cross-check) are found well before
+reaching this point in every occurrence, so a decoder that stops as soon as
+it finds `0x41B24805` never has to handle the `0x23` shape at all.
+
+**Implication for `recparser/combat.py`:** the TLV value reader must NOT reuse
+`ByteReader.uint32()`/`uint64()` (they'd misalign by 1/1 bytes respectively,
+consuming part of the next entry's marker+hash). Read raw bytes directly:
+`int.from_bytes(r.bytes(n), "little")` for `n` in `{1, 4, 8}` keyed by the
+type byte. `ByteReader.uint8()` (no leading skip in the existing
+implementation) is safe to reuse as-is for `type=0x01`.
