@@ -174,6 +174,22 @@ def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch
         assert calls == []  # the second listener (after the break) was never invoked
 
 
+from recparser.combat import CombatState, Hit
+from recparser.round import derive_kill_flags
+
+
+def test_derive_kill_flags_marks_max_hit_number_per_pair():
+    st = _state()
+    st.combat = CombatState(hits=[
+        Hit(shooter="a", victim="b", hit_number=0),
+        Hit(shooter="a", victim="b", hit_number=1),
+        Hit(shooter="c", victim="d", hit_number=0),
+    ])
+    derive_kill_flags(st)
+    flags = [(h.shooter, h.victim, h.hit_number, h.is_kill) for h in st.combat.hits]
+    assert flags == [("a", "b", 0, False), ("a", "b", 1, True), ("c", "d", 0, True)]
+
+
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_parse_round_real_file():
     d = parse_round(SAMPLE)

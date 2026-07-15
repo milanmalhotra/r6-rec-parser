@@ -1,6 +1,7 @@
 """Single-round orchestration: container -> header -> scan -> listeners -> outcome."""
 from pathlib import Path
 
+from .combat import CombatState, read_hits
 from .container import decompress_stream, read_header_magic
 from .errors import EndOfStream, StreamError
 from .events import (
@@ -18,6 +19,7 @@ PATTERNS = [
     ("spawn", bytes.fromhex("af9899ca"), read_spawn),
     ("time", bytes.fromhex("1f07efc9"), read_time),
     ("match_feedback", bytes.fromhex("5934e58b04"), read_match_feedback),
+    ("hits", bytes.fromhex("5934e58b04"), read_hits),
     ("defuser_timer", bytes.fromhex("22a9c858d9"), read_defuser_timer),
 ]
 
@@ -49,6 +51,14 @@ def derive_round_outcome(st: RoundState) -> None:
         st.header.teams[ti].win_condition = "DefusedBomb"
 
 
+def derive_kill_flags(st: RoundState) -> None:
+    groups: dict[tuple, list] = {}
+    for h in st.combat.hits:
+        groups.setdefault((h.shooter, h.victim), []).append(h)
+    for group in groups.values():
+        max(group, key=lambda h: h.hit_number).is_kill = True
+
+
 def parse_round(path: str | Path, strict: bool = True) -> dict:
     data = Path(path).read_bytes()
     r = ByteReader(data)
@@ -57,6 +67,7 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
     stream, sections = decompress_stream(data, r.offset)
     hits = scan(stream, [sig for _, sig, _ in PATTERNS])
     st = RoundState(header=header)
+    st.combat = CombatState()
     errors: list[dict] = []
     for h in hits:
         name, _, listener = PATTERNS[h.pattern_index]
@@ -69,5 +80,6 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
                 raise
             errors.append({"listener": name, "offset": h.offset, "error": str(e)})
     derive_round_outcome(st)
+    derive_kill_flags(st)
     names = [n for n, _, _ in PATTERNS]
     return round_to_dict(st, census(hits, names, len(stream), sections), errors)
