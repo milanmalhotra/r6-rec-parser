@@ -193,7 +193,7 @@ that varies. The occurrences diverge starting at TLV-chain relative offset
 
 | Hash | Type | Behavior across occurrences |
 |---|---|---|
-| `0x8F0292B5` | u8 | Flips `0` → `1` exactly once, stays `1` for any further occurrence. Candidate: "is this the killing hit" flag (0 = not lethal yet, 1 = lethal). |
+| `0x8F0292B5` | u8 | Flips `0` → `1` exactly once, stays `1` for any further occurrence. **Confirmed (session 4, 183/183 samples): "is this hit not the first one" — not a lethality flag**, see below. |
 | `0x41B24805` | u32 | Increments by exactly 1 at every additional occurrence (`0→1` for a pair, `0→1→2` for the triplicate). Candidate: per-shooter hit-sequence number against this victim (1st hit, 2nd hit, ...). |
 | `0x5BC4BC84` | u32 | Incremented `1→2` in the `refrag..→marshmei` pair, but held constant at `2` across all 3 `Effectss.→DMAN.S2` occurrences. Inconsistent with only 2 samples — not resolved. |
 
@@ -230,11 +230,42 @@ victim, not a DBNO/down flag.**
   the footage read for this one case.
 
 This makes the hash table above a confirmed decode, not just a hypothesis:
-**`0x41B24805` = hit-sequence number for this (attacker, victim) pair**,
-**`0x8F0292B5` = is-this-the-killing-hit flag**. `0x5BC4BC84` remains
-unresolved (2 samples, inconsistent). Not yet checked: whether a genuine
-DBNO-without-a-kill (target survives, gets revived) also emits one of these
-records — everything cracked so far is anchored on kills specifically.
+**`0x41B24805` = hit-sequence number for this (attacker, victim) pair**.
+`0x5BC4BC84` remains unresolved (2 samples, inconsistent). Not yet checked:
+whether a genuine DBNO-without-a-kill (target survives, gets revived) also
+emits one of these records — everything cracked so far is anchored on
+kills specifically.
+
+**Session 4 (2026-07-14) — scaled up to the full 69-round GT set, corrected
+one label.** Built a proper hit-list decoder (`find_all_kill_records` +
+`parse_kill_tlv`, forward-parses the `[marker][hash][type][value]` chain
+generically) and ran it across every round in the GT set, not just one
+match: **481 kills total, 183 with ≥2 raw records** (hit-count
+distribution: 298×1, 133×2, 37×3, 11×4, 1×5, 1×6 — multi-hit kills are
+common, not a rare edge case).
+
+- **`0x41B24805` (hit-sequence number): 183/183 exact matches** against
+  `0, 1, 2, ..., N-1` for the N-hit sequence. Fully confirmed at scale.
+- **`0x8F0292B5`: label corrected.** Session 2/3's small sample (2–4
+  kills) looked like "is this the killing hit" (`0,...,0,1`). At 183
+  samples the real pattern is **`0,1,1,...,1`** — it flips after the
+  *first* hit and stays flipped, i.e. **"is this hit not the first one,"**
+  not "is this the last/lethal one." 183/183 exact matches on the corrected
+  pattern. This is a genuine correction, not just more confirmation — flag
+  it if anything downstream already assumed the old (wrong) meaning.
+- **`0x5BC4BC84`: still unresolved, but better characterized.** Value space
+  is exactly `{1, 2}` across 317 sampled records (never anything else), and
+  it changes *within* a single kill's hit sequence (e.g. `[1,2,2]`) — which
+  rules out a per-victim running counter (tested directly: only 418/730
+  records matched a "victim's Nth hit received this round, any attacker"
+  hypothesis) and rules out team/side (those don't change mid-engagement).
+  Leading unconfirmed candidate: which weapon slot (primary=1/secondary=2)
+  fired that specific hit — mechanically plausible (swap mid-fight) but
+  we have no per-hit weapon ground truth to confirm it against.
+
+DBNO-without-a-kill still not investigated — would need a footage-verified
+round where a target was downed but revived (survived), which we don't
+have flagged yet.
 
 **Major methodology finding — r6data's damage/hpAfter/isDBNO fields are
 fabricated, not observed.** Checked all 286 hit entries / 143 kill events
@@ -551,3 +582,29 @@ every weapon-identity-shaped value found anywhere in the per-round stream
 is a session-local instance reference, never a stable type hash. Full
 writeup, including the two remaining hypotheses for where a type hash could
 still be hiding, in "Cracked layouts" above.
+
+### 2026-07-14 — session 4: hit-list decoder scaled to full GT set, one label corrected
+
+With weapon names deferred, went back to hits and scaled session 2's
+small-sample (2–4 kills) hit-count crack up to the entire 69-round GT set.
+Built a proper hit-list decoder (forward-parses the kill-record TLV chain
+by hash instead of assuming fixed offsets) and found 183 multi-hit kills
+across 481 total kills — confirms multi-hit kills are common, not a rare
+edge case worth ignoring.
+
+`0x41B24805` (hit-sequence number) held up perfectly: 183/183. But
+`0x8F0292B5` did not hold up as originally labeled — the small session-2
+sample looked like "is this the killing hit," while the full sample shows
+it's actually "is this hit not the first one" (flips once after hit #1,
+stays flipped for every hit after, regardless of which one is lethal).
+Caught this by writing the verification check with the wrong expected
+pattern first, seeing it fail on nearly every multi-hit kill, and realizing
+the "correct" pattern was `[0,1,1,...]` not `[0,...,0,1]` — a good reminder
+that a hypothesis confirmed on 2–4 samples can still be labeled wrong.
+
+Also tried to resolve `0x5BC4BC84` with the larger sample: ruled out a
+per-victim running hit counter directly (only 418/730 matched), narrowed
+its value space to exactly `{1,2}` across 317 samples, and noted it
+changes within a single kill's hit sequence — consistent with "which
+weapon slot fired this hit" but not confirmed. Full writeup in
+"Kill-record TLV chain" above.
