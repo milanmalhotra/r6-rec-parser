@@ -131,6 +131,8 @@ def read_loadout_spawn(r: ByteReader, st: RoundState) -> None:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
             lo.secondary_gadget = GAMEID_TO_GADGET_NAME.get(gid)
         elif aux == REINFORCEMENT_AUX:
-            lo.has_reinforcement = True
+            val = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
+            if val != 0:
+                lo.has_reinforcement = True
         off += 1
     st.combat.loadouts.append(lo)

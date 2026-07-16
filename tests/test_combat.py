@@ -211,7 +211,7 @@ REINFORCEMENT_AUX = 0x9B559835
 def test_read_loadout_spawn_extracts_gadgets_and_reinforcement():
     block = (_slot(0x37802D170A, OPERATOR_GADGET_AUX)
              + _slot(0x37802D170C, SECONDARY_GADGET_AUX)
-             + _slot(0, REINFORCEMENT_AUX)
+             + _slot(1, REINFORCEMENT_AUX)
              + _slot(0x62BFAA4825, MELEE_AUX))  # terminates the scan
     data = _spawn_record(494, block)
     st = RoundState(header=Header())
@@ -221,6 +221,21 @@ def test_read_loadout_spawn_extracts_gadgets_and_reinforcement():
     assert lo.operator_gadget == "LV EXPLOSIVE LANCE"
     assert lo.secondary_gadget == "CLAYMORE"
     assert lo.has_reinforcement is True
+
+
+def test_read_loadout_spawn_reinforcement_zero_value_stays_false():
+    # REINFORCEMENT_AUX tag is present in EVERY player's block (defenders and
+    # attackers alike); only a non-zero preceding value means a reinforcement
+    # was actually placed. A zero value (attacker, or defender who placed
+    # none) must NOT set has_reinforcement.
+    block = (_slot(0, REINFORCEMENT_AUX)
+             + _slot(0x62BFAA4825, MELEE_AUX))  # terminates the scan
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.has_reinforcement is False
 
 
 def test_read_loadout_spawn_reinforcement_absent_when_slot_missing():
