@@ -264,6 +264,30 @@ def test_parse_round_real_file():
     assert d["teams"][0]["won"] != d["teams"][1]["won"]
 
 
+@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
+def test_loadouts_match_known_weapons_real_file():
+    d = parse_round(SAMPLE)
+    by_username = {lo["username"]: lo for lo in d["loadouts"]}
+    expected = {
+        "marshmei": ("T-5 SMG", "Q-929"),
+        "Xquiset": ("FMG-9", "Glaive-12"),
+        "refrag..": ("MP7", "5.7 USG"),
+        "Effectss.": ("M590A1", "SMG-12"),
+        "GreasyJam": ("Mk 14 EBR", "PRB92"),
+        "Yuusha_440": ("R4-C", "M45 MEUSOC"),
+        "wiseIdea": ("417", "P9"),
+        "xXnice_NinjaXx": ("R4-C", "MK1 9mm"),
+        "BallCradler": ("PDW9", "PMM"),
+        "WonderWaffles16": ("SC3000K", "5.7 USG"),
+    }
+    assert len(d["loadouts"]) == 10
+    for username, (primary, secondary) in expected.items():
+        assert username in by_username, f"missing loadout for {username}"
+        lo = by_username[username]
+        assert lo["primaryWeapon"] == primary, f"{username} primary"
+        assert lo["secondaryWeapon"] == secondary, f"{username} secondary"
+
+
 from recparser.combat import Loadout
 from recparser.round import derive_loadout_attribution
 
