@@ -759,3 +759,246 @@ empty; now it produces additional "extra (ours only)" mismatches because
 `isDBNO` fields this decoder doesn't emit. This is expected noise on the
 existing baseline, not a regression — reworking the comparator to drop those
 fields remains real future work.
+
+### 2026-07-15 — session 7: shots literature check (start of shots milestone)
+
+Per the design doc's recommended order (literature briefly, then
+anchor-and-correlate), checked `wnc-replay/replay-tool`'s `docs/BINARY_FORMAT.md`
+and `analysis/ammo.go`/`analysis/bone.go` source directly (raw GitHub content,
+not just search summaries) for anything shot-record-specific. Result changes
+the shots approach materially.
+
+**No dedicated "shot fired" record exists, per this literature source.**
+There is no discrete trigger-pull event type. Their `ReconstructShots`
+function infers one shot per unit decrease in the ammo TLV chain's
+"current magazine ammo" field (their hash `0x29C80A40`), ignoring increases
+(reloads) and jumps >10 (also reload). This is the **same ammo-event
+mechanism our own session-1 research already cracked and confirmed against
+real magazine sizes** (`77 CA 96 DE` marker, TLV chain — see "Ammo events"
+above): we already have `0x3E6D5B6D` (loaded ammo) and `0xAA4BBC34` (reserve
+ammo) confirmed exactly; a "current magazine ammo" field (their
+`0x29C80A40`) is the piece we'd need to isolate/confirm specifically for a
+shot-count reconstruction, distinct from the loaded/reserve fields already
+nailed down.
+
+**Aim (yaw/pitch) is not a literal field on any shot-adjacent record either.**
+Per the literature, aim direction is reconstructed by composing two
+independent bone-quaternion records — head (`BMA` magic
+`02 00 70 88 98 58`) and chest (`BMB` magic `00 2C 36 14 9B`), both 36-byte
+`[xyz offset][1.0][quaternion xyzw][1.0]` payloads found inside FC-UPDATE
+movement packets — via `head_world = body_quat × head_local_quat` (Hamilton
+quaternion multiply), then rotating a forward axis vector by the result.
+Shot *position* is similarly not a field on the shot event itself: nearest
+position frame by binary-offset proximity to the ammo event. Both are
+continuous-stream reconstructions keyed to movement/position records, not
+something crackable as an isolated shot-record TLV — this is architecturally
+the same problem as phase-3 positions, not a phase-2 TLV-hunting problem.
+
+**Literature disagrees with two of our own hard-confirmed kill-TLV
+findings** (noted, not acted on — our own evidence is stronger in both
+cases): the doc labels `0x41B24805` as "cumulative kill count in round" and
+`0x8F0292B5` as "reserved, always 0 across 402 kills." We confirmed
+`0x41B24805` as the per-(shooter,victim)-pair hit-sequence number and
+`0x8F0292B5` as the "not-first-hit" flag at 183/183 multi-hit kills — a
+much larger, more targeted sample than a generic 402-kill sweep would catch
+(the literature's corpus likely undersampled multi-hit kills against the
+same victim, where these fields actually vary). Keeping our own
+findings as-is; flagging the discrepancy here for future reference rather
+than re-opening settled fields.
+
+**New leads surfaced, not yet chased (out of scope for today's shots
+question, logged for later):**
+- Literature offers three fresh hypotheses for our still-unresolved
+  `0x5BC4BC84` field (wallbang flag / DBNO-finish flag / marked-target
+  kill) — worth testing if that field is ever reopened (currently
+  deprioritized per session 5).
+- A concrete CRC32 auxHash table for equipment-loadout slots
+  (`PrimaryWeapon`/`SecondaryWeapon`/`MeleeWeapon`/`Reinforcement`/
+  `SecondaryGadget`/`OperatorGadget`) — potentially relevant to the still-open
+  weapon-*name* resolution thread, not the shots milestone.
+- New kill-TLV fields not in our own catalogue yet: `killDamage`/`killRange`
+  (both f32, normalized `[0,1]`) and `hitZone` (u32, body-part bucket) — real
+  per-hit damage-adjacent data, unlike r6data's fabricated flat 95/100. Not
+  chased: the user explicitly descoped damage/hpAfter/isDBNO for the hits
+  decoder (2026-07-15); noting these exist in case that decision is revisited.
+
+**Implication for the shots milestone:** the "shots" deliverable splits
+cleanly into two very different-difficulty pieces. Shot **count/timing/seq**
+(shooter, time, hit-vs-miss count) looks reachable now, built on
+already-cracked ammo-TLV infrastructure — no new record-signature hunt
+needed, just isolating the current-mag field and reconstructing decrements
+per weapon-entity. Shot **aim (yaw/pitch)** is a bone-quaternion
+reconstruction problem of the same shape and difficulty as phase-3 position
+work, not a phase-2 TLV crack. Raised with the user before proceeding
+further — user chose: ship shot count/timing now, defer aim to phase 3.
+
+**First real-data test of the literature's `0x29C80A40` = "current mag ammo,
+decrements per shot" hypothesis** (scratch script, not committed —
+`tools/research/scratch_ammo_shots.py`), run against the Border match R01
+(9-kill round already footage-verified, see [[headshot-flag-verified-y11]]
+and the hit-sequence work). Grouped all 498 ammo-marker hits by weapon EID
+(byte layout per the already-confirmed ammo-event format) and dumped every
+hash's value sequence per weapon in stream order.
+
+**Confirmed real, with visible noise.** `0x29C80A40`'s value sequence per
+weapon is overwhelmingly clean single-unit decrements (e.g. weapon
+`0xf01d4696`: `30, 29, ... 24, 23` — 7 back-to-back single shots), but
+~10% of readings are implausible large-magnitude values (100–180) sitting
+in the same sequence as small ones — most likely either genuine reload
+transitions or TLV-chain resync noise (this format's known "chain doesn't
+always end where expected" pattern, already seen in session 3's `0x1A`
+precursor offset drift). Applied the literature's own filter (`ReconstructShots`:
+ignore any increase, ignore any decrease > 10) — same rule they use to
+separate real shots from reload artifacts.
+
+**Round-total sanity check: 432 (ours, filtered) vs 268 (r6data's `shots`
+array for this round) — a real discrepancy, not noise-level.** Three
+candidate explanations, not yet distinguished:
+1. **r6data undercounts, same failure mode as its `hits[]`** (missed 6/9
+   real kills in this exact round per `r6data-hits-incomplete` memory) — our
+   number could be the more-complete one.
+2. **The ammo-decrement mechanism isn't gunfire-exclusive.** The literature's
+   own "Ammo Hash2 slot identifiers" table lists `0xAA4BBC34` as
+   "Throwable/grenade" and `0x653E26DD` as "Operator-specific gadget" —
+   i.e. the same TLV mechanism tracks gadget/throwable consumption, not
+   just bullets. If gadget deploys route through the same current-mag-shaped
+   field, our per-weapon-EID sum would double-count non-gunfire consumption
+   as "shots."
+3. **Some of the >10% anomalous jumps are genuine parse noise** (false TLV
+   chain continuations — CRC32 hashes are ~random 32-bit values, so a
+   coincidental byte match after a real chain ends is possible over 498
+   instances) inflating small spurious decrements that survive the ≤10
+   filter.
+
+**Not yet done:** weapon-EID→player attribution (needed to compare
+per-player counts against r6data's per-player breakdown — this round:
+`Xquiset` 81, `refrag..` 116, `GreasyJam` 28, `xXnice_NinjaXx` 24, others
+single digits) and per-weapon-type identification (to check whether the
+highest-count EIDs are gunfire-plausible or gadget-shaped). Also confirmed
+independently: **87% of this round's r6data `shots` entries have
+yaw=pitch=0.0 exactly** (232/268) — far worse than the "spot-checked one"
+note in the design doc suggested; strengthens the case that r6data's shot
+aim data is unusable as ground truth, consistent with deferring aim to
+phase 3 regardless of any RE progress there.
+
+**Weapon attribution done (same session), explanation 2 confirmed as (at
+least part of) the answer.** Reused the session-1 magazine-size bridge:
+took the mode of each weapon EID's loaded-ammo (`0x3E6D5B6D`) sequence as
+its magazine-size estimate, matched against this round's real per-player
+primary/secondary magazine sizes from r6data's `weapons[]`, keeping only
+EIDs whose magazine size is unique within the round (no ambiguity).
+
+Two EIDs resolved unambiguously, both strong matches against r6data's
+per-player shot totals:
+- `0xf01d469f` (mag 33) → **Xquiset primary**: our filtered count **80**
+  vs r6data's per-player total **81** — off by exactly one, plausibly the
+  round's final shot has no subsequent ammo event to compute a decrement
+  from (expected boundary effect, not a real miss).
+- `0xf01d3c94` (mag 51, LMG) → **xXnice_NinjaXx primary**: our count **24**
+  vs r6data's **24** — **exact match**.
+
+This is strong evidence the ammo-decrement mechanism is accurate for real
+guns. Meanwhile the single biggest unresolved contributor to the 432-vs-268
+gap, `0xf01d3b62` (94 "shots", 89 ammo events — second-highest of any
+weapon EID in the round), has a magazine-size estimate of **26 — a value
+that matches none of this round's real primary/secondary weapons** (round's
+real sizes: 1, 4, 7, 8, 9, 11, 14, 16, 17, 21, 31, 33, 51). Its TLV chain
+otherwise looks gun-shaped (has loaded/reserve/grand-total fields, same as
+confirmed real weapons), so it isn't distinguishable by chain structure
+alone — but the magazine-size mismatch is hard evidence it isn't one of
+this round's 20 primary/secondary slots. Most likely an operator gadget or
+other equipment tracked through the same ammo-TLV mechanism (matches the
+literature's own claim that gadgets/throwables share this mechanism, not
+just guns) — not yet confirmed which one.
+
+**Status (revised below): mechanism confirmed accurate for guns when
+magazine-size attribution is unambiguous; the ambiguous/mismatched cases
+need the block→player mapping trick, not a gun-vs-gadget filter as first
+guessed.**
+
+**Correction after replicating on R02/R03 (same session): the "mag=26 isn't
+a real weapon" theory is falsified — it's a real, common magazine size.**
+Re-ran the same attribution across the Border match's other two rounds
+before writing this up (loop-until-confident discipline, not a single-round
+conclusion). The same magazine-size-26 signature recurred in **all three
+rounds** under different weapon EIDs (R01 `0xf01d3b62`: 94 shots; R02
+`0xf01a0157`: 64 shots; R03 `0xf01b2ef1`: 46 + `0xf01b2d27`: 35 shots) —
+consistent enough to look structurally real, not per-round noise. That
+consistency is what prompted checking mag size 26 against the **full
+69-round GT corpus** rather than trusting the single-round "doesn't match
+any of this round's 20 slots" read: **26 is a real magazine size, shared by
+21 different weapons in the corpus** (MP5, UMP45, MPX, L85A2, 552 COMMANDO,
+T-5 SMG, ACS12, PARA-308, and 14 others — 38 occurrences total). So this
+weapon EID is almost certainly a real gun belonging to one of this round's
+players, not a gadget; the round's r6data `weapons[]` table for that
+specific player must show a different (and per the "R4-C magazine
+discrepancy" precedent, likely wrong) magazine size, or our magazine-size
+estimation (mode of the `0x3E6D5B6D` sequence) misfired for this weapon
+specifically. Not yet resolved which — needs the block→player mapping
+(session 1) to identify the actual player/weapon and check r6data's stated
+magazine size for them directly, rather than inferring from what's absent
+in the round's magazine-size set.
+
+**Net effect on the overcounting question:** the two clean validations
+(Xquiset 80≈81, xXnice_NinjaXx 24=24, plus R02/R03's 66/66, 4/4, 28/28,
+1/1, 1/1 exact matches) still stand — the ammo-decrement mechanism is
+solid for guns once correctly attributed. But the earlier "gun-vs-gadget
+filter" framing was the wrong next step; the real blocker is **magazine-size
+collisions and possible r6data magazineSize errors**, which the
+block→player mapping trick (not a structural gun/gadget discriminator)
+is the tool to resolve. Also noted: a real, larger discrepancy exists
+independent of this — `Effectss.` mismatched in both directions across
+rounds (R02: ours=40 vs r6data=72, undercounting; R03: ours=65 vs
+r6data=36, overcounting) even where magazine size was supposedly unique —
+unexplained, flagged for the next session rather than guessed at here.
+
+**Broad validation across all 14 matches / 69 rounds (same session),
+magazine-size-uniqueness attribution only — no block→player mapping
+needed.** Rather than chase the block→player trick (which turns out to be
+the same open problem as weapon-name resolution, not a quick add), scaled
+the magazine-size-uniqueness check across the entire GT corpus instead:
+only compare a player when **every** one of their real weapon slots
+(primary, and secondary if they have one) has a magazine size unique within
+that round, summing our filtered ammo-decrement shot count across all
+their resolvable slots and comparing to r6data's per-player shot total
+(`shots[].playerIndex` doesn't distinguish which weapon fired, so partial
+per-slot comparison against the full per-player total was an earlier bug
+in this same session — fixed by aggregating per-player before comparing).
+
+**Result: 172 uniquely-attributable player-rounds. 133/172 exact matches
+(77.3%), 138/172 within ±2 (80.2%), mean absolute error 7.1** (dragged up
+by a handful of outliers — median error is 0). This is a real, sizeable
+sample across 14 different matches, not an anecdote from one round.
+
+**Remaining error tail has two distinct, identifiable causes, not random
+noise:**
+1. **r6data missing a player's shot data for an entire round** — e.g.
+   `JUICEBOX3910` (R2, `a3e58861`): ours=72, r6data=**0**; `Scythe.exe`
+   (R0, one match): ours=44, r6data=**0**. Real ammo-decrement activity
+   detected, r6data shows nothing at all for that player that round — same
+   completeness failure mode already established for `hits[]`
+   (`r6data-hits-incomplete` memory), now confirmed for `shots[]` too.
+2. **A systematic per-player/weapon overcount**, not boundary noise: one
+   player (`GodIyWrx`, one match) shows a *consistent positive* error
+   across three consecutive rounds (+23, +18, +9) rather than random
+   scatter — suggests a specific weapon or fire-mode (e.g. burst-fire,
+   shotgun pellet count) logs more than one ammo-decrement per real trigger
+   pull for that gun specifically. Not yet investigated further; a real,
+   scoped follow-up (likely weapon-category-specific, given it doesn't
+   affect most players) rather than a mechanism-wide flaw.
+
+**Overall conclusion for the shots-count sub-goal: the ammo-decrement
+mechanism is sound and ready to productionize**, with two known,
+well-characterized limitations to carry into the decoder/eval design: (a)
+attribution needs the same weapon-EID→player resolution work as the
+weapons/loadouts milestone (magazine-size uniqueness works ~25% of the
+time per-round in this corpus judging by the sample size; full coverage
+needs the block→player mapping, deferred as its own follow-up, shared with
+weapon-name resolution), and (b) at least one weapon/fire-mode category
+appears to log more than one decrement per shot and will need investigating
+before the count is trustworthy for every weapon type, not just the ones
+sampled here.
+
+**Not committed yet** (scratch scripts `tools/research/scratch_ammo_shots.py`
+and `tools/research/scratch_ammo_validate.py`, and this findings-doc
+update) — standing rule is never commit without asking first.
