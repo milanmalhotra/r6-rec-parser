@@ -240,3 +240,72 @@ def test_parse_round_real_file():
     assert d["_census"]["signatureHits"]["player"] >= 10
     assert d["_errors"] == []
     assert d["teams"][0]["won"] != d["teams"][1]["won"]
+
+
+from recparser.combat import Loadout
+from recparser.round import derive_loadout_attribution
+
+
+def test_derive_loadout_attribution_pairs_by_order():
+    st = _state()
+    st.header.players = [
+        HeaderPlayer(username="alice", operator=10),
+        HeaderPlayer(username="bob", operator=20),
+    ]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="FMG-9"),
+        Loadout(primary_weapon="R4-C"),
+    ])
+    derive_loadout_attribution(st)
+    assert [(lo.username, lo.operator) for lo in st.combat.loadouts] == [
+        ("alice", 10), ("bob", 20),
+    ]
+
+
+def test_derive_loadout_attribution_raises_on_count_mismatch():
+    st = _state()
+    st.header.players = [HeaderPlayer(username="alice"), HeaderPlayer(username="bob")]
+    st.combat = CombatState(loadouts=[Loadout()])  # only 1, but 2 players
+    try:
+        derive_loadout_attribution(st)
+        assert False, "expected StreamError"
+    except StreamError:
+        pass
+
+
+def _patch_mismatched_loadout_patterns(monkeypatch):
+    # A single fake listener always appends exactly one loadout regardless
+    # of player count, and a fake player-count listener sets 2 players -
+    # guarantees a 1-vs-2 mismatch deterministically, without needing a
+    # real multi-listener byte stream. parse_round still needs a real
+    # container/header, hence the skipif on SAMPLE below.
+    def one_loadout(r, st):
+        st.combat.loadouts.append(Loadout())
+
+    def two_players(r, st):
+        st.header.players = [HeaderPlayer(username="alice"), HeaderPlayer(username="bob")]
+
+    monkeypatch.setattr(round_module, "PATTERNS", [
+        ("setup", bytes.fromhex("2207949bdc"), two_players),
+        ("loadout_spawn", bytes.fromhex("617385fe"), one_loadout),
+    ])
+
+
+@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
+def test_parse_round_lenient_records_error_and_empties_loadouts_on_mismatch(monkeypatch):
+    _patch_mismatched_loadout_patterns(monkeypatch)
+    d = parse_round(SAMPLE, strict=False)
+    # NOTE: can't assert d["loadouts"] == [] here yet - round_to_dict doesn't
+    # serialize a "loadouts" key until Task 5 lands. The error-recording
+    # behavior (this task's actual scope) is fully covered below.
+    assert any(e["listener"] == "loadout_attribution" for e in d["_errors"])
+
+
+@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
+def test_parse_round_strict_raises_on_loadout_count_mismatch(monkeypatch):
+    _patch_mismatched_loadout_patterns(monkeypatch)
+    try:
+        parse_round(SAMPLE, strict=True)
+        assert False, "expected StreamError"
+    except StreamError:
+        pass

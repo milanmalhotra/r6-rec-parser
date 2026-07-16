@@ -1,7 +1,7 @@
 """Single-round orchestration: container -> header -> scan -> listeners -> outcome."""
 from pathlib import Path
 
-from .combat import CombatState, read_hits
+from .combat import CombatState, Loadout, read_hits, read_loadout_spawn
 from .container import decompress_stream, read_header_magic
 from .errors import EndOfStream, StreamError
 from .events import (
@@ -21,6 +21,7 @@ PATTERNS = [
     ("match_feedback", bytes.fromhex("5934e58b04"), read_match_feedback),
     ("hits", bytes.fromhex("5934e58b04"), read_hits),
     ("defuser_timer", bytes.fromhex("22a9c858d9"), read_defuser_timer),
+    ("loadout_spawn", bytes.fromhex("617385fe"), read_loadout_spawn),
 ]
 
 
@@ -59,6 +60,19 @@ def derive_kill_flags(st: RoundState) -> None:
         max(group, key=lambda h: h.hit_number).is_kill = True
 
 
+def derive_loadout_attribution(st: RoundState) -> None:
+    loadouts = st.combat.loadouts
+    players = st.header.players
+    if len(loadouts) != len(players):
+        raise StreamError(
+            f"loadout count mismatch: {len(loadouts)} loadout spawn "
+            f"records for {len(players)} players"
+        )
+    for lo, p in zip(loadouts, players):
+        lo.username = p.username
+        lo.operator = p.operator
+
+
 def parse_round(path: str | Path, strict: bool = True) -> dict:
     data = Path(path).read_bytes()
     r = ByteReader(data)
@@ -81,5 +95,12 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
             errors.append({"listener": name, "offset": h.offset, "error": str(e)})
     derive_round_outcome(st)
     derive_kill_flags(st)
+    try:
+        derive_loadout_attribution(st)
+    except StreamError as e:
+        if strict:
+            raise
+        errors.append({"listener": "loadout_attribution", "offset": None, "error": str(e)})
+        st.combat.loadouts = []
     names = [n for n, _, _ in PATTERNS]
     return round_to_dict(st, census(hits, names, len(stream), sections), errors)
