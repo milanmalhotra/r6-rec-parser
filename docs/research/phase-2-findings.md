@@ -1367,3 +1367,86 @@ r6data data incompleteness (see project memory `r6data-hits-incomplete`).
 `eval/generate_loadout_triage.py` (extended with three new triage rules),
 `eval/mismatch-triage.json` (+101 entries, 758 total loadout entries now
 triaged), this file.
+
+### 2026-07-16 — session 9 (Task 7 completion): gadgets decoder scored, clean result
+
+Completed Task 7 of the gadgets-decoder plan (per
+`docs/specs/2026-07-16-phase-2-gadgets-decoder-design.md`), running the
+r6data-scored eval across the full 14-match/69-round GT corpus now that the
+gadgets decoder (197-entry gadget-name table, decode logic, serialization,
+`compare_loadouts()` gadgets-comparison fix, and a real integration test) is
+complete from Tasks 1-6.
+
+**Eval numbers (Step 1, before any new triage this session):**
+
+```
+TOTAL raw=8.48% net=8.49% (r6data-bug excluded: 19, ours-bug: 110, unexplained: 26126)
+```
+
+Ran `eval/generate_gadget_triage.py` (new, this task — same shape as
+`eval/generate_loadout_triage.py`: forward-parses each round's `loadouts`
+mismatches, auto-triages a `gadgets` mismatch only when every name r6data has
+that we don't is explained by a gadget GameID absent from the 197-entry
+table or an already-known unresolved weapon GameID from the five documented
+in this file's weapon-name session):
+
+```
+added 0 triage entries, left 0 unexplained for manual investigation
+```
+
+Direct inspection (`compare_loadouts()` run standalone across all 69 rounds,
+outside the triage script) confirmed why: **there are zero `gadgets`-field
+mismatches anywhere in the full GT corpus.** The decoder's `gadgets` list
+matches r6data's (post `0x`-hex-string filtering, per the existing
+comparator) exactly for every player/round. Re-running the eval after the
+(no-op) triage update reproduced the identical numbers:
+
+```
+TOTAL raw=8.48% net=8.49% (r6data-bug excluded: 19, ours-bug: 110, unexplained: 26126)
+```
+
+Confirmed by recomputing the full (untruncated) unexplained set directly
+against `compare_hits`/`compare_shots`/`compare_loadouts`: the 26126 total
+unexplained splits as exactly 25110 `shots` + 1016 `hits` + **0 `loadouts`**
+— identical composition to the weapon-name decoder's Task 7 finding (session
+8 above), confirming the gadgets decoder adds no new unexplained gap and the
+`loadouts` field (operator + both weapons + gadgets, all four sub-fields
+combined) is now fully clean against r6data wherever both sides have data.
+`raw`/`net` are unchanged from the pre-gadgets-decoder baseline because
+`gadgets` was already being scored (against an empty `ours=[]`, previously
+covered by the now-orphaned "gadgets not in this slice's scope (session 7)"
+triage entries) — the decoder converts what were previously 657 triaged
+`ours-bug` points into 657 *actual* matching points, which is a real
+decode-quality improvement not visible in the raw/net percentage because
+both numerator and denominator already counted those slots.
+
+**Melee weapon: real negative result, permanently descoped (recorded here
+per this task's brief, alongside the weapon-name decoder's own falsified
+hypotheses in this file).** The original design assumption — melee weapon
+GameID is a fixed 1:1 operator assignment, resolvable via a simple
+operator→melee-name lookup table, "no research needed" — was disproven the
+moment the actual GameID→operator correlation was run against the full GT
+corpus: the same `MeleeWeapon` GameID recurs under multiple different
+operators (one specific GameID observed under Ash, Twitch, Solid Snake,
+Finka, *and* Dokkaebi; Ash alone shows 8 distinct melee GameIDs across her
+corpus appearances). Melee weapon is a cosmetic, player-chosen knife-skin
+slot, not an operator-determined one. Per user decision, this is a permanent
+scope exclusion, not a deferred gap: melee is never emitted in any form
+(not resolved to a name, not left as raw hex) in the `gadgets` list, even
+though r6data's own reference still leaks it as unresolved raw hex — the
+comparator strips `0x`-prefixed hex strings from the reference side before
+comparing for exactly this reason. Full detail in
+`docs/specs/2026-07-16-phase-2-gadgets-decoder-design.md`'s "Melee weapon:
+descoped entirely" section.
+
+**Gate check against the design spec:** net% (8.49%) is far below the
+generic "net >= 95%" gate printed by `run_eval_r6data.py`, but that gate is
+computed over the *entire* combat-output surface (`hits` + `shots` +
+`loadouts` combined) and `shots`/`hits` are separate, already-documented,
+not-yet-closed milestones (see "Kill-record TLV chain" and the "shots"
+sessions above) — this task's scope is `loadouts.gadgets` specifically,
+which is 0/0 unexplained, i.e. fully clean. No gate is failing for reasons
+in this task's scope.
+
+**Files touched this session:** `eval/generate_gadget_triage.py` (new),
+`eval/mismatch-triage.json` (unchanged — 0 new entries needed), this file.
