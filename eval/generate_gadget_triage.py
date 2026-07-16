@@ -18,9 +18,10 @@ sys.path.insert(0, str(REPO / "eval"))
 from compare_r6data import compare_loadouts, index_to_name  # noqa: E402
 from recparser.gadget_names import GAMEID_TO_GADGET_NAME  # noqa: E402
 from recparser.match import parse_match  # noqa: E402
+from recparser.weapon_names import GAMEID_TO_WEAPON_NAME  # noqa: E402
 
 REF_DIR = REPO / "eval" / "reference-r6data"
-KNOWN_NAMES = set(GAMEID_TO_GADGET_NAME.values())
+KNOWN_NAMES = set(GAMEID_TO_GADGET_NAME.values()) | set(GAMEID_TO_WEAPON_NAME.values())
 MISMATCH_RE = re.compile(r"^loadout (.+) gadgets: ours=(\[.*\]) ref=(\[.*\])$")
 
 
