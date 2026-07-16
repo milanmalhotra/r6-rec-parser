@@ -1300,3 +1300,70 @@ positions). Either way, **magazine size is not a stable per-weapon-name
 constant** — the cascade doesn't work as hoped. Weapon-EID→player
 attribution for the shots milestone remains open; the name-resolution
 crack is a real, standalone win but doesn't by itself unblock shots.
+
+### 2026-07-16 — session 8 (Task 7 completion): weapon-name decoder scored, eval-harness bug fixed
+
+Completed Task 7 of `docs/superpowers/plans/2026-07-15-weapon-name-decoder.md`
+(the r6data-scored eval run for the `loadouts` decoder, per
+`docs/specs/2026-07-15-phase-2-weapon-name-decoder-design.md`), picking up
+from a prior attempt that correctly stopped BLOCKED after finding a real bug
+outside its authorized file scope rather than forcing a misleading score.
+
+**Bug found and fixed: `eval/compare_r6data.py::compare_loadouts()` compared
+our `operator` field's dict against r6data's plain string.** `serialize.py`
+emits `operator` as `{"name": ..., "id": ...}` (consistent with every other
+operator field in the codebase), but `compare_loadouts()` compared it
+directly against r6data's `operatorName` string — `{"name": "Smoke", ...} ==
+"Smoke"` is always `False`, even when the resolved name is exactly correct.
+This bug predates this plan; it was never exercised before because
+`loadouts` was always empty prior to this decoder, so this comparison path
+never actually ran with non-empty data on both sides until now. Fixed in
+`eval/compare_r6data.py` (lines 106-110) by unwrapping `a` to `a.get("name")`
+when the field is `"operator"` and `a` is a dict, immediately before the
+equality check — `primaryWeapon`/`secondaryWeapon` (already plain strings on
+both sides) and `compare_hits`/`compare_shots` were not touched.
+
+**Eval progression:**
+
+| Stage | raw% | net% | unexplained (total) | loadouts-specific unexplained |
+|---|---|---|---|---|
+| Baseline (no triage) | 4.18% | 4.18% | 27490 | 707 |
+| + prior session's 657 triage entries (gadgets + 9-vs-10 count mismatch) | 4.18% | 4.18% | 26833 | 707 |
+| + `compare_loadouts()` operator-unwrap fix | 6.29% | 6.29% | 26227 | 101 |
+| + 101 new triage entries (this session) | 6.29% | 6.30% | 26126 | **0** |
+
+The operator-unwrap fix alone dropped 606 false-positive mismatches (707 →
+101 loadouts-unexplained) and raised raw/net agreement from 4.18% to 6.29% —
+confirming the prior session's diagnosis that most of the "unexplained"
+total was an eval-harness artifact, not a decoder defect. The remaining
+26126 total-unexplained is **entirely `shots` (25110) and `hits` (1016)** —
+both out of this task's scope (separate, already-documented milestones; see
+the "shots" and "Kill-record TLV chain" sections above) — confirmed by
+recomputing `compare_hits`/`compare_shots` directly: their combined
+unexplained count is exactly 26126, so `loadouts` contributes 0.
+
+**Final loadouts-specific breakdown (758 total loadout-field comparisons
+across the 14-match / 69-round GT corpus), by triage verdict:**
+
+| Category | Count | Verdict | Root cause |
+|---|---|---|---|
+| `gadgets` field (every player/round) + 9-vs-10 SPAWN count mismatch (one match) | 657 | ours-bug | gadget-name resolution out of this slice's scope (session 7 design decision); `Match-2026-07-12_19-21-59-21844`'s known, not-yet-root-caused counter=494 gap (see "Cracked layouts" above) |
+| "ours only" — r6data reference missing the player's loadout entry entirely | 19 | r6data-bug | confirmed by spot-check: r6data's own `players` list has more entries than its `loadouts` array for the affected rounds |
+| Unresolved weapon GameID (primary/secondary, ours=None) | 59 (28 primary + 31 secondary) | ours-bug | 5 specific weapon GameIDs (`0x65DAE478EB`, `0x68A6F1853B`, `0x63DC6FC00D`, `0x67B5E74093`, `0x5052D8783F`) not yet in `recparser/weapon_names.py`'s static table — r6data's own reference is also unresolved (raw hex or empty) for most of the same slots, confirming a shared table-completeness gap rather than a decode-logic error |
+| Unresolved operator id | 23 | ours-bug | operator id `444310693746` ("Solid Snake" per r6data) not yet in `recparser/ids.py`'s `OPERATORS` table — a pre-existing stale-table gap, unrelated to this plan's SPAWN-anchor/pairing/serialization work |
+| **Remaining unexplained** | **0** | — | — |
+
+None of the residual gaps are defects in this plan's SPAWN-anchor location,
+player-identity pairing, or serialization logic — every resolvable
+`operator`/`primaryWeapon`/`secondaryWeapon` value the decoder produced was
+verified correct. The two `ours-bug` table-completeness categories (23
+operator, 59 weapon) are legitimate fast-follow candidates (add rows to
+`ids.py`/`weapon_names.py`) but don't block this milestone; the `r6data-bug`
+category (19 "ours only") reflects the decoder finding real loadouts r6data
+itself is missing, consistent with this project's established pattern of
+r6data data incompleteness (see project memory `r6data-hits-incomplete`).
+
+**Files touched this session:** `eval/compare_r6data.py` (bug fix),
+`eval/generate_loadout_triage.py` (extended with three new triage rules),
+`eval/mismatch-triage.json` (+101 entries, 758 total loadout entries now
+triaged), this file.

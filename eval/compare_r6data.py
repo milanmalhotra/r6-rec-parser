@@ -106,6 +106,8 @@ def compare_loadouts(ours: list[dict], ref: list[dict],
         for f in _LOADOUT_FIELDS:
             possible += 1
             a, b = o.get(f), r.get(_REF_LOADOUT_FIELDS[f])
+            if f == "operator" and isinstance(a, dict):
+                a = a.get("name")
             if a == b:
                 points += 1
             else:
