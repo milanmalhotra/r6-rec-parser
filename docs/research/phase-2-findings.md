@@ -1188,6 +1188,98 @@ not yet product code) — this table is now this project's own, derivable
 and reproducible from the GT corpus + `recparser`'s own block→player
 mapping, with no verbatim borrowing from any external project.
 
+Committed (`bef2126`).
+
+### 2026-07-15 — session 7 continued: loadout-block player-identity anchor without r6data — investigated, not found
+
+The block→player mapping used above (and by all prior weapon-name/EID
+work) relies on r6data's leaked-hex `loadouts[].gadgets` string — fine for
+research, not usable at runtime. Tried to find a file-only, position-
+independent way to attribute a loadout block to a specific player.
+
+**Positional/stride hypothesis: falsified by direct inspection.** Checked
+all 10 players' block offsets in Border R01: region 1 (players 0-4) is a
+perfectly clean 506-byte stride, but region 2 (players 5-9) is not —
+deltas of 506, **7782**, 520, 520. Dumped the raw bytes of the 7782-byte
+gap directly: it contains the `60 73 85 FE` FC-UPDATE (movement packet)
+signature — ordinary gameplay events, not additional loadout data. **Blocks
+are written whenever each player's client actually transmits its loadout
+selection** (real-time, client-dependent), not laid out as a fixed,
+player-ordered sequence — the clean 506-byte runs were coincidental
+back-to-back arrivals, not a structural guarantee. No reliable fixed-offset
+formula exists.
+
+**Player `dissect_id` proximity/reuse hypothesis: also falsified.**
+`events.py::read_player` resolves a real per-player 4-byte `dissect_id`
+(anchored on username, not r6data) for every player in a round — checked
+whether this same identifier reappears near either the loadout block or
+the ammo-event weapon-EID space (would directly solve both attribution
+problems at once). Only **2 occurrences** of Xquiset's exact `dissect_id`
+bytes exist anywhere in the whole stream, both within 13 bytes of each
+other near offset ~11700 (where `read_player` itself found it, in the
+initial player-registration burst) — nowhere near the loadout block
+(62252) or the weapon-init region (~58.9M). No reuse elsewhere.
+
+**Status: five falsified hypotheses today across the two closely-related
+attribution problems** (weapon-EID→player: GameID transform, sequential
+EID ordering, hit-timing correlation; loadout-block→player: fixed stride,
+`dissect_id` proximity) — past this project's own established "three
+falsified = legitimate stop" bar (used previously for weapon names and the
+`0x5BC4BC84` field). Initially decided to accept r6data's leaked-hex trick
+as a fallback — but user caught that this doesn't actually work for
+production: r6data has a ~50-upload lifetime quota (the whole reason this
+project exists), so any dependency on it at runtime would simply fail on
+every match beyond the 14 already-recorded GT matches, which is exactly
+the case phase 2 needs to work for. Correction accepted; kept searching.
+
+### 2026-07-15 — session 7 continued: loadout-block player attribution SOLVED, fully r6data-free
+
+Tried the literature's counter=494 SPAWN record ("player entity, one per
+loadout slot") as a genuinely new angle, not another byte-transform guess.
+
+**Exact, universal fixed-offset relationship found.** All 10 counter=494
+records (archetype `61 73 85 FE`, counter field at `-4..-1` == 494) in
+Border R01 sit **exactly 109 bytes** before their corresponding loadout
+block — zero exceptions across all 10 players, confirmed on the same match
+already fully mapped via r6data leaks (Xquiset: 2nd counter=494 record at
+62143, +109 = 62252, an exact match to the previously r6data-confirmed
+block start).
+
+**Critical unlock: player *ordering* was already solved, with zero r6data,
+by phase 0/1's existing header/player decoding.** `st.header.players`
+(built by `events.py::read_player`, no r6data involved) lists players in
+the exact same order as r6data's `playerIndex` — already implicitly
+100%-parity-verified by the phase-1 eval. So: **Nth counter=494 record (by
+stream order) + 109 bytes = Nth player's (in `st.header.players` order)
+loadout block** — a complete, r6data-free attribution chain.
+
+**Validated broadly, not just the one already-familiar match:**
+count-matched-record check across a first sample of 5 matches (40/40
+predicted block starts landed on a real, known loadout-slot auxHash — no
+false positives). Then a full end-to-end weapon-name accuracy check across
+all reachable rounds in the 14-match corpus, using this SPAWN-anchor
+method + the independently-derived name table (both zero-r6data at
+resolution time, r6data used only to score the result): **252/252 correct
+(100.0%)**, 1 match skipped for a count mismatch (see below).
+
+**One characterized edge case, not yet root-caused:** one match
+(`Match-2026-07-12_19-21-59-21844`) has only 9 counter=494 records instead
+of 10 — traced to region 2 (players 5-9) having only 4 instead of 5. Some
+specific player-round combination doesn't emit a detectable counter=494
+record (possibly a reconnect, late join, or spectator-adjacent case) —
+flagged as follow-up work for the eventual decoder's error handling
+(should surface as a per-player unresolved case, not silently
+mis-attribute), not chased further this session given the otherwise-clean
+result everywhere else.
+
+**This closes out the weapon-EID/loadout-attribution thread for now**:
+weapons/loadouts (name resolution + player attribution) is now genuinely
+production-buildable with no runtime r6data dependency. The separate
+weapon-EID→player problem (needed for `shots`) is NOT automatically solved
+by this — SPAWN counter=494 is specifically the *loadout* entity, not the
+*ammo-event* weapon entity, and today's earlier falsified attempts to link
+those two remain falsified; shots attribution is still open.
+
 **Cascading implication for the shots milestone — tested immediately,
 falsified.** Hoped weapon-name → real magazine size would be a stable,
 look-up-able game constant (letting "player→expected magazine size"
