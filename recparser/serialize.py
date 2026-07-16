@@ -59,11 +59,23 @@ def _hit_to_dict(h: Hit) -> dict:
 
 
 def _loadout_to_dict(lo: Loadout) -> dict:
+    gadgets: list[str] = []
+    if lo.operator_gadget:
+        gadgets.append(lo.operator_gadget)
+    if lo.secondary_gadget:
+        gadgets.append(lo.secondary_gadget)
+    if lo.has_reinforcement:
+        gadgets.append("REINFORCEMENT")
+    if lo.secondary_weapon:
+        gadgets.append(lo.secondary_weapon)
+    if lo.primary_weapon:
+        gadgets.append(lo.primary_weapon)
     return {
         "username": lo.username,
         "operator": {"name": operator_name(lo.operator), "id": lo.operator},
         "primaryWeapon": lo.primary_weapon,
         "secondaryWeapon": lo.secondary_weapon,
+        "gadgets": gadgets,
     }
 
 

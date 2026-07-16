@@ -90,7 +90,32 @@ def test_round_to_dict_includes_loadouts():
         "operator": {"name": "Ash", "id": 92270642656},
         "primaryWeapon": "FMG-9",
         "secondaryWeapon": "Glaive-12",
+        "gadgets": ["Glaive-12", "FMG-9"],
     }]
+
+
+def test_round_to_dict_gadgets_include_operator_gadget_secondary_and_reinforcement():
+    st = _state()
+    st.combat = CombatState(loadouts=[
+        Loadout(username="Xquiset", operator=92270642656, primary_weapon="FMG-9",
+                secondary_weapon="Glaive-12", operator_gadget="BREACHING ROUND",
+                secondary_gadget="FRAG GRENADE", has_reinforcement=True),
+    ])
+    d = round_to_dict(st, {"streamBytes": 1}, [])
+    assert d["loadouts"][0]["gadgets"] == [
+        "BREACHING ROUND", "FRAG GRENADE", "REINFORCEMENT", "Glaive-12", "FMG-9",
+    ]
+
+
+def test_round_to_dict_gadgets_omits_reinforcement_when_absent():
+    st = _state()
+    st.combat = CombatState(loadouts=[
+        Loadout(username="Xquiset", operator=92270642656, primary_weapon="FMG-9",
+                secondary_weapon="Glaive-12", operator_gadget="BREACHING ROUND",
+                secondary_gadget="FRAG GRENADE", has_reinforcement=False),
+    ])
+    d = round_to_dict(st, {"streamBytes": 1}, [])
+    assert "REINFORCEMENT" not in d["loadouts"][0]["gadgets"]
 
 
 def test_round_to_dict_loadouts_empty_when_none_decoded():
