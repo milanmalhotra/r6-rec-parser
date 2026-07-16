@@ -201,3 +201,62 @@ def test_read_loadout_spawn_unresolved_gameid_is_none_not_guessed():
     read_loadout_spawn(ByteReader(data, 16), st)
     (lo,) = st.combat.loadouts
     assert lo.primary_weapon is None
+
+
+OPERATOR_GADGET_AUX = 0x1DA32C08
+SECONDARY_GADGET_AUX = 0xAFB455D8
+REINFORCEMENT_AUX = 0x9B559835
+
+
+def test_read_loadout_spawn_extracts_gadgets_and_reinforcement():
+    block = (_slot(0x37802D170A, OPERATOR_GADGET_AUX)
+             + _slot(0x37802D170C, SECONDARY_GADGET_AUX)
+             + _slot(0, REINFORCEMENT_AUX)
+             + _slot(0x62BFAA4825, MELEE_AUX))  # terminates the scan
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.operator_gadget == "LV EXPLOSIVE LANCE"
+    assert lo.secondary_gadget == "CLAYMORE"
+    assert lo.has_reinforcement is True
+
+
+def test_read_loadout_spawn_reinforcement_absent_when_slot_missing():
+    block = (_slot(0x37802D170A, OPERATOR_GADGET_AUX)
+             + _slot(0x62BFAA4825, MELEE_AUX))  # terminates the scan
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.has_reinforcement is False
+
+
+def test_read_loadout_spawn_unresolved_gadget_gameid_is_none_not_guessed():
+    block = (_slot(0xDEADBEEF00, OPERATOR_GADGET_AUX)
+             + _slot(0x62BFAA4825, MELEE_AUX))  # terminates the scan
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.operator_gadget is None
+
+
+def test_read_loadout_spawn_never_captures_melee_off_zero():
+    # Regression guard for the "melee descoped entirely" decision (see
+    # design spec) - a MeleeWeapon slot at off==0 (this player's own melee slot,
+    # not the next player's boundary sentinel) must never populate any
+    # Loadout field.
+    block = (_slot(0x62BFAA4825, MELEE_AUX)      # off == 0, this player's own melee slot
+             + _slot(0x1111111111, MELEE_AUX))   # off > 0, terminates the scan
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.operator_gadget is None
+    assert lo.secondary_gadget is None
+    assert lo.has_reinforcement is False

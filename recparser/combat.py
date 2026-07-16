@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from .errors import StreamError
 from .events import RoundState
 from .stream import ByteReader
+from .gadget_names import GAMEID_TO_GADGET_NAME
 from .weapon_names import GAMEID_TO_WEAPON_NAME
 
 
@@ -50,6 +51,9 @@ LOADOUT_MAX_SCAN = 600  # generous margin over the ~506-byte typical block
 PRIMARY_WEAPON_AUX = 0xC2CFDC64
 SECONDARY_WEAPON_AUX = 0x70D8A5B4
 MELEE_WEAPON_AUX = 0x651A966E
+OPERATOR_GADGET_AUX = 0x1DA32C08
+SECONDARY_GADGET_AUX = 0xAFB455D8
+REINFORCEMENT_AUX = 0x9B559835
 
 
 def _read_tlv_value(r: ByteReader, type_byte: int) -> int:
@@ -120,5 +124,13 @@ def read_loadout_spawn(r: ByteReader, st: RoundState) -> None:
         elif aux == SECONDARY_WEAPON_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
             lo.secondary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
+        elif aux == OPERATOR_GADGET_AUX:
+            gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
+            lo.operator_gadget = GAMEID_TO_GADGET_NAME.get(gid)
+        elif aux == SECONDARY_GADGET_AUX:
+            gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
+            lo.secondary_gadget = GAMEID_TO_GADGET_NAME.get(gid)
+        elif aux == REINFORCEMENT_AUX:
+            lo.has_reinforcement = True
         off += 1
     st.combat.loadouts.append(lo)
