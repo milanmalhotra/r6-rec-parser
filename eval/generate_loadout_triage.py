@@ -61,9 +61,10 @@ def main() -> int:
                 is_unresolved_weapon = (
                     (" primaryWeapon:" in detail or " secondaryWeapon:" in detail)
                     and "ours=None" in detail)
-                is_stale_operator = (
-                    " operator:" in detail
-                    and re.search(r"ours='Operator\(\d+\)'", detail) is not None)
+                stale_operator_match = (
+                    re.search(r"ours='Operator\((\d+)\)' ref='([^']*)'", detail)
+                    if " operator:" in detail else None)
+                is_stale_operator = stale_operator_match is not None
 
                 if is_gadgets_gap or is_count_mismatch_gap:
                     verdict, note = "ours-bug", (
@@ -78,8 +79,9 @@ def main() -> int:
                         "weapon GameID not yet in recparser/weapon_names.py's static table "
                         "(session 7 post-fix triage)")
                 elif is_stale_operator:
+                    op_id, op_name = stale_operator_match.groups()
                     verdict, note = "ours-bug", (
-                        "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in "
+                        f"operator id {op_id} ({op_name!r} per r6data) not yet in "
                         "recparser/ids.py's OPERATORS table (session 7 post-fix triage)")
                 else:
                     continue  # a real, unexplained mismatch - leave untriaged
