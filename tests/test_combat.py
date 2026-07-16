@@ -121,6 +121,21 @@ def test_loadout_defaults_unresolved_to_none():
     assert (lo.primary_weapon, lo.secondary_weapon) == (None, None)
 
 
+def test_loadout_gadget_fields_default_unset():
+    lo = Loadout()
+    assert lo.operator_gadget is None
+    assert lo.secondary_gadget is None
+    assert lo.has_reinforcement is False
+
+
+def test_loadout_gadget_fields_set():
+    lo = Loadout(operator_gadget="BREACHING ROUND", secondary_gadget="FRAG GRENADE",
+                 has_reinforcement=True)
+    assert lo.operator_gadget == "BREACHING ROUND"
+    assert lo.secondary_gadget == "FRAG GRENADE"
+    assert lo.has_reinforcement is True
+
+
 SPAWN_ARCHETYPE = bytes.fromhex("617385fe")
 PRIMARY_AUX = 0xC2CFDC64
 SECONDARY_AUX = 0x70D8A5B4

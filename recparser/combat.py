@@ -26,6 +26,9 @@ class Loadout:
     operator: int = 0
     primary_weapon: str | None = None
     secondary_weapon: str | None = None
+    operator_gadget: str | None = None
+    secondary_gadget: str | None = None
+    has_reinforcement: bool = False
 
 
 @dataclass
