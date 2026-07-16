@@ -999,6 +999,212 @@ appears to log more than one decrement per shot and will need investigating
 before the count is trustworthy for every weapon type, not just the ones
 sampled here.
 
-**Not committed yet** (scratch scripts `tools/research/scratch_ammo_shots.py`
-and `tools/research/scratch_ammo_validate.py`, and this findings-doc
-update) — standing rule is never commit without asking first.
+**Committed** (`5081f4a`, docs + the two scratch scripts above).
+
+### 2026-07-15 — session 7 continued: weapon-EID→player attribution attempt
+
+The `shots` schema needs a `shooter` field per shot, and magazine-size
+attribution only resolves ~1/4 of player-rounds (172 of a much larger
+population) — this is the real blocker for productionizing, not the count
+mechanism itself (already validated). Tried an alternative that doesn't
+need r6data or the still-open weapon-name work: **time-correlate ammo
+decrement events against our own already-trustworthy `combat.py` hit
+decoder**, using the shared round-clock (`st.time`) from walking the real
+event stream in true offset order (reusing `round.py`'s `PATTERNS` list, not
+r6data). Scratch tool: `tools/research/scratch_ammo_attribution.py`.
+
+**Result on Border R01: looked like a direct contradiction with the
+magazine-size method at first, then resolved into a real scoping finding.**
+Weapon EID `0xf01d469f` — confirmed via magazine size as `Xquiset`'s primary
+(80 shots vs r6data's 81, near-exact) — got time-correlation votes for
+`xXnice_NinjaXx` and `Yuusha_440` instead, **zero** for Xquiset.
+
+**Root cause: `combat.py::read_hits` only captures bullets belonging to a
+completed kill sequence** (it fires on the kill-record signature, same as
+`match_feedback`) — it has no visibility into hits or misses from a player
+who didn't score a kill that round. Xquiset got 0 kills in R01 (appears
+only as a victim in this round's hit list), so there is no ground truth to
+correlate that weapon's activity against at all; the "votes" it picked up
+were noise from other players' kill-hits landing in nearby time buckets,
+not a real disagreement with the magazine-size result. **Important scoping
+fact about our own hits decoder, worth remembering beyond this thread**:
+it is kill-sequence-only, not "every hit in the round."
+
+**Implication: time-correlation against kill-hits has the same structural
+ceiling as magazine-size uniqueness** (bounded by how many players
+happen to score a kill that round, typically ~half of 10), not a
+complementary signal that extends coverage — pursuing it further isn't
+obviously higher-value than the magazine-size method already validated.
+**Full weapon-EID→player attribution (needed to raise shots' shooter-
+coverage above ~25%) most likely still needs the actual block→player
+mapping** (session 1's MeleeWeapon leftover-hex-leak trick, tied to the
+per-player loadout block) — the same open thread shared with weapon-name
+resolution, not a shortcut found this session.
+
+**Decision point raised with the user rather than assumed:** ship a v1
+shots decoder now with partial shooter coverage (magazine-size-unique
+cases only; unresolved EIDs get an explicit unresolved marker, never a
+silent guess, per the project's error-handling contract) and treat full
+attribution as follow-up work — or invest in solving weapon-EID→player
+attribution properly first (bigger effort, benefits both shots and the
+still-open weapon-name thread) before writing any decoder code. **User
+chose: solve attribution first.**
+
+### 2026-07-15 — session 7 continued: block→player mapping tested against weapon EIDs directly, falsified
+
+Reused the session-1 block→player trick (search the stream for a player's
+leaked `loadouts[].gadgets` raw-hex GameID to pin their loadout block) to
+get Xquiset's actual `PrimaryWeapon`-slot record directly: found their block
+at stream offset 62252 (via leaked MeleeWeapon GameID `0x62BFAA4825`), and
+within it the `PrimaryWeapon` slot (auxHash `0xC2CFDC64`) at offset 62380
+with `GameID = 0x62BFAA4817`.
+
+**Tested whether this GameID relates to the already-confirmed weapon EID
+(`0xf01d469f`, confirmed via magazine size + near-exact shot-count match) by
+any simple transform — direct value, low/high 32 bits, CRC32 of the full
+8 bytes, CRC32 of the 5 significant bytes, CRC32 of the low 32 bits.
+**None matched.** Consistent with session 1's own prior finding that the
+"loadout GameID chain" is a persistent/session item-identity space, wholly
+separate from the per-round runtime entity-id space ammo events use — this
+directly confirms that conclusion rather than just inheriting it.
+
+**Quick second hypothesis (sequential EID allocation by player spawn
+order) also contradicted by data already in hand:** `xXnice_NinjaXx`
+(playerIndex 7) has weapon EID `0xf01d3c94`, numerically *lower* than
+Xquiset's (playerIndex 1) `0xf01d469f` — inconsistent with EIDs being
+assigned in ascending playerIndex/spawn order.
+
+**Status: two hypotheses tested and falsified this attempt, on top of the
+loadout-GameID-chain approach already falsified in session 1 for the
+adjacent weapon-name problem.** This is now the same shape of dead end
+weapon-name resolution hit after its own three falsified approaches
+(session 3) — a legitimate point to stop guessing rather than keep trying
+piecemeal hypotheses. Raised back to the user rather than continuing to
+spend effort without a new angle.
+
+User decided: park shots (nothing ships until all phases complete anyway,
+so a degraded no-shooter v1 has no urgency) and pick up weapon-name
+resolution directly, since it's the same underlying blocker.
+
+### 2026-07-15 — session 7 continued: weapon-name resolution CRACKED via literature's external hash table
+
+Session 3's own final verdict (six falsified approaches) already concluded
+weapon identity "is genuinely only resolvable via an external hash→name
+table the way the literature source did, which we don't have." Went back
+to `wnc-replay/replay-tool` specifically for that table this time (not just
+its byte-layout claims) — `analysis/names.go`, a **937-entry static
+`uint64 → name` map** covering maps, operators, and weapons, sourced per
+its own comment from `Characters.txt`/`BankCheatInventory.jsonc` (game data
+files, not anything derived from replay parsing).
+
+**Tested directly against our own file-derived data.** Reused today's
+block→player mapping (search the stream for a player's leaked `MeleeWeapon`
+GameID from r6data's `loadouts[].gadgets`, then read the `PrimaryWeapon`/
+`SecondaryWeapon` slot GameIDs from the same block) to get real, file-only
+GameID values, then looked each one up in the literature table:
+
+- Xquiset (Border R01): `PrimaryWeapon` GameID `0x62BFAA4817` → table says
+  **"FMG-9"** — exact match to r6data's `loadouts[1].primaryWeapon`.
+  `SecondaryWeapon` GameID `0x62BFAA58FF` → **"Glaive-12"** — exact match to
+  r6data's `secondaryWeapon`. Confirms the earlier "MeleeWeapon slot uses
+  session-variable IDs, SecondaryWeapon/PrimaryWeapon use canonical IDs"
+  characterization — the canonical slots are exactly the ones the static
+  table resolves.
+- **Scaled across the full 69-round corpus** (`tools/research/
+  scratch_weapon_names_validate.py`, one loadout-block scan per match since
+  loadouts are static all round): **268/275 exact matches (97.5%)**. All 7
+  "misses" are not real misses — every one is a case where r6data's *own*
+  `primaryWeapon`/`secondaryWeapon` field is itself an unresolved raw-hex
+  string (e.g. `"0x68A6F1853B"`), and our table lookup independently
+  returns `None` for that exact same GameID (confirmed absent from the full
+  table via direct grep, not a parsing gap on our side). Both sides
+  correctly show "unknown" for the same weapon — **effectively 275/275**
+  once counted as "correct abstention" rather than a miss.
+
+**Weapon-name resolution: cracked, not further guessable-around.** This
+directly explains every prior falsified approach: the GameID space carries
+no correlatable structure *within* a single match's byte stream (it's a
+flat external catalog id, like a database primary key) — no amount of
+in-file correlation, CRC32 dictionary attack, or offset scanning could ever
+have found it, because the information genuinely lives outside the file.
+Matches session 3's own prediction exactly.
+
+**Licensing/attribution note, not yet resolved — needs a decision before
+this table gets committed wholesale.** This is a large, largely verbatim
+data table lifted from `wnc-replay/replay-tool` (MIT-licensed, already used
+elsewhere as a literature source per this project's approach). Adopting it
+directly (versus re-deriving the same facts independently) likely warrants
+attribution in the README alongside r6-dissect's existing credit, per this
+project's own attribution policy — raised with the user rather than
+assumed.
+
+**Side note while spot-checking: one real user-memory discrepancy,
+resolved as not-our-bug.** User recalled playing Osa on attack in one round
+of the saved Border match using PDW9; r6data's `loadouts` for that exact
+row (`a3e58861` round-01, playerIndex 4 = `GreasyJam`, confirmed as the
+user's own username) says primary weapon "Mk 14 EBR." Looked promising as
+a possible r6data-bug catch (every *other* Osa entry across the 69-round
+corpus — 7 other matches — shows PDW9, making this one look like an
+outlier), but **our own independent file-derived GameID→name lookup agrees
+with r6data exactly** (`Mk 14 EBR`, same GameID `0x41BDCE53B6`) — so this
+isn't a decode disagreement to chase, just two independent reads of the
+same underlying byte agreeing with each other, contradicting the user's
+memory. User's read: possibly a Siege-side replay-recording quirk (the
+replay feature is in beta) rather than a bug in this project's pipeline;
+decided to leave as-is and add an operator↔weapon sanity guard in the
+downstream consumer instead.
+
+### 2026-07-15 — session 7 continued: weapon-name table re-derived independently (no literature copy)
+
+User decided against adopting the literature's 937-entry table verbatim
+(attribution/licensing concerns for a large borrowed data table) and asked
+to re-derive the mapping independently instead — using the project's own
+established method (correlate our own file-derived data against r6data GT)
+rather than extracting from game asset files. This doesn't need the
+literature's table as a *source* at all: r6data's `loadouts[]` already
+carries the real weapon name string directly; pairing that string with our
+own block→player-mapped `PrimaryWeapon`/`SecondaryWeapon` slot `GameID`
+across the full corpus produces an equivalent table built entirely from
+this project's own decode + GT correlation.
+
+**First pass (one loadout-block scan per match) found a real bug**: assumed
+loadouts are static across a whole match and always read round 1's `.rec`
+file. Wrong — players can swap operator/weapon between rounds — so a
+round's loadout JSON was sometimes matched against the wrong `.rec` file
+entirely. Fixed by mapping every round to its own file via header
+`round_number` (same fix already used correctly in the shots-validation
+script). **Second pass surfaced a second real bug**: a fixed 600-byte scan
+window sometimes bled into the *next* player's loadout block, producing a
+few GameIDs that appeared to map to two different (unrelated) weapon
+names. Fixed by stopping the scan as soon as a second `MeleeWeapon`
+auxHash record is seen (the next player's block boundary), not a fixed
+byte count.
+
+**Final result: 204 GameIDs derived, covering 97/97 distinct weapon names
+in the full 69-round corpus, zero internal inconsistencies.** Cross-checked
+against the literature table as a sanity check only (not a source): zero
+mismatches. Saved to `tools/research/derived_weapon_names.json` (scratch,
+not yet product code) — this table is now this project's own, derivable
+and reproducible from the GT corpus + `recparser`'s own block→player
+mapping, with no verbatim borrowing from any external project.
+
+**Cascading implication for the shots milestone — tested immediately,
+falsified.** Hoped weapon-name → real magazine size would be a stable,
+look-up-able game constant (letting "player→expected magazine size"
+become file-only, no r6data). Checked directly across the full corpus:
+**79 of 92 weapon names show wildly inconsistent magazine sizes** in
+r6data's own `weapons[]` data — e.g. `M590A1` spans `{4, 6, 8, 11, 16, 17,
+23, 26, 27, 31, 33, 41}`, `FMG-9` spans `{31, 33, 34}` (our own confirmed
+Xquiset case was 33, one of three observed values for the same name). This
+is not a couple of known bugs (like the earlier single-weapon "R4-C
+magazine discrepancy") — it's the large majority of weapons. Not yet
+disambiguated whether this is (a) real per-operator/attachment variance in
+the game (plausible — some weapons do get operator-specific stat tweaks),
+or (b) r6data's `magazineSize` field being generally unreliable, computed
+by a similarly noisy pipeline to our own ammo-TLV decrement tracking
+(consistent with every other r6data field this project has found to be
+unreliable: fabricated damage/hpAfter/isDBNO, incomplete `hits[]`, wrong
+positions). Either way, **magazine size is not a stable per-weapon-name
+constant** — the cascade doesn't work as hoped. Weapon-EID→player
+attribution for the shots milestone remains open; the name-resolution
+crack is a real, standalone win but doesn't by itself unblock shots.
