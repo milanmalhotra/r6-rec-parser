@@ -83,6 +83,19 @@ def test_loadout_field_mismatch_one_line_per_field():
     assert "primaryWeapon" in mm[0]
 
 
+def test_gadgets_ignores_ref_raw_hex_leak_for_unresolved_melee_slot():
+    ref = [{"playerIndex": 0, "operatorName": "Ash", "primaryWeapon": "FMG-9",
+            "secondaryWeapon": "Glaive-12",
+            "gadgets": ["BREACHING ROUND", "FRAG GRENADE", "REINFORCEMENT",
+                        "0x62BFAA4825", "Glaive-12", "FMG-9"]}]
+    ours = [{"username": "alice", "operator": "Ash", "primaryWeapon": "FMG-9",
+             "secondaryWeapon": "Glaive-12",
+             "gadgets": ["BREACHING ROUND", "FRAG GRENADE", "REINFORCEMENT",
+                         "Glaive-12", "FMG-9"]}]
+    p, q, mm = compare_loadouts(ours, ref, IDX)
+    assert p == q and mm == []
+
+
 def test_apply_triage_r6data_bug_removed_ours_bug_kept():
     mm = [{"matchId": "u", "round": 0, "field": "hits", "detail": "d1"},
           {"matchId": "u", "round": 0, "field": "hits", "detail": "d2"},

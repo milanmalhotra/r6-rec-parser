@@ -113,11 +113,12 @@ def compare_loadouts(ours: list[dict], ref: list[dict],
             else:
                 mismatches.append(f"loadout {name} {f}: ours={a!r} ref={b!r}")
         possible += 1
-        if sorted(o.get("gadgets") or []) == sorted(r.get("gadgets") or []):
+        ref_gadgets = [g for g in (r.get("gadgets") or []) if not g.startswith("0x")]
+        if sorted(o.get("gadgets") or []) == sorted(ref_gadgets):
             points += 1
         else:
             mismatches.append(f"loadout {name} gadgets: ours={sorted(o.get('gadgets') or [])} "
-                              f"ref={sorted(r.get('gadgets') or [])}")
+                              f"ref={sorted(ref_gadgets)}")
     return points, possible, mismatches
 
 
