@@ -20,8 +20,17 @@ class Hit:
 
 
 @dataclass
+class Loadout:
+    username: str = ""
+    operator: int = 0
+    primary_weapon: str | None = None
+    secondary_weapon: str | None = None
+
+
+@dataclass
 class CombatState:
     hits: list[Hit] = field(default_factory=list)
+    loadouts: list[Loadout] = field(default_factory=list)
 
 
 KILL_INDICATOR = bytes.fromhex("22d9133cba")

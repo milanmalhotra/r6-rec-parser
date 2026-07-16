@@ -1,4 +1,4 @@
-from recparser.combat import CombatState, Hit, read_hits
+from recparser.combat import CombatState, Hit, Loadout, read_hits
 from recparser.errors import StreamError
 from recparser.events import RoundState
 from recparser.header import Header
@@ -101,3 +101,21 @@ def test_non_kill_match_feedback_ignored():
     data = b"\x00" * 38 + b"\x0a" + b"whatever--" + b"pad"
     read_hits(ByteReader(data), st)
     assert st.combat.hits == []
+
+
+def test_combat_state_loadouts_defaults_empty():
+    assert CombatState().loadouts == []
+
+
+def test_loadout_dataclass_fields():
+    lo = Loadout(username="Xquiset", operator=41, primary_weapon="FMG-9",
+                 secondary_weapon="Glaive-12")
+    assert lo.username == "Xquiset"
+    assert lo.operator == 41
+    assert (lo.primary_weapon, lo.secondary_weapon) == ("FMG-9", "Glaive-12")
+
+
+def test_loadout_defaults_unresolved_to_none():
+    lo = Loadout()
+    assert (lo.username, lo.operator) == ("", 0)
+    assert (lo.primary_weapon, lo.secondary_weapon) == (None, None)
