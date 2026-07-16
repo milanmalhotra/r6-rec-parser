@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased — Phase 2: infrastructure + scored baseline (2026-07-14)
+## Unreleased
+
+### Weapons/loadouts milestone closed: gadgets decoder (2026-07-16)
+
+- `recparser` now emits `gadgets` per loadout (operator gadget, secondary
+  gadget, `"REINFORCEMENT"` when present) via an independently-derived
+  197-entry `GameID -> name` table (`recparser/gadget_names.py`), zero
+  runtime r6data dependency — same SPAWN-anchor decode used for
+  primary/secondary weapons.
+- Melee weapon intentionally not decoded: found to be a cosmetic,
+  player-chosen skin slot (not operator-determined as originally assumed)
+  during this session's research — descoped permanently, not deferred.
+- r6data-scored eval: raw=8.48%/net=8.49%, `loadouts` field fully explained
+  (0 unexplained) after fixing `compare_loadouts()`'s gadgets check to
+  ignore r6data's own raw-hex leak for the (never-mirrored) melee slot.
+- Closes the weapons/loadouts milestone opened by the 2026-07-14
+  phase-2-hits-shots-weapons design spec.
+
+### Phase 2: infrastructure + scored baseline (2026-07-14)
 
 - Landed phase-2 infrastructure on branch `phase-2`: r6data ground-truth
   references (14 matches / 69 rounds) + alignment manifest
