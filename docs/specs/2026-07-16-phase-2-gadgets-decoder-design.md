@@ -5,9 +5,10 @@
 > disproven once the actual correlation was run — see "Melee weapon: descoped
 > entirely" below. This revision reflects the corrected, user-confirmed scope.
 > The gadget-name table itself **was** independently derived and validated
-> during this same research pass (198 GameIDs, 0 conflicts, 657 samples) —
-> see `tools/research/derived_gadget_names.json` and
-> `tools/research/scratch_gadget_names_derive.py`.
+> during this same research pass (197 GameIDs, 0 conflicts, 657 samples —
+> after filtering one entry where r6data itself had leaked raw hex instead
+> of a name for that slot) — see `tools/research/derived_gadget_names.json`
+> and `tools/research/scratch_gadget_names_derive.py`.
 
 Closes the last open slice of the `loadouts` schema sketched in
 `docs/specs/2026-07-14-phase-2-hits-shots-weapons-design.md` and explicitly
@@ -89,10 +90,12 @@ design:
 decoded `OperatorGadget`/`SecondaryGadget` GameIDs against r6data's leaked
 gadget-name strings across the full 69-round/657-loadout GT corpus
 (`tools/research/scratch_gadget_names_derive.py`,
-`tools/research/derived_gadget_names.json`). Result: **198 distinct
-GameIDs, 0 conflicts** — every GameID mapped to exactly one name across
-every appearance in the corpus, same consistency bar as the shipped
-weapon-name table.
+`tools/research/derived_gadget_names.json`). Result: **197 distinct
+GameIDs, 0 conflicts** (198 raw correlated entries minus one filtered out
+where r6data itself had leaked raw hex instead of a name for that slot —
+see the script's docstring) — every remaining GameID mapped to exactly one
+name across every appearance in the corpus, same consistency bar as the
+shipped weapon-name table.
 
 One methodology note worth recording here (full detail in
 `docs/research/phase-2-findings.md`): an initial hypothesis that
@@ -135,7 +138,7 @@ One new static data module, same provenance convention as
 confirmation only, module docstring records derivation method):
 
 - `recparser/gadget_names.py` — `GAMEID_TO_GADGET_NAME: dict[int, str]`
-  (198 entries), ported from `tools/research/derived_gadget_names.json`,
+  (197 entries), ported from `tools/research/derived_gadget_names.json`,
   same generation-and-verify pattern as `weapon_names.py`'s Task 1 in the
   prior plan.
 
@@ -153,9 +156,15 @@ Add two more slot checks alongside the existing `PRIMARY_WEAPON_AUX`/
 `SECONDARY_WEAPON_AUX` branches: `OPERATOR_GADGET_AUX` (`0x1DA32C08`) and
 `SECONDARY_GADGET_AUX` (`0xAFB455D8`) each capture + resolve a GameID via
 `gadget_names.GAMEID_TO_GADGET_NAME`; `REINFORCEMENT_AUX` (`0x9B559835`)
-sets `has_reinforcement = True` on sight — no GameID resolution, it's a
-presence flag. Unresolved gadget GameIDs resolve to `None`, never a guess —
-same contract as the weapon-name decoder.
+sets `has_reinforcement = True` — but note this is **not** a simple
+presence flag, despite an earlier assumption to the contrary: the
+`REINFORCEMENT_AUX` tag is present in every player's loadout block,
+defenders and attackers alike (found the hard way, via a real-sample
+integration test). The actual signal is the 8-byte value preceding the
+tag — non-zero for a defender who placed a reinforcement, all-zero
+otherwise — read with the same `int.from_bytes(..., "little")` pattern as
+every other slot in this function. Unresolved gadget GameIDs resolve to
+`None`, never a guess — same contract as the weapon-name decoder.
 
 Player-identity pairing (post-parse zip against `st.header.players`) is
 unchanged from the weapon-name decoder — this slice only adds fields to

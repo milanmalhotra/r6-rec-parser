@@ -113,6 +113,10 @@ def compare_loadouts(ours: list[dict], ref: list[dict],
             else:
                 mismatches.append(f"loadout {name} {f}: ours={a!r} ref={b!r}")
         possible += 1
+        # Strips any r6data-unresolved raw-hex leak (currently only ever
+        # MeleeWeapon, which we permanently never emit) - widens to any
+        # other slot r6data can't resolve either, which is fine: neither
+        # side can meaningfully compare a slot neither of us resolved.
         ref_gadgets = [g for g in (r.get("gadgets") or []) if not g.startswith("0x")]
         if sorted(o.get("gadgets") or []) == sorted(ref_gadgets):
             points += 1
