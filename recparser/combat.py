@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from .errors import StreamError
 from .events import RoundState
 from .stream import ByteReader
+from .weapon_names import GAMEID_TO_WEAPON_NAME
 
 
 @dataclass
@@ -38,6 +39,14 @@ HIT_NUMBER_HASH = 0x41B24805
 TLV_MARKERS = (0x22, 0x23)
 MAX_TLV_ENTRIES = 40  # generous margin over the ~20 hash-tagged fields the
                        # findings doc documents in this chain
+
+SPAWN_COUNTER_LOADOUT = 494
+LOADOUT_BLOCK_OFFSET = 105  # from r.offset to the loadout block's first byte
+LOADOUT_SLOT_SIZE = 16
+LOADOUT_MAX_SCAN = 600  # generous margin over the ~506-byte typical block
+PRIMARY_WEAPON_AUX = 0xC2CFDC64
+SECONDARY_WEAPON_AUX = 0x70D8A5B4
+MELEE_WEAPON_AUX = 0x651A966E
 
 
 def _read_tlv_value(r: ByteReader, type_byte: int) -> int:
@@ -86,3 +95,27 @@ def read_hits(r: ByteReader, st: RoundState) -> None:
         shooter=shooter, victim=victim, hit_number=hit_number,
         time=st.time_raw, time_in_seconds=st.time, headshot=headshot,
     ))
+
+
+def read_loadout_spawn(r: ByteReader, st: RoundState) -> None:
+    counter = int.from_bytes(r.data[r.offset - 8:r.offset - 4], "little")
+    if counter != SPAWN_COUNTER_LOADOUT:
+        return
+
+    block_start = r.offset + LOADOUT_BLOCK_OFFSET
+    lo = Loadout()
+    off = 0
+    while off < LOADOUT_MAX_SCAN - LOADOUT_SLOT_SIZE:
+        if block_start + off + LOADOUT_SLOT_SIZE > len(r.data):
+            raise StreamError("loadout block truncated", offset=block_start + off)
+        aux = int.from_bytes(r.data[block_start + off + 8:block_start + off + 12], "little")
+        if off > 0 and aux == MELEE_WEAPON_AUX:
+            break  # entered the next player's block
+        if aux == PRIMARY_WEAPON_AUX:
+            gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
+            lo.primary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
+        elif aux == SECONDARY_WEAPON_AUX:
+            gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
+            lo.secondary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
+        off += 1
+    st.combat.loadouts.append(lo)
