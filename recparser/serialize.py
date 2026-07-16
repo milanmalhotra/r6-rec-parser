@@ -1,7 +1,7 @@
 """RoundState -> r6-dissect-parity JSON dict. Field names and omit-empty
 behavior mirror the Go struct tags exactly (the differential eval depends on
 byte-identical key names)."""
-from .combat import Hit
+from .combat import Hit, Loadout
 from .events import MatchUpdate, RoundState
 from .header import HeaderPlayer
 from .ids import gamemode_name, map_name, matchtype_name, operator_name
@@ -58,6 +58,15 @@ def _hit_to_dict(h: Hit) -> dict:
     }
 
 
+def _loadout_to_dict(lo: Loadout) -> dict:
+    return {
+        "username": lo.username,
+        "operator": {"name": operator_name(lo.operator), "id": lo.operator},
+        "primaryWeapon": lo.primary_weapon,
+        "secondaryWeapon": lo.secondary_weapon,
+    }
+
+
 def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     h = st.header
     teams = []
@@ -95,6 +104,7 @@ def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     d["matchID"] = h.match_id
     d["matchFeedback"] = [_update_to_dict(u) for u in st.match_feedback]
     d["hits"] = [_hit_to_dict(h) for h in st.combat.hits] if st.combat else []
+    d["loadouts"] = [_loadout_to_dict(lo) for lo in st.combat.loadouts] if st.combat else []
     d["_census"] = census_d
     d["_errors"] = errors
     return d

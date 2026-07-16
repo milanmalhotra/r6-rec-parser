@@ -78,6 +78,28 @@ def test_round_to_dict_shape():
     assert "_census" in d and "_errors" in d
 
 
+def test_round_to_dict_includes_loadouts():
+    st = _state()
+    st.combat = CombatState(loadouts=[
+        Loadout(username="Xquiset", operator=92270642656, primary_weapon="FMG-9",
+                secondary_weapon="Glaive-12"),
+    ])
+    d = round_to_dict(st, {"streamBytes": 1}, [])
+    assert d["loadouts"] == [{
+        "username": "Xquiset",
+        "operator": {"name": "Ash", "id": 92270642656},
+        "primaryWeapon": "FMG-9",
+        "secondaryWeapon": "Glaive-12",
+    }]
+
+
+def test_round_to_dict_loadouts_empty_when_none_decoded():
+    st = _state()
+    st.combat = CombatState()
+    d = round_to_dict(st, {"streamBytes": 1}, [])
+    assert d["loadouts"] == []
+
+
 # --- synthetic .rec builders (mirrors tests/test_container.py & test_header.py) ---
 
 _SEP = b"\x00" * 7
@@ -295,9 +317,7 @@ def _patch_mismatched_loadout_patterns(monkeypatch):
 def test_parse_round_lenient_records_error_and_empties_loadouts_on_mismatch(monkeypatch):
     _patch_mismatched_loadout_patterns(monkeypatch)
     d = parse_round(SAMPLE, strict=False)
-    # NOTE: can't assert d["loadouts"] == [] here yet - round_to_dict doesn't
-    # serialize a "loadouts" key until Task 5 lands. The error-recording
-    # behavior (this task's actual scope) is fully covered below.
+    assert d["loadouts"] == []
     assert any(e["listener"] == "loadout_attribution" for e in d["_errors"])
 
 
