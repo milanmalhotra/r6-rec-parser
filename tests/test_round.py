@@ -313,6 +313,34 @@ def test_loadouts_match_known_weapons_real_file():
         assert lo["secondaryWeapon"] == secondary, f"{username} secondary"
 
 
+@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
+def test_loadouts_gadgets_match_known_values_real_file():
+    d = parse_round(SAMPLE)
+    by_username = {lo["username"]: lo for lo in d["loadouts"]}
+    # (operator gadget, secondary gadget, has reinforcement) per r6data's
+    # own gadgets field for this match/round - defenders (first 5) carry
+    # Reinforcement, attackers (last 5) don't.
+    expected = {
+        "marshmei": ("GU MINE", "BULLETPROOF CAMERA", True),
+        "Xquiset": ("VIPERSTRIKE MINE (DENARI)", "DEPLOYABLE SHIELD", True),
+        "refrag..": ("F-NATT DREAD MINE", "BULLETPROOF CAMERA", True),
+        "Effectss.": ("GLANCE SMART GLASSES", "NITRO CELL (WARDEN)", True),
+        "GreasyJam": ("SURYA GATE", "BARBED WIRE", True),
+        "Yuusha_440": ("BREACHING ROUND", "SHEET CHARGE", False),
+        "wiseIdea": ("EE-ONE-D", "FRAG GRENADE", False),
+        "xXnice_NinjaXx": ("RAM BU-GI AUTOBREACHER", "SMOKE GRENADE", False),
+        "BallCradler": ("TALON-8 CLEAR SHIELD", "FRAG GRENADE", False),
+        "WonderWaffles16": ("ARGUS LAUNCHER", "HARD BREACH CHARGE", False),
+    }
+    assert len(d["loadouts"]) == 10
+    for username, (op_gadget, sec_gadget, reinforcement) in expected.items():
+        assert username in by_username, f"missing loadout for {username}"
+        gadgets = by_username[username]["gadgets"]
+        assert op_gadget in gadgets, f"{username} missing operator gadget {op_gadget}"
+        assert sec_gadget in gadgets, f"{username} missing secondary gadget {sec_gadget}"
+        assert ("REINFORCEMENT" in gadgets) == reinforcement, f"{username} reinforcement"
+
+
 from recparser.combat import Loadout
 from recparser.round import derive_loadout_attribution
 
