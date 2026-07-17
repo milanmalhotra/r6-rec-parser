@@ -901,6 +901,18 @@ def test_calypso_r01_hits_match_footage():
     assert h["hpAfter"] == 76.0
     assert h["isKill"] is False
 
+    # Known limitation (GitHub issue #7): match_feedback (trusted phase-1
+    # kill-feed) reports ItzzSpencee -> Konqcr (headshot) as a real kill,
+    # but no hp_after=0 record exists anywhere in the stream for Konqcr's
+    # tracker - only the single non-lethal hit below. Confirmed the same
+    # failure class as Border R01's GreasyJam->wiseIdea gap (the signal
+    # itself is absent, not a decode bug) - not asserted as isKill=True
+    # here since that would misrepresent what this decoder actually found.
+    h = _find(hits, "Konqcr", 157.482)
+    assert h["shooter"] == "ItzzSpencee"
+    assert h["hpAfter"] == 76.0
+    assert h["isKill"] is False  # known gap, see GitHub issue #7
+
     h = _find(hits, "GodIyWrx", 51.502)
     assert h["shooter"] == "alvaggs."
     assert h["isKill"] is True
