@@ -138,9 +138,17 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
 
     ptrs: list[tuple[bytes, bytes]] = []
     for i in find_all(stream, TRACKER_PTR_PROP):
-        owner = full_form_handle(stream, i)
-        if owner is None:
+        # Deliberately NOT full_form_handle here: unlike every other owner
+        # lookup in this file, tracker-pointer records don't reliably carry
+        # the 0x23 new-entity marker nine bytes back - confirmed against real
+        # data by tools/research/scratch_tracker_identity.py (the script that
+        # originally validated this identity chain against footage), whose
+        # own docstring calls this out explicitly as "(any marker)". Only the
+        # zero-padding immediately before the prop hash, and the handle bytes
+        # before that, are load-bearing for this record type.
+        if i < 8 or stream[i - 4:i] != b"\x00\x00\x00\x00":
             continue
+        owner = stream[i - 8:i - 4]
         if i + 8 > len(stream):
             continue
         ptrs.append((owner, stream[i + 4:i + 8]))

@@ -1,7 +1,7 @@
 """Single-round orchestration: container -> header -> scan -> listeners -> outcome."""
 from pathlib import Path
 
-from .combat import CombatState, Loadout, read_hits, read_loadout_spawn
+from .combat import CombatState, Loadout, read_loadout_spawn
 from .container import decompress_stream, read_header_magic
 from .errors import EndOfStream, StreamError
 from .events import (
@@ -9,6 +9,7 @@ from .events import (
     read_player, read_spawn, read_time,
 )
 from .header import player_index_by_username, read_header
+from .hits import read_hits
 from .scan import census, scan
 from .serialize import round_to_dict
 from .stream import ByteReader
@@ -19,7 +20,6 @@ PATTERNS = [
     ("spawn", bytes.fromhex("af9899ca"), read_spawn),
     ("time", bytes.fromhex("1f07efc9"), read_time),
     ("match_feedback", bytes.fromhex("5934e58b04"), read_match_feedback),
-    ("hits", bytes.fromhex("5934e58b04"), read_hits),
     ("defuser_timer", bytes.fromhex("22a9c858d9"), read_defuser_timer),
     ("loadout_spawn", bytes.fromhex("617385fe"), read_loadout_spawn),
 ]
@@ -50,14 +50,6 @@ def derive_round_outcome(st: RoundState) -> None:
         ti = st.header.players[planter].team_index
         st.header.teams[ti].won = True
         st.header.teams[ti].win_condition = "DefusedBomb"
-
-
-def derive_kill_flags(st: RoundState) -> None:
-    groups: dict[tuple, list] = {}
-    for h in st.combat.hits:
-        groups.setdefault((h.shooter, h.victim), []).append(h)
-    for group in groups.values():
-        max(group, key=lambda h: h.hit_number).is_kill = True
 
 
 def derive_loadout_attribution(st: RoundState) -> None:
@@ -93,8 +85,8 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
             if strict:
                 raise
             errors.append({"listener": name, "offset": h.offset, "error": str(e)})
+    st.combat.hits = read_hits(stream, st.match_feedback, strict, errors)
     derive_round_outcome(st)
-    derive_kill_flags(st)
     try:
         derive_loadout_attribution(st)
     except StreamError as e:
