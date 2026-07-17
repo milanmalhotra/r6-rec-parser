@@ -1,10 +1,13 @@
+import os
 import struct
+from pathlib import Path
 
 import pytest
 
 from recparser.errors import StreamError
 from recparser.events import MatchUpdate
 from recparser.hits import NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, read_hits
+from recparser.round import parse_round
 
 CLOCK_PROP = bytes.fromhex("1837466c")
 HIT_PROP = bytes.fromhex("252676c9")
@@ -845,3 +848,217 @@ def test_tracker_ptr_small_offset_does_not_crash():
     assert hits == []
     hits = read_hits(stream, [], strict=True, errors=[])
     assert hits == []
+
+
+# --- Integration tests: 3 real footage-verified matches (Task 4) ---
+#
+# Ground truth for these assertions comes from two sources, cross-checked
+# against each other:
+#  - docs/research/phase-2-findings.md session 10's footage-verified findings
+#    (Calypso R01's alvaggs./ItzzSpencee/GodIyWrx/Patistrixs sequence, Tower
+#    R01's Xquiset/xELiTE NINJAx19 sequence and its two known gaps).
+#  - the project owner re-watching the actual replay footage during this
+#    plan's Task 4 (not just trusting the research doc's prose transcription)
+#    for everything not already covered above, including two real bugs this
+#    reconciliation surfaced and fixed (see GitHub issues and
+#    task-4-investigation-report-2.md / -3.md): the cross-firefight shooter-
+#    attribution leak (accepted as a known limit, GitHub issue #6) and the
+#    identity-chain owner-slot recycling bug (fixed, commits 38625b5/7b719de).
+
+CALYPSO = Path(os.environ.get(
+    "REC_SAMPLE_CALYPSO",
+    r"C:\Users\mnm04\Desktop\Saved GT Matches"
+    r"\Match-2026-07-12_18-55-16-21844\Match-2026-07-12_18-55-16-21844-R01.rec",
+))
+TOWER = Path(os.environ.get(
+    "REC_SAMPLE_TOWER",
+    r"C:\Program Files (x86)\Steam\steamapps\common\Tom Clancy's Rainbow Six Siege"
+    r"\MatchReplay\Match-2026-07-14_20-30-47-33860\Match-2026-07-14_20-30-47-33860-R01.rec",
+))
+BORDER = Path(os.environ.get(
+    "REC_SAMPLE_BORDER",
+    r"C:\Users\mnm04\Desktop\Siege Coach\Saved Border Match"
+    r"\Match-2026-07-11_19-40-20-14148\Match-2026-07-11_19-40-20-14148-R01.rec",
+))
+
+
+def _find(hits, victim, time_secs):
+    for h in hits:
+        if h["victim"] == victim and abs(h["timeSecs"] - time_secs) < 0.01:
+            return h
+    raise AssertionError(f"no hit found for victim={victim!r} at t={time_secs}")
+
+
+@pytest.mark.skipif(not CALYPSO.exists(), reason="Calypso real sample not present")
+def test_calypso_r01_hits_match_footage():
+    d = parse_round(CALYPSO, strict=False)
+    assert d["_errors"] == []
+    hits = d["hits"]
+    assert len(hits) == 11
+
+    h = _find(hits, "alvaggs.", 77.967)
+    assert h["shooter"] == "ItzzSpencee"
+    assert h["hpAfter"] == 76.0
+    assert h["isKill"] is False
+
+    h = _find(hits, "GodIyWrx", 51.502)
+    assert h["shooter"] == "alvaggs."
+    assert h["isKill"] is True
+    assert h["headshot"] is True
+
+    h = _find(hits, "alvaggs.", 4.705)
+    assert h["shooter"] == "Patistrixs"
+    assert h["isKill"] is True
+
+    h = _find(hits, "KuuipolaniK", 39.161)
+    assert h["shooter"] == "GreasyJam"
+    assert h["isKill"] is True
+    assert h["headshot"] is True
+
+    # Known limitation (GitHub issue #4): GodIyWrx has zero kills anywhere in
+    # this round, so kill-anchored attribution structurally can't name him -
+    # the decoder correctly reports "unknown" here rather than a guess, even
+    # though footage confirms he's the real shooter of this 42-damage hit on
+    # alvaggs. (this was the original session-10 research's flagship
+    # validation, before the trade-kill self-attribution bug existed - see
+    # docs/research/phase-2-findings.md session 10 and
+    # task-4-investigation-report-2.md for why fixing that bug correctly
+    # downgrades this from "confidently wrong" to "honestly unknown" rather
+    # than restoring the old guess).
+    h = _find(hits, "alvaggs.", 51.502)
+    assert h["shooter"] is None
+    assert h["shooterUnknownReason"] == "no_kill_anchor"
+    assert round(h["damage"], 1) == 42.0
+
+    # Known limitation (GitHub issue #6): a cross-firefight shooter-
+    # attribution leak confidently (and wrongly, per the project owner's own
+    # footage review) names alvaggs. as the shooter here. The real shooter
+    # was KuuipolaniK, in a different location, DBNO'ing YoJansen at
+    # essentially the same moment alvaggs. was trading shots with GodIyWrx
+    # elsewhere. No safe general fix exists using this decoder's only
+    # signal (timing proximity to a kill) - see issue #6 for the full
+    # investigation. Asserted explicitly here (not silently ignored) so any
+    # future change to shooter attribution is forced to consciously address
+    # this known-wrong case rather than let it drift unnoticed.
+    h = _find(hits, "YoJansen", 51.791)
+    assert h["shooter"] == "alvaggs."  # known-wrong, see GitHub issue #6
+    assert h["isKill"] is False
+
+
+@pytest.mark.skipif(not TOWER.exists(), reason="Tower real sample not present")
+def test_tower_r01_hits_match_footage():
+    d = parse_round(TOWER, strict=False)
+    hits = d["hits"]
+    assert len(hits) == 10
+
+    # 2 hits belong to a recycled owner-entity slot (a drone/gadget, not a
+    # real player) and correctly surface as lenient errors instead of being
+    # misattributed to a real roster name - see
+    # task-4-investigation-report-3.md.
+    hit_errors = [e for e in d["_errors"] if e["listener"] == "hits"]
+    assert len(hit_errors) == 2
+
+    h = _find(hits, "xELiTE NINJAx19", 95.09)
+    assert h["shooter"] == "Xquiset"
+    assert h["hpAfter"] == 78.0
+
+    h = _find(hits, "im.sad", 94.776)
+    assert h["shooter"] == "Xquiset"
+    assert h["isKill"] is True
+    assert h["headshot"] is True
+
+    h = _find(hits, "TalonTerror69", 94.078)
+    assert h["shooter"] == "Xquiset"
+    assert round(h["damage"], 1) == 28.0
+
+    h = _find(hits, "Ghostie6767", 91.595)
+    assert h["shooter"] == "TalonTerror69"
+    assert h["isKill"] is True
+
+    h = _find(hits, "Rollerfor_life", 69.901)
+    assert h["shooter"] == "Doz3rr"
+    assert h["isKill"] is True
+
+    # Known gap (session-10 research): this hit has zero correlated gunfire
+    # within tolerance on any weapon - the decoder correctly reports
+    # "unknown" rather than guessing.
+    h = _find(hits, "Xquiset", 97.077)
+    assert h["shooter"] is None
+    assert h["shooterUnknownReason"] == "no_gunfire_correlated"
+
+    # Known gap (session-10 research, unrelated to issues #4/#6): this is a
+    # footage-confirmed real kill by Xquiset, but the kill-feed's own
+    # spelling for this victim ("ELiTENINJA00989") differs from the header
+    # roster's spelling ("xELiTE NINJAx19") used here, so the (shooter,
+    # victim) pair-match against match_feedback silently fails - this
+    # surfaces as an unattributed non-kill instead of a real kill, rather
+    # than a guess.
+    h = _find(hits, "xELiTE NINJAx19", 59.393)
+    assert h["shooter"] is None
+    assert h["isKill"] is False
+    assert h["shooterUnknownReason"] == "no_gunfire_correlated"
+
+
+@pytest.mark.skipif(not BORDER.exists(), reason="Border real sample not present")
+def test_border_r01_hits_match_footage():
+    d = parse_round(BORDER, strict=False)
+    hits = d["hits"]
+    assert len(hits) == 23
+
+    kills = [h for h in hits if h["isKill"]]
+    assert len(kills) == 7
+
+    # Footage-confirmed by the project owner (2026-07-17): of GreasyJam's 5
+    # non-kill hits, 4 (t=134.763/134.658/134.518/94.95) are real gunfire
+    # from two shooters (wiseIdea x3, then WonderWaffles16 x1) - both have
+    # zero kills anywhere in this round, so kill-anchored attribution
+    # correctly can't name either one ("no_kill_anchor": a weapon brackets
+    # the hit, but that weapon never appears in a kill anchor). Confirmed
+    # correct, not a bug: the hit count and grouping (3 then 1) match
+    # exactly what the project owner saw on replay. The 5th, earlier hit
+    # (t=139.303) is a different, already-honest gap the project owner
+    # wasn't asked about - no weapon at all brackets its timestamp
+    # ("no_gunfire_correlated") - so it doesn't need footage confirmation,
+    # just correct accounting here.
+    greasyjam_hits = [h for h in hits if h["victim"] == "GreasyJam" and not h["isKill"]]
+    assert len(greasyjam_hits) == 5
+    assert sum(h["shooterUnknownReason"] == "no_kill_anchor" for h in greasyjam_hits) == 4
+    assert sum(h["shooterUnknownReason"] == "no_gunfire_correlated" for h in greasyjam_hits) == 1
+    assert all(h["shooter"] is None for h in greasyjam_hits)
+
+    h = _find(hits, "Xquiset", 152.507)
+    assert h["shooter"] == "BallCradler"
+    assert h["isKill"] is True
+    assert h["headshot"] is True
+
+    h = _find(hits, "Effectss.", 111.009)
+    assert h["shooter"] == "xXnice_NinjaXx"
+    assert h["isKill"] is True
+
+    h = _find(hits, "WonderWaffles16", 94.88)
+    assert h["shooter"] == "GreasyJam"
+    assert h["isKill"] is True
+
+    h = _find(hits, "GreasyJam", 86.182)
+    assert h["shooter"] == "xXnice_NinjaXx"
+    assert h["isKill"] is True
+
+    h = _find(hits, "Yuusha_440", 47.476)
+    assert h["shooter"] == "marshmei"
+    assert h["isKill"] is True
+
+    h = _find(hits, "marshmei", 29.89)
+    assert h["shooter"] == "refrag.."
+    assert h["isKill"] is True
+
+    h = _find(hits, "BallCradler", 12.276)
+    assert h["shooter"] == "refrag.."
+    assert h["isKill"] is True
+    assert h["headshot"] is True
+
+    # Recycled owner-entity slot (a drone/gadget) correctly surfaces as an
+    # honest lenient error instead of fabricating a second, impossible
+    # "death" for Yuusha_440 (Siege has no mid-round respawn) - see
+    # task-4-investigation-report-3.md.
+    hit_errors = [e for e in d["_errors"] if e["listener"] == "hits"]
+    assert len(hit_errors) == 1
