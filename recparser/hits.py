@@ -122,6 +122,7 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         players.append((i, name))
 
     uuid_owners: list[tuple[int, bytes]] = []
+    seen_uuid_owners: set[bytes] = set()
     for i in find_all(stream, UUID_PROP):
         if i + 4 >= len(stream) or stream[i + 4] != 0x24:
             continue
@@ -134,9 +135,31 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         owner = full_form_handle(stream, i)
         if owner is None:
             continue
+        # Only the FIRST uuid record for a given owner (state-entity) handle
+        # is trusted. Confirmed against three real matches (Border, Tower;
+        # see task-4-investigation-report-3.md) that a state-entity's owner
+        # handle gets RECYCLED after its original player dies: the same
+        # 4-byte owner slot is later reused for an entirely different
+        # trackable entity (not necessarily even a player - Tower's case
+        # never resolves to any of that match's 10 rostered names), first
+        # zeroed (uuid all-zero) then reassigned a genuinely different real
+        # uuid. Border: owner 2aab1ff0's first uuid (Yuusha_440's real
+        # profile) is followed ~23s of real time after his death by a zeroed
+        # uuid then a second, different real uuid on the SAME owner - the
+        # second one is a different entity, not Yuusha_440. Accepting every
+        # occurrence let a later, unrelated entity's hit event resolve to
+        # the original player's name. Skipping every occurrence but the
+        # first is safe specifically because a player's identity is
+        # established exactly once, in the init-region blob described in
+        # this file's module docstring - it never needs re-establishing for
+        # the SAME owner handle to remain valid.
+        if owner in seen_uuid_owners:
+            continue
+        seen_uuid_owners.add(owner)
         uuid_owners.append((i, owner))
 
     ptrs: list[tuple[bytes, bytes]] = []
+    seen_ptr_owners: set[bytes] = set()
     for i in find_all(stream, TRACKER_PTR_PROP):
         # Deliberately NOT full_form_handle here: unlike every other owner
         # lookup in this file, tracker-pointer records don't reliably carry
@@ -160,6 +183,15 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         owner = stream[i - 8:i - 4]
         if i + 8 > len(stream):
             continue
+        # Same "first occurrence per owner wins" rule as uuid_owners above,
+        # and for the same reason: a recycled owner slot gets a fresh
+        # tracker-pointer record too (Border: 2aab1ff0 -> 00000000, then ->
+        # a different real tracker f3f51df0, both well after Yuusha_440's
+        # own death). Trusting only the first keeps this loop's output
+        # scoped to each owner's original, real assignment.
+        if owner in seen_ptr_owners:
+            continue
+        seen_ptr_owners.add(owner)
         ptrs.append((owner, stream[i + 4:i + 8]))
 
     tracker_to_username: dict[bytes, str] = {}

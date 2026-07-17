@@ -113,6 +113,56 @@ def test_identity_chain_uses_nearest_preceding_player_record():
     assert h.victim == "charlie"
 
 
+# --- Regression tests: recycled owner-entity slot must not inherit the
+# original player's name (Task 4 investigation) ---
+# (bug report: a player's state-entity "owner" handle is only guaranteed to
+# identify them for its FIRST uuid/tracker-ptr record. Real data (Border and
+# Tower R01) shows the SAME owner handle gets reused later in the round for
+# an unrelated, non-player trackable entity (a drone/gadget, in both
+# observed cases - never resolving to any of that round's actual rostered
+# players) after the original player's tracker zeroes out on death: first a
+# zeroed uuid/ptr reset, then a genuinely different real uuid and tracker
+# target on that SAME owner handle. The old code joined every uuid/ptr
+# record for an owner, not just the first, so the recycled entity's hits
+# were misattributed to the original player - fabricating events like a
+# second "death" long after the real one. See
+# .superpowers/sdd/task-4-investigation-report-3.md for the full byte-level
+# trace.)
+
+
+def test_recycled_owner_slot_does_not_resolve_to_original_player():
+    recycled_tracker = bytes.fromhex("dead0af0")
+    stream = (
+        _init_region()  # bob's real uuid/tracker-ptr on BOB_OWNER -> BOB_TRACKER
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0)  # bob's real, only death
+        # Recycling: BOB_OWNER's uuid resets to zero, then gets reassigned a
+        # different real uuid and a different tracker target - exactly the
+        # shape observed in Border R01 (owner 2aab1ff0: Yuusha_440's real
+        # uuid, then all-zero, then a different real uuid) and Tower R01
+        # (owner 9a450bf0, recycled multiple times).
+        + _uuid_record(BOB_OWNER, "00000000-0000-0000-0000-000000000000")
+        + _tracker_ptr_record(BOB_OWNER, bytes.fromhex("00000000"))
+        + _uuid_record(BOB_OWNER, "33333333-3333-3333-3333-333333333333")
+        + _tracker_ptr_record(BOB_OWNER, recycled_tracker)
+        + _clock(BOB_TRACKER, 50000)
+        + _hit_event_record(recycled_tracker, hp_after=0)  # the recycled entity's own hit
+    )
+    errors: list[dict] = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    # bob's real death still resolves correctly...
+    assert len(hits) == 1
+    assert hits[0].victim == "bob"
+    assert hits[0].hp_after == 0.0
+    # ...and the recycled entity's hit is honestly unresolved, never
+    # fabricated as bob's (or anyone else's) name.
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+    assert "did not resolve to a known player" in errors[0]["error"]
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
 def test_basic_hit_resolves_victim_damage_and_shooter():
     stream = (
         _init_region()

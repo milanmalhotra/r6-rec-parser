@@ -250,7 +250,18 @@ def test_round_to_dict_includes_hits():
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_parse_round_real_file():
-    d = parse_round(SAMPLE)
+    # strict=False (not the default): this file's event region legitimately
+    # contains one HIT_PROP record (tracker f3f51df0, ms~24473) whose owner
+    # entity slot (2aab1ff0) was Yuusha_440's own state entity but got
+    # recycled for a different, non-player trackable entity (drone/gadget -
+    # never resolves to any of this round's 10 rostered names) after his
+    # real death - see task-4-investigation-report-3.md. Before the
+    # identity-chain fix (only trusting the FIRST uuid/tracker-ptr record per
+    # owner handle), this recycled entity was silently misattributed to
+    # Yuusha_440 (a fabricated second "death"); now it correctly surfaces as
+    # an unresolved-tracker error instead of a wrong answer, exactly per this
+    # project's "never guess silently" contract.
+    d = parse_round(SAMPLE, strict=False)
     assert d["matchID"] == "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c"
     assert d["map"]["name"] == "BorderY10"
     assert len(d["players"]) == 10
@@ -258,13 +269,15 @@ def test_parse_round_real_file():
     assert kills, "expected at least one kill in round 1"
     assert all(isinstance(k["headshot"], bool) for k in kills)
     assert d["_census"]["signatureHits"]["player"] >= 10
-    assert d["_errors"] == []
+    assert len(d["_errors"]) == 1
+    assert d["_errors"][0]["listener"] == "hits"
+    assert "did not resolve to a known player" in d["_errors"][0]["error"]
     assert d["teams"][0]["won"] != d["teams"][1]["won"]
 
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_loadouts_match_known_weapons_real_file():
-    d = parse_round(SAMPLE)
+    d = parse_round(SAMPLE, strict=False)  # see test_parse_round_real_file
     by_username = {lo["username"]: lo for lo in d["loadouts"]}
     expected = {
         "marshmei": ("T-5 SMG", "Q-929"),
@@ -288,7 +301,7 @@ def test_loadouts_match_known_weapons_real_file():
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
 def test_loadouts_gadgets_match_known_values_real_file():
-    d = parse_round(SAMPLE)
+    d = parse_round(SAMPLE, strict=False)  # see test_parse_round_real_file
     by_username = {lo["username"]: lo for lo in d["loadouts"]}
     # (operator gadget, secondary gadget, has reinforcement) per r6data's
     # own gadgets field for this match/round - defenders (first 5) carry

@@ -26,7 +26,15 @@ def test_empty_folder_raises(tmp_path):
 
 @pytest.mark.skipif(not FOLDER.exists(), reason="real sample match not present")
 def test_parse_match_real_folder():
-    d = parse_match(FOLDER)
+    # strict=False (not the default): R01 and R02 of this real match each
+    # contain a HIT_PROP record on a non-player trackable entity (drone/
+    # gadget, resolved via a recycled player state-entity slot) that
+    # legitimately can't be attributed to any rostered player - see
+    # test_round.py::test_parse_round_real_file and
+    # task-4-investigation-report-3.md. strict=True would raise here by
+    # design (this project's error contract), which is correct behavior but
+    # not what this test is checking.
+    d = parse_match(FOLDER, strict=False)
     assert d["parserVersion"] == "0.1.0"
     assert d["matchID"] == "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c"
     assert len(d["rounds"]) == 3
@@ -37,8 +45,10 @@ def test_parse_match_real_folder():
 @pytest.mark.skipif(not FOLDER.exists(), reason="real sample match not present")
 def test_cli_round_trip(tmp_path):
     out = tmp_path / "match.json"
+    # --lenient: see test_parse_match_real_folder - this real match legitimately
+    # contains non-player hit-tracker records that strict mode correctly raises on.
     res = subprocess.run(
-        [sys.executable, "-m", "recparser", str(FOLDER), "-o", str(out)],
+        [sys.executable, "-m", "recparser", str(FOLDER), "-o", str(out), "--lenient"],
         capture_output=True, text=True,
     )
     assert res.returncode == 0, res.stderr
