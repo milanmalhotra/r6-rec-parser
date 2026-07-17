@@ -46,6 +46,9 @@ run completes. Every version ends with a measured eval score — no exceptions.
 - **Parsers must not guess silently.** Strict mode raises with a byte offset;
   lenient mode records per-record errors. Unknown record types are census entries,
   not errors.
+- **Never commit directly to `master`.** Always create a branch off `master`
+  first, even for docs-only or research-findings-only changes — no exceptions
+  for "it's just docs." Merge/PR back when the change is ready.
 - **Never commit without asking**, except on feature branches during
   subagent-driven plan execution (standing exception carried over from Siege Coach).
 - Subagent model floor: sonnet — never haiku, even for mechanical tasks.
