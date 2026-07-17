@@ -1450,3 +1450,223 @@ in this task's scope.
 
 **Files touched this session:** `eval/generate_gadget_triage.py` (new),
 `eval/mismatch-triage.json` (unchanged — 0 new entries needed), this file.
+
+### 2026-07-16 — session 10: shots milestone resumed — health-hash falsified, real per-hit HP channel found, shooter attribution cracked
+
+Resumed the shots-productionization thread parked at the end of session 7
+(weapon-EID→player attribution unsolved; two falsified approaches). This
+session used delegated deep-research (Fable-model subagents, dispatched
+with full technical briefings, iterated across three rounds of findings)
+plus direct verification against user-footage ground truth across three
+real matches. Net result: **the whole non-lethal-hit problem is cracked** —
+victim, damage, real millisecond timing, and shooter, all four — via a
+previously-unexamined part of the file this project hadn't looked at
+before: a packet-based property-update stream in the last ~1% of the
+decompressed event region, distinct from both the phase-0/1 known-format
+records and the phase-2 TLV chains documented above.
+
+**Dead end, investigated and closed: `0x4171D3C3` ("health property",
+literature claim from `wnc-replay/replay-tool`'s `analysis/health.go`) is
+NOT combat telemetry.** Initial structural investigation found real,
+varying 0-100-range float values with literature-matching co-located
+sub-properties (`0xC2D846F8` reading exactly `100.0`, `0xF634093A` reading
+exactly `1.0` — not coincidence). But cross-checking against a footage-
+verified mid-round player rejoin (Tower match, `Match-2026-07-14_20-30-47-
+33860-R01.rec`) falsified the combat-telemetry read: the block sits at
+~88-99% of every round's stream regardless of join/leave activity (a
+structural fixture, not rejoin-triggered), its nonzero values correlate
+with raw stream *write offset* at r=0.9967 (not real HP), and it contains
+non-player entities (drone/gadget handle pools) with no per-event
+timestamps. Verdict: a generic engine property/component dump written at
+state-sync time, not a live damage log. The literature's hash mapping was
+real (matches the ECS property system) but describes the wrong subsystem
+for this goal — a caution for future literature-derived leads: verifying
+the *hash* is real is not the same as verifying the *record family* it
+lives in is the one you want.
+
+**The real channel: packet-framed property updates in the event region.**
+One packet every ~35ms: `[seq u32 LE][len u32 LE][00 00 00 00 04][innerlen
+u32 = len-0x11][payload]`. Payload is a sequence of property-update forms,
+all little-endian:
+
+```
+23 <handle:4> 00000000 <prop:4> <type:01|04|08> <value>   full-form (new/changed entity)
+22 <prop:4> <type> <value>                                 continuation on current entity
+26 <prop:4> <idx:1> 000000 <type> <value>                  indexed field
+1e <prop:4> <idx:4> <handle:4> 00000000 ...                 handle-array field
+<prop:4> <len:1> <bytes>                                    string (no type byte)
+```
+
+The phase-0/1 "signatures" this project already knew (`5934e58b04` kill
+feed, `af9899ca` spawn, `1f07efc9` time, etc.) are themselves just property
+hashes inside this same grammar — this project had been treating them as
+opaque fixed-offset records since phase 0, never as instances of a general
+property-update system. That reframing is itself useful context for future
+research in this area.
+
+**Confirmed properties (all verified against real bytes, cross-checked
+against footage):**
+
+| Property (as bytes in-stream) | Meaning | Evidence |
+|---|---|---|
+| `1837466c` (u32) | round clock, **milliseconds**, countdown | decrements ~35/packet; kills land at exact feed seconds when divided by 1000 |
+| `252676c9` (u32) | **victim HP after a hit** — the non-lethal-hit signal | see validation below |
+| `08bf9dfb` (f32) | hp_after ÷ max_hp | e.g. 46/110 = 0.41818 exact |
+| `dd7b52c9` (f32) | hp_before ÷ max_hp — combined with the above, recovers both per-hit damage and the victim's max HP | e.g. GodIyWrx hit alvaggs. for 42 dmg, resolved from fractions alone |
+| `e788f6a5` (u32) | life-state on terminal (0-HP) events — `3` confirmed as DBNO-down; `2` vs `4` split on real (non-DBNO) deaths not yet resolved | Calypso R03 DBNO/revive case = 3, both directions |
+| `1cd2b19d` / `cd9c5d72` | kill event (fires once per kill; packet also carries the existing kill-feed shooter/victim name strings) | 7/7 exact ms match to known kills, all 3 matches |
+| `8a509bd0` (string, len 0x24) | player profile UUID | matches `header.recording_profile_id` for the recording player; stable across different matches for the same real account (Xquiset's UUID identical in Border and Tower recordings) |
+| `4154dcc4` (handle) | pointer from a player's init-region state entity to their persistent **HP-tracker entity handle** | see identity chain below |
+| `d9133cba` / `ac190f70` (strings) | shooter / victim username, co-located with kill events only (pre-existing, phase-0/1 known) | — |
+| `77ca96de` (u32, existing phase-2 ammo signature) + `400ac829` (reserve) | ammo magazine/reserve decrement, now readable with the same millisecond clock as hit/kill events | see shooter-attribution below |
+
+**Entity→player identity chain (the piece that makes any of this
+attributable).** Each player has an init-region blob structured as: player
+record (`2207949bdc`, already known) → that player's profile-UUID record
+(`8a509bd0`, on a distinct "state entity") → a `4154dcc4` pointer from that
+same state entity to the player's HP-tracker handle. Rule: the UUID record
+belongs to the *preceding* player record in stream order (not the
+following one — order matters, verified against three independent
+matches). Confirmed three ways: 7/7 exact ms match between tracker
+zero-writes and known death times (Calypso R03); Xquiset's UUID
+(`1f9a5882-...`) is identical across the Border and Tower recordings,
+always resolving to his own combat-confirmed tracker in both; the
+recording player's own UUID matches `header.recording_profile_id`.
+
+**Validated against victim/damage/timing across three real matches, four
+rounds, and every available footage ground truth:**
+
+- **Calypso R01** (Ranked, `Match-2026-07-12_18-55-16-21844-R01.rec`,
+  matchID `c25811a6-...`) — the user's primary footage example. alvaggs.
+  (tracker `969a28f0`, resolved via the identity chain): HP 100→76 (hit at
+  77.967s, 24 dmg) →34 (hit at 51.502s, 42 dmg, simultaneous with alvaggs.'s
+  own kill on GodIyWrx) →0 (death at 4.705s, killed by Patistrixs). Three
+  hits total, clean monotonic decline, no DBNO — exactly matching the
+  user's footage recollection ("shot on separate occasions, three total
+  including the death"). All 4 of this round's kills also reproduce exactly
+  from the same channel.
+- **Tower R01** (`Match-2026-07-14_20-30-47-33860-R01.rec`, matchID
+  `e168aeb4-...`) — the earlier footage example (the one that led into the
+  now-closed health-hash dead end). Xquiset (tracker `23490bf0`): hit
+  110→87→48 around 95-97s, survived — the verified non-kill hit. xELiTE
+  NINJAx19 (tracker `be140bf0`): hit 100→78 at 95.09s, survived until a
+  0-write at the *exact* millisecond of the later `ELiTENINJA00989` kill
+  event (59.39s) — this independently confirms `ELiTENINJA00989` (kill-feed
+  spelling) and `xELiTE NINJAx19` (header spelling) are the same player, a
+  fact this project had only inferred from chronology before.
+- **Border R01** (`Match-2026-07-11_19-40-20-14148-R01.rec`, matchID
+  `a3e58861-...`) — all 9 already-footage-verified kills reproduce as HP
+  sequences ending at the correct kill ms; surviving-victim (non-kill) hits
+  present and coherent for players who took damage without dying.
+- **Calypso R03** — not the user's target event (a coordination mistake
+  mid-session attributed the wrong round; corrected once caught), but its
+  own real event (alvaggs. downed to 0, `e788f6a5`=3, revived to exactly 20
+  HP — Siege's real canonical revive value, survives, later kills
+  Patistrixs) reproduces cleanly and stands as additional structural
+  validation (7/7 kill anchors, ms-exact) independent of the mix-up.
+
+**Shooter attribution for non-lethal hits: cracked via kill-anchored
+weapon→shooter mapping + ammo-burst bracketing.** Kill events already carry
+the shooter's name (pre-existing phase-0/1 field). Build a per-match
+weapon-entity→player map by matching each kill's ms timestamp against the
+firing weapon's ammo-decrement burst (same `77ca96de` signature already
+known from the session-7 shots research, now readable with millisecond
+precision instead of the ~1-second precision that made session 7's
+time-correlation attempt inconclusive). Once a weapon is identified via a
+kill, attribute any non-lethal hit to whichever weapon's decrement burst
+brackets the hit's timestamp (~100ms tolerance — packets tick every ~35ms,
+real fire intervals are usually ~70ms+, so same-packet co-occurrence is
+common but not guaranteed; bracketing, not exact-packet matching, is the
+reliable signal).
+
+**Validated on the user's specific target, independently three times:**
+the 77.967s hit on alvaggs. (Calypso R01) is attributed to weapon `a8c137f0`
+via two anchors in the same file (its ammo decrements exactly at the hit's
+ms, in the same packet; the same weapon's burst also brackets ItzzSpencee's
+own confirmed kill on Konqcr later in the round) — resolving to
+**ItzzSpencee**, exactly as the user's footage showed. The method also
+*predicted* a shooter for alvaggs.'s second (51.502s) hit — weapon
+`a7c137f0` — without any footage input; the user independently confirmed
+from memory that **GodIyWrx** hit alvaggs. with a **UMP45** at that moment
+(and that Patistrixs, the round's actual killer, used an **M870**) — a
+real, unprompted third confirmation of the mechanism, not something we went
+looking to validate.
+
+**Known, honest limitations — not glossed over:**
+- Attribution is kill-anchored: a shooter with zero kills anywhere in the
+  match can't yet be identified this way. A direct weapon-entity→player
+  bridge (not routed through a kill) remains open — weapon entities are
+  first introduced in the event region's own state-sync section via
+  `1a`/`1b`-form records, never in the init-region player blobs the
+  identity chain above reaches, so the existing chain doesn't extend to
+  them directly. Candidate leads (undecoded): a `1b <entity> 00000000
+  a57aaa29` record adjacent to weapon-definition records (possible
+  pawn→held-weapon relation); loadout-slot magazine-capacity correlation
+  (the weapon-name decoder's already-known GameID→name table plus capacity
+  values visible in the weapon-definition records) as a second candidate
+  bridge.
+- Two real gaps found in the Tower match, reported rather than
+  hand-waved: a 23-damage hit on Xquiset (97.08s) has zero gunfire on any
+  weapon within ±400ms — possibly non-bullet damage (gadget/DoT) rather
+  than a decode failure; and Xquiset's 59.39s headshot kill on
+  `ELiTENINJA00989` has no correlated ammo decrement at all — probably a
+  weapon swap to a barely-fired weapon or a replication/interest-management
+  gap, not yet root-caused. Both should surface as "shooter unknown" in any
+  eventual decoder, never a guess.
+- `e788f6a5`'s `2`-vs-`4` split on real (non-DBNO) deaths is not yet
+  understood; only the `3`=DBNO value is solid.
+
+**Regression flag for already-shipped code, found as a side effect —
+needs follow-up before further building on it.** The shipped
+`combat.py::read_hits` decoder's `hit_number` field (`0x41B24805`,
+productionized 2026-07-15, described in this file's session 4-5 write-ups
+as "hit-sequence number, held at 183/183 across the full GT corpus") now
+looks like it counts **kill-feed re-broadcasts, not real bullets**. Direct
+evidence: Tower's `Xquiset → im.sad` "hit#0 @94s / hit#1 @91s" pair — the
+new HP channel shows im.sad actually died at ms 94776 (a single headshot);
+the second feed record at 91s coincides with an unrelated kill
+(`TalonTerror69 → Ghostie6767`) elsewhere in the same moment, not a second
+bullet into im.sad. Border's `marshmei` "2 records @29s/@24s" case (footage-
+verified in session 2 as the original validation for this field) shows
+real bullets landing 300ms apart at 30.2s/29.9s per the new channel, while
+the @24s feed record coincides with an unrelated drone-destruction event.
+The original phase-2 footage matches that validated `hit_number` (session
+2, 4 kills checked) were most likely coincidental — real multi-hit kills
+happening to also have a nearby unrelated feed event at a plausible-looking
+second. **Not yet fixed or re-scoped** — flagged here for the next session
+to re-audit `docs/research/phase-2-findings.md` sessions 3-5 and
+`recparser/combat.py::read_hits`'s semantics against this new channel
+across the full 69-round GT set before trusting `hitNumber`/multi-hit
+`hits[]` output further. Tracked as GitHub issue (see below).
+
+**Minor table-completeness gap found in passing:** operator id
+`444310693746` (alvaggs.'s operator in the Calypso match) is not in
+`recparser/ids.py`'s `OPERATORS` table — same category as the other
+already-known stale-table gaps from the weapon-name/gadget sessions, not a
+decode-logic defect.
+
+**Nothing committed this session** — all work is throwaway research per
+this project's discipline (`recparser/` untouched). New scratch tools under
+`tools/research/`: `scratch_health_property.py`, `scratch_health_correlate.py`,
+`scratch_find_match.py`, `scratch_find_ranked.py`, `scratch_show_loadouts.py`,
+`scratch_player_rejoins.py`, `scratch_check_calypso.py`,
+`scratch_hit_events.py` (core timeline extractor — roster, kill events, hit
+events with damage/max-HP/ms, useful for any future round), `scratch_tracker_identity.py`
+(UUID→tracker→player identity chain), `scratch_prop_census.py`,
+`scratch_prop_detail.py`, `scratch_nonlethal_hunt.py`, `scratch_combat_window.py`,
+`scratch_join_sync_check.py`, `scratch_health_offsets.py`,
+`scratch_health_valuepos.py`, `scratch_hit_forms.py`, `scratch_hit_all.py`,
+`scratch_dump_at.py`, `scratch_shooter_hunt.py`, `scratch_ammo_timeline.py`,
+`scratch_weapon_owner.py`, `scratch_event_props.py`.
+
+**Next session should:** productionize this into `recparser` (a real
+`hits` decoder covering victim, damage, real ms timing, headshot, and
+kill-anchored shooter attribution — likely superseding or fixing the
+current `hit_number`-based multi-hit logic per the regression flag above)
+via the normal brainstorm → spec → plan → subagent-driven TDD cycle,
+scoping explicitly around the two known limitations (no-kill shooters
+unattributed; occasional ungunfired hits/unattributed kills surfaced
+honestly rather than guessed). The weapon→owner direct-bridge thread can be
+chased either before productionizing (to raise shooter coverage above the
+kill-anchored ceiling from the start) or as a documented fast-follow —
+open decision for the next session.
