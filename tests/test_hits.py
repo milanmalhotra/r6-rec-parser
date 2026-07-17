@@ -402,6 +402,205 @@ def test_truncated_frac_continuation_lenient_records_error_and_keeps_hit():
     assert errors[0]["listener"] == "hits"
 
 
+# --- Regression tests: systematic bounds-safety sweep (round 2) ---
+# (bug report: 5 more raw-byte-slicing bugs found in hits.py after the first
+# fix cycle - bare IndexErrors escaping uncaught, and one that never raises
+# at all: a truncated PLAYER_SIG name record silently corrupted a real
+# Hit.victim value with errors == [] in both strict and lenient mode.)
+
+
+def test_hit_record_type_byte_missing_at_eof_raises_strict():
+    # HIT_PROP match's full-form header ends exactly at the buffer's end -
+    # no type byte at all. Old code: `stream[i + 4] != 0x04` raised a bare
+    # IndexError, uncaught, in both strict and lenient mode.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + b"\x23" + BOB_TRACKER + b"\x00\x00\x00\x00" + HIT_PROP
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_hit_record_type_byte_missing_at_eof_lenient_records_error():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99950)
+        + b"\x23" + BOB_TRACKER + b"\x00\x00\x00\x00" + HIT_PROP
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert len(hits) == 1
+    assert hits[0].hp_after == 90.0
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+
+
+def test_ammo_record_type_byte_missing_at_eof_raises_strict():
+    # AMMO_PROP variant of the same bug.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + b"\x23" + ALICE_WEAPON + b"\x00\x00\x00\x00" + AMMO_PROP
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_ammo_record_type_byte_missing_at_eof_lenient_records_error():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _ammo_event_record(ALICE_WEAPON, 29)
+        + _clock(BOB_TRACKER, 50000)
+        + b"\x23" + ALICE_WEAPON + b"\x00\x00\x00\x00" + AMMO_PROP
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)  # no hit events - just must not crash
+    assert hits == []
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+
+
+def test_kill_anchor_shooter_name_length_byte_missing_at_eof_no_crash():
+    # `_parse_string`'s `ln = stream[at]` raised a bare IndexError if the
+    # string's length byte itself is past the end of the stream. Fixed code
+    # treats this shooter-name candidate as not-a-match (no more occurrences
+    # to try in the window) - the kill anchor simply never materializes.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + b"\x22" + SHOOTER_NAME_PROP  # no length byte, no name - literal EOF
+    )
+    hits = read_hits(stream, [], strict=False, errors=[])
+    assert hits == []
+    hits = read_hits(stream, [], strict=True, errors=[])
+    assert hits == []
+
+
+def test_kill_anchor_truncated_shooter_name_drops_anchor_not_corrupted():
+    # `_parse_string`'s body slice silently clipped/overran when the claimed
+    # name length ran past the stream instead of raising. Fixed code must
+    # not fabricate a garbled shooter string from this - the kill anchor is
+    # dropped (shooter stays None), so the eventual hit is correctly
+    # "no kill anchor" rather than attributed to corrupted text.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + b"\x22" + SHOOTER_NAME_PROP + bytes([255]) + b"ali"  # claims 255 bytes, ~3 given
+        + _victim_name_record("bob")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 1)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=False, errors=[])
+    (h,) = hits
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == NO_KILL_ANCHOR
+    # this is a "not a match" skip in a structural scan with no strict/errors
+    # plumbing of its own (see _extract_kill_anchors's docstring) - strict
+    # mode does not raise for it either.
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter is None
+
+
+def test_identity_chain_player_record_length_byte_missing_at_eof_no_crash():
+    # `_build_identity_chain`'s player-record loop: `ln = stream[i + 5]`
+    # raised a bare IndexError if a PLAYER_SIG match sits at EOF with no
+    # length byte following. Fixed code treats it as not a valid player
+    # record and skips it - no players resolved, but no crash either.
+    stream = _clock(BOB_TRACKER, 100000) + PLAYER_SIG  # PLAYER_SIG right at EOF
+    hits = read_hits(stream, [], strict=False, errors=[])
+    assert hits == []
+    hits = read_hits(stream, [], strict=True, errors=[])
+    assert hits == []
+
+
+def test_identity_chain_truncated_player_name_skips_record_not_corrupts():
+    # The worst bug: `_build_identity_chain`'s player-name body slice
+    # (`stream[i + 6:i + 6 + ln]`) never raises - bytes slicing silently
+    # clips/overruns instead. A record declaring a far-too-long name with
+    # only a few real bytes present, at EOF, used to be silently accepted:
+    # the (corrupted) decoded text became a real player name in the
+    # identity chain, and if it happened to be "nearest preceding" for some
+    # tracker, that corrupted text became an actual Hit.victim value - with
+    # errors == [] in both strict and lenient mode. Fixed code must instead
+    # treat this player record as unusable, so bob's tracker never resolves
+    # and the *existing* "did not resolve to a known player" error path
+    # fires - proving no corrupted string is ever handed back as data.
+    stream = (
+        PLAYER_SIG + bytes([200]) + b"bob1"  # claims 200 bytes, only "bob1" (4) given
+        + _uuid_record(BOB_OWNER, BOB_UUID)
+        + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER)
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert hits == []
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+    assert "did not resolve" in errors[0]["error"]
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_uuid_content_truncated_but_coincidentally_dash_valid_still_rejected():
+    # `stream[i + 5:i + 5 + 36]` silently clipped when the uuid content ran
+    # past EOF instead of raising - and the existing "4 dashes" validation
+    # doesn't check *length*, only dash count, so a truncated uuid string
+    # cut right after its 4th dash still passes that check. Old code:
+    # "11111111-1111-1111-1111" (24 of the real 36 chars, but still exactly
+    # 4 dashes) was silently accepted as a legitimate uuid_owners candidate -
+    # this is the "found a match but the record is actually truncated,
+    # accepted anyway" bug class, not a legitimate "not a match" skip. Fixed
+    # code's length bounds check correctly rejects it as truncated, so bob's
+    # tracker fails to resolve and surfaces via the existing "did not
+    # resolve to a known player" error path instead of quietly succeeding
+    # off the back of an incomplete record.
+    truncated_uuid = BOB_UUID[:24].encode()  # "11111111-1111-1111-1111"
+    assert truncated_uuid.count(b"-") == 4  # confirms the coincidence this test relies on
+    stream = (
+        _clock(BOB_TRACKER, 100000)
+        + _player_record("bob")
+        + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+        + b"\x23" + BOB_OWNER + b"\x00\x00\x00\x00"
+        + UUID_PROP + bytes([0x24]) + truncated_uuid  # claims 36 bytes, only 24 given, at EOF
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert hits == []
+    assert len(errors) == 1
+    assert "did not resolve" in errors[0]["error"]
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_tracker_ptr_truncated_target_handle_skipped_no_crash():
+    # `stream[i + 4:i + 8]` (the tracker-pointer's own target handle) was
+    # left as a raw slice even after the round-1 fix cycle (noted explicitly
+    # as out of scope then). It silently clips if the target handle bytes
+    # run past EOF. Fixed code skips this ptr candidate instead of accepting
+    # a short/corrupted handle - no crash, and no ptr entry gets recorded.
+    stream = (
+        _clock(BOB_TRACKER, 100000)
+        + _player_record("bob")
+        + _uuid_record(BOB_OWNER, BOB_UUID)
+        + b"\x23" + BOB_OWNER + b"\x00\x00\x00\x00" + TRACKER_PTR_PROP + b"\xbe\xef"  # only 2/4 bytes
+    )
+    hits = read_hits(stream, [], strict=False, errors=[])
+    assert hits == []
+    hits = read_hits(stream, [], strict=True, errors=[])
+    assert hits == []
+
+
 def test_identity_chain_rejects_uuid_owner_without_23_marker():
     # Bug 3: the manual uuid_owners check only verified 4 bytes of zero
     # padding before the record, never the leading 0x23 full-form marker

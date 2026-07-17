@@ -62,25 +62,72 @@ class _AmmoEvent:
     mag: int
 
 
-def _parse_string(stream: bytes, at: int) -> str:
+def _read_length_prefixed_string(stream: bytes, at: int) -> tuple[str, int]:
+    """Reads a 1-byte length prefix followed by that many UTF-8 bytes,
+    starting at `at` (the length-byte position). Returns (decoded string,
+    offset just past the string body). Shared by every length-prefixed
+    string read in this file (kill-event shooter/victim names, player-record
+    names, the uuid record's content) instead of three separate hand-rolled
+    versions.
+
+    Bytes slicing silently clips instead of raising when a claimed length
+    runs past the end of the stream, which would otherwise let a truncated
+    record return a corrupted-but-"successful" string with no error signal
+    at all - exactly the failure this project's error contract exists to
+    prevent. Raises StreamError in both truncation cases (missing length
+    byte, or body running past EOF) so every call site can react
+    consistently - whether that means raise/record-an-error, or, for scans
+    that treat a bad candidate as simply "not a match" (mirroring
+    full_form_handle returning None elsewhere in this file), just skip it.
+
+    Note: this only catches truncation relative to the *whole* stream. If a
+    length byte is simply wrong (not truncated) but enough trailing stream
+    data happens to exist from other records to satisfy it, this can't
+    detect that - the format has no independent record-boundary marker to
+    check against. That's a structural limit of a length-prefixed encoding,
+    not something a bounds check alone can close.
+    """
+    if at >= len(stream):
+        raise StreamError("truncated length-prefixed string (missing length byte)", offset=at)
     ln = stream[at]
-    return stream[at + 1:at + 1 + ln].decode("utf-8", errors="replace")
+    end = at + 1 + ln
+    if end > len(stream):
+        raise StreamError(
+            f"truncated length-prefixed string (need {ln} bytes, "
+            f"{len(stream) - at - 1} available)", offset=at,
+        )
+    return stream[at + 1:end].decode("utf-8", errors="replace"), end
 
 
 def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
+    """Structural scan with no per-item strict/errors plumbing of its own
+    (unlike the hit/ammo event loops below). A malformed candidate here
+    (player record, uuid record, or tracker-pointer record) is treated as
+    "not actually a valid record" and skipped - the same way full_form_handle
+    returning None is already treated elsewhere in this file. This is NOT
+    the same as "found a match but failed to parse it" (the actual bug class
+    this sweep fixes: skipping a non-match is fine, silently fabricating a
+    name/handle from truncated bytes is not). If a real hit later references
+    a tracker whose identity failed to resolve because of a skip here, that
+    surfaces through read_hits's own existing "did not resolve to a known
+    player" strict/errors handling - so no data is ever silently corrupted,
+    even though this function itself never raises or appends to an errors
+    list."""
     players: list[tuple[int, str]] = []
     for i in find_all(stream, PLAYER_SIG):
-        ln = stream[i + 5]
-        players.append((i, stream[i + 6:i + 6 + ln].decode("utf-8", errors="replace")))
+        try:
+            name, _ = _read_length_prefixed_string(stream, i + 5)
+        except StreamError:
+            continue
+        players.append((i, name))
 
     uuid_owners: list[tuple[int, bytes]] = []
     for i in find_all(stream, UUID_PROP):
-        if stream[i + 4] != 0x24:
+        if i + 4 >= len(stream) or stream[i + 4] != 0x24:
             continue
-        raw = stream[i + 5:i + 5 + 36]
         try:
-            uuid_str = raw.decode("ascii")
-        except UnicodeDecodeError:
+            uuid_str, _ = _read_length_prefixed_string(stream, i + 4)
+        except StreamError:
             continue
         if uuid_str.count("-") != 4:
             continue
@@ -93,6 +140,8 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
     for i in find_all(stream, TRACKER_PTR_PROP):
         owner = full_form_handle(stream, i)
         if owner is None:
+            continue
+        if i + 8 > len(stream):
             continue
         ptrs.append((owner, stream[i + 4:i + 8]))
 
@@ -113,6 +162,11 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
 
 
 def _extract_kill_anchors(stream: bytes, clock: ClockTable) -> list[dict]:
+    """Also a structural scan without its own strict/errors plumbing (see
+    _build_identity_chain's docstring for the general reasoning). A
+    truncated shooter/victim name candidate is skipped in favor of trying
+    the next occurrence in the window; if none pan out, the anchor simply
+    isn't recorded at all - never a corrupted name."""
     anchors = []
     for i in find_all(stream, KILL_PROP, start=clock.region_start):
         if full_form_handle(stream, i) is None:
@@ -120,10 +174,16 @@ def _extract_kill_anchors(stream: bytes, clock: ClockTable) -> list[dict]:
         window_end = i + KILL_NAME_WINDOW
         shooter = victim = None
         for j in find_all(stream, b"\x22" + SHOOTER_NAME_PROP, i, window_end):
-            shooter = _parse_string(stream, j + 5)
+            try:
+                shooter, _ = _read_length_prefixed_string(stream, j + 5)
+            except StreamError:
+                continue
             break
         for j in find_all(stream, b"\x22" + VICTIM_NAME_PROP, i, window_end):
-            victim = _parse_string(stream, j + 5)
+            try:
+                victim, _ = _read_length_prefixed_string(stream, j + 5)
+            except StreamError:
+                continue
             break
         ms = clock.ms_at(i)
         if shooter and victim and ms is not None:
@@ -137,7 +197,15 @@ def _extract_hit_events(
     events = []
     for i in find_all(stream, HIT_PROP, start=clock.region_start):
         handle = full_form_handle(stream, i)
-        if handle is None or stream[i + 4] != 0x04:
+        if handle is None:
+            continue
+        if i + 4 >= len(stream):
+            err = StreamError("truncated hit record (missing type byte)", offset=i)
+            if strict:
+                raise err
+            errors.append({"listener": "hits", "offset": i, "error": str(err)})
+            continue
+        if stream[i + 4] != 0x04:
             continue
         try:
             hp_after_raw, p = read_typed_value(stream, i + 5, 0x04)
@@ -192,7 +260,15 @@ def _extract_ammo_bursts(
     by_entity: dict[bytes, list[_AmmoEvent]] = {}
     for i in find_all(stream, AMMO_PROP, start=clock.region_start):
         handle = full_form_handle(stream, i)
-        if handle is None or stream[i + 4] != 0x04:
+        if handle is None:
+            continue
+        if i + 4 >= len(stream):
+            err = StreamError("truncated ammo record (missing type byte)", offset=i)
+            if strict:
+                raise err
+            errors.append({"listener": "hits", "offset": i, "error": str(err)})
+            continue
+        if stream[i + 4] != 0x04:
             continue
         try:
             mag_raw, _ = read_typed_value(stream, i + 5, 0x04)
