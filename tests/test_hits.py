@@ -285,3 +285,139 @@ def test_unresolvable_victim_tracker_raises_strict():
     )
     with pytest.raises(StreamError):
         read_hits(stream, [], strict=True, errors=[])
+
+
+# --- Regression tests: hits.py must reuse proplog's hardened primitives ---
+# (bug report: recparser/hits.py hand-rolled raw byte slicing in three places
+# instead of calling proplog.read_typed_value / is_continuation_form /
+# full_form_handle, silently fabricating values or crashing with bare
+# struct.error/IndexError on truncated streams.)
+
+
+def test_truncated_hp_after_raises_strict():
+    # Bug 1: hp_after value truncated to 2 of 4 bytes, at the true end of the
+    # stream. Old code: int.from_bytes(stream[i+5:i+9], "little") silently
+    # clips and fabricates a value with no error at all.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _full_form(BOB_TRACKER, HIT_PROP, 0x04, b"\x00\x00")
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_truncated_hp_after_lenient_records_error_and_keeps_earlier_hit():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99950)
+        + _full_form(BOB_TRACKER, HIT_PROP, 0x04, b"\x00\x00")
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert len(hits) == 1
+    assert hits[0].hp_after == 90.0
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+
+
+def test_truncated_ammo_mag_raises_strict():
+    # Bug 1 (ammo variant): mag value truncated to 2 of 4 bytes, at EOF.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _full_form(ALICE_WEAPON, AMMO_PROP, 0x04, b"\x00\x00")
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_truncated_ammo_mag_lenient_records_error_and_continues():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _ammo_event_record(ALICE_WEAPON, 29)
+        + _clock(BOB_TRACKER, 50000)
+        + _full_form(ALICE_WEAPON, AMMO_PROP, 0x04, b"\x00\x00")
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)  # no hit events - just must not crash
+    assert hits == []
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+
+
+def test_truncated_frac_continuation_float_raises_strict():
+    # Bug 2 (variant A): a 22-form continuation's float value is truncated to
+    # 2 of 4 bytes, at EOF. Old code: struct.unpack("<f", raw) raises a bare
+    # struct.error, uncaught, in both strict and lenient mode.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _full_form(BOB_TRACKER, HIT_PROP, 0x04, (76).to_bytes(4, "little"))
+        + _continuation(FRAC_AFTER_PROP, 0x04, b"\x00\x00")
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_continuation_type_byte_past_end_raises_strict():
+    # Bug 2 (variant B): a 22-form continuation's marker+prop hash are
+    # present but the stream ends before the type byte. Old code:
+    # type_byte = stream[p + 5] raises a bare IndexError, uncaught, in both
+    # strict and lenient mode.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _full_form(BOB_TRACKER, HIT_PROP, 0x04, (76).to_bytes(4, "little"))
+        + b"\x22" + FRAC_AFTER_PROP
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
+
+
+def test_truncated_frac_continuation_lenient_records_error_and_keeps_hit():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99950)
+        + _full_form(BOB_TRACKER, HIT_PROP, 0x04, (76).to_bytes(4, "little"))
+        + _continuation(FRAC_AFTER_PROP, 0x04, b"\x00\x00")
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert len(hits) == 2
+    assert hits[0].hp_after == 90.0
+    assert hits[1].hp_after == 76.0
+    # continuation walk stopped at the error - the hit itself (already
+    # successfully parsed) is kept, but its frac data (and anything derived
+    # from it) is unavailable, same as the existing "no frac data" case.
+    assert hits[1].max_hp is None
+    assert hits[1].hp_before is None
+    assert hits[1].damage is None
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+
+
+def test_identity_chain_rejects_uuid_owner_without_23_marker():
+    # Bug 3: the manual uuid_owners check only verified 4 bytes of zero
+    # padding before the record, never the leading 0x23 full-form marker
+    # byte that full_form_handle also checks. Construct a record with valid
+    # zero-padding but a wrong marker byte - old code accepts it anyway and
+    # wrongly resolves bob's tracker; full_form_handle correctly rejects it.
+    stream = (
+        _player_record("bob")
+        + b"\xff" + BOB_OWNER + b"\x00\x00\x00\x00"
+        + UUID_PROP + bytes([0x24]) + BOB_UUID.encode()
+        + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER)
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert hits == []
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from .errors import StreamError
 from .events import MatchUpdate
-from .proplog import ClockTable, find_all, full_form_handle
+from .proplog import ClockTable, find_all, full_form_handle, is_continuation_form, read_typed_value
 
 HIT_PROP = bytes.fromhex("252676c9")
 KILL_PROP = bytes.fromhex("1cd2b19d")
@@ -84,15 +84,17 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
             continue
         if uuid_str.count("-") != 4:
             continue
-        if stream[i - 4:i] != b"\x00\x00\x00\x00":
+        owner = full_form_handle(stream, i)
+        if owner is None:
             continue
-        uuid_owners.append((i, stream[i - 8:i - 4]))
+        uuid_owners.append((i, owner))
 
     ptrs: list[tuple[bytes, bytes]] = []
     for i in find_all(stream, TRACKER_PTR_PROP):
-        if stream[i - 4:i] != b"\x00\x00\x00\x00":
+        owner = full_form_handle(stream, i)
+        if owner is None:
             continue
-        ptrs.append((stream[i - 8:i - 4], stream[i + 4:i + 8]))
+        ptrs.append((owner, stream[i + 4:i + 8]))
 
     tracker_to_username: dict[bytes, str] = {}
     for uoff, owner in uuid_owners:
@@ -129,28 +131,54 @@ def _extract_kill_anchors(stream: bytes, clock: ClockTable) -> list[dict]:
     return anchors
 
 
-def _extract_hit_events(stream: bytes, clock: ClockTable) -> list[_RawHit]:
+def _extract_hit_events(
+    stream: bytes, clock: ClockTable, strict: bool, errors: list[dict],
+) -> list[_RawHit]:
     events = []
     for i in find_all(stream, HIT_PROP, start=clock.region_start):
         handle = full_form_handle(stream, i)
         if handle is None or stream[i + 4] != 0x04:
             continue
-        hp_after = int.from_bytes(stream[i + 5:i + 9], "little")
-        p = i + 9
+        try:
+            hp_after_raw, p = read_typed_value(stream, i + 5, 0x04)
+        except StreamError as e:
+            if strict:
+                raise
+            errors.append({"listener": "hits", "offset": i, "error": str(e)})
+            continue
+        hp_after = int.from_bytes(hp_after_raw, "little")
         frac_after = frac_before = None
         for _ in range(8):
-            if p >= len(stream) or stream[p] != 0x22:
+            # is_continuation_form only checks the byte just before
+            # prop_offset - the caller must confirm p itself is in bounds
+            # first (mirrors every other call site of this primitive).
+            if p >= len(stream) or not is_continuation_form(stream, p + 1):
                 break
-            prop = stream[p + 1:p + 5]
-            type_byte = stream[p + 5]
+            prop_offset = p + 1
+            if prop_offset + 5 > len(stream):
+                err = StreamError(
+                    "truncated hit continuation (missing type byte)", offset=p,
+                )
+                if strict:
+                    raise err
+                errors.append({"listener": "hits", "offset": i, "error": str(err)})
+                break
+            prop = stream[prop_offset:prop_offset + 4]
+            type_byte = stream[prop_offset + 4]
             if type_byte != 0x04:
                 break
-            raw = stream[p + 6:p + 10]
+            try:
+                raw, next_p = read_typed_value(stream, prop_offset + 5, type_byte)
+            except StreamError as e:
+                if strict:
+                    raise
+                errors.append({"listener": "hits", "offset": i, "error": str(e)})
+                break
             if prop == FRAC_AFTER_PROP:
                 frac_after = struct.unpack("<f", raw)[0]
             elif prop == FRAC_BEFORE_PROP:
                 frac_before = struct.unpack("<f", raw)[0]
-            p += 10
+            p = next_p
         events.append(_RawHit(
             offset=i, ms=clock.ms_at(i), tracker_handle=handle, hp_after=hp_after,
             frac_after=frac_after, frac_before=frac_before,
@@ -158,13 +186,22 @@ def _extract_hit_events(stream: bytes, clock: ClockTable) -> list[_RawHit]:
     return events
 
 
-def _extract_ammo_bursts(stream: bytes, clock: ClockTable) -> dict[bytes, list[list[_AmmoEvent]]]:
+def _extract_ammo_bursts(
+    stream: bytes, clock: ClockTable, strict: bool, errors: list[dict],
+) -> dict[bytes, list[list[_AmmoEvent]]]:
     by_entity: dict[bytes, list[_AmmoEvent]] = {}
     for i in find_all(stream, AMMO_PROP, start=clock.region_start):
         handle = full_form_handle(stream, i)
         if handle is None or stream[i + 4] != 0x04:
             continue
-        mag = int.from_bytes(stream[i + 5:i + 9], "little")
+        try:
+            mag_raw, _ = read_typed_value(stream, i + 5, 0x04)
+        except StreamError as e:
+            if strict:
+                raise
+            errors.append({"listener": "hits", "offset": i, "error": str(e)})
+            continue
+        mag = int.from_bytes(mag_raw, "little")
         by_entity.setdefault(handle, []).append(_AmmoEvent(ms=clock.ms_at(i), mag=mag))
     return {handle: _group_bursts(events) for handle, events in by_entity.items()}
 
@@ -234,8 +271,8 @@ def read_hits(
     clock = ClockTable(stream)
     tracker_to_username = _build_identity_chain(stream)
     kill_anchors = _extract_kill_anchors(stream, clock)
-    raw_hits = _extract_hit_events(stream, clock)
-    bursts_by_entity = _extract_ammo_bursts(stream, clock)
+    raw_hits = _extract_hit_events(stream, clock, strict, errors)
+    bursts_by_entity = _extract_ammo_bursts(stream, clock, strict, errors)
     weapon_to_shooter = _build_weapon_shooter_map(kill_anchors, bursts_by_entity)
     kill_pairs = {(u.username, u.target) for u in match_feedback if u.type == "Kill"}
     headshot_by_pair = {
