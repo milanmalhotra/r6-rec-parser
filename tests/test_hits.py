@@ -1,0 +1,287 @@
+import struct
+
+import pytest
+
+from recparser.errors import StreamError
+from recparser.events import MatchUpdate
+from recparser.hits import NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, read_hits
+
+CLOCK_PROP = bytes.fromhex("1837466c")
+HIT_PROP = bytes.fromhex("252676c9")
+KILL_PROP = bytes.fromhex("1cd2b19d")
+FRAC_AFTER_PROP = bytes.fromhex("08bf9dfb")
+FRAC_BEFORE_PROP = bytes.fromhex("dd7b52c9")
+AMMO_PROP = bytes.fromhex("77ca96de")
+SHOOTER_NAME_PROP = bytes.fromhex("d9133cba")
+VICTIM_NAME_PROP = bytes.fromhex("ac190f70")
+UUID_PROP = bytes.fromhex("8a509bd0")
+TRACKER_PTR_PROP = bytes.fromhex("4154dcc4")
+PLAYER_SIG = bytes.fromhex("2207949bdc")
+
+
+def _full_form(handle: bytes, prop: bytes, type_byte: int, value: bytes) -> bytes:
+    return b"\x23" + handle + b"\x00\x00\x00\x00" + prop + bytes([type_byte]) + value
+
+
+def _continuation(prop: bytes, type_byte: int, value: bytes) -> bytes:
+    return b"\x22" + prop + bytes([type_byte]) + value
+
+
+def _clock(handle: bytes, ms: int) -> bytes:
+    return _full_form(handle, CLOCK_PROP, 0x04, ms.to_bytes(4, "little"))
+
+
+def _player_record(name: str) -> bytes:
+    nb = name.encode()
+    return PLAYER_SIG + bytes([len(nb)]) + nb
+
+
+def _uuid_record(owner: bytes, uuid_str: str) -> bytes:
+    ub = uuid_str.encode()
+    assert len(ub) == 0x24
+    return b"\x23" + owner + b"\x00\x00\x00\x00" + UUID_PROP + bytes([0x24]) + ub
+
+
+def _tracker_ptr_record(owner: bytes, target: bytes) -> bytes:
+    return b"\x23" + owner + b"\x00\x00\x00\x00" + TRACKER_PTR_PROP + target
+
+
+def _shooter_name_record(name: str) -> bytes:
+    nb = name.encode()
+    return b"\x22" + SHOOTER_NAME_PROP + bytes([len(nb)]) + nb
+
+
+def _victim_name_record(name: str) -> bytes:
+    nb = name.encode()
+    return b"\x22" + VICTIM_NAME_PROP + bytes([len(nb)]) + nb
+
+
+def _kill_event_record(handle: bytes) -> bytes:
+    return _full_form(handle, KILL_PROP, 0x04, (0).to_bytes(4, "little"))
+
+
+def _hit_event_record(tracker: bytes, hp_after: int, frac_after=None, frac_before=None) -> bytes:
+    rec = _full_form(tracker, HIT_PROP, 0x04, hp_after.to_bytes(4, "little"))
+    if frac_after is not None:
+        rec += _continuation(FRAC_AFTER_PROP, 0x04, struct.pack("<f", frac_after))
+    if frac_before is not None:
+        rec += _continuation(FRAC_BEFORE_PROP, 0x04, struct.pack("<f", frac_before))
+    return rec
+
+
+def _ammo_event_record(weapon: bytes, mag: int) -> bytes:
+    return _full_form(weapon, AMMO_PROP, 0x04, mag.to_bytes(4, "little"))
+
+
+BOB_UUID = "11111111-1111-1111-1111-111111111111"
+BOB_OWNER = bytes.fromhex("b0b00001")
+BOB_TRACKER = bytes.fromhex("b0b0beef")
+ALICE_WEAPON = bytes.fromhex("a11ceeee")
+
+
+def _init_region(names=("alice", "bob")) -> bytes:
+    # "bob" is the only player whose identity chain we need in these tests -
+    # shooter names come from the kill event's own co-located strings, not
+    # from the tracker chain.
+    return (
+        b"".join(_player_record(n) for n in names)
+        + _uuid_record(BOB_OWNER, BOB_UUID)
+        + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER)
+    )
+
+
+def test_identity_chain_uses_nearest_preceding_player_record():
+    charlie_owner = bytes.fromhex("c0c0c0c0")
+    charlie_tracker = bytes.fromhex("c0c0beef")
+    stream = (
+        _player_record("alice")
+        + _player_record("bob")
+        + _player_record("charlie")
+        + _uuid_record(charlie_owner, "22222222-2222-2222-2222-222222222222")
+        + _tracker_ptr_record(charlie_owner, charlie_tracker)
+        + _clock(charlie_tracker, 100000)
+        + _hit_event_record(charlie_tracker, hp_after=60, frac_after=0.6, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "charlie"
+
+
+def test_basic_hit_resolves_victim_damage_and_shooter():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        # a kill elsewhere in the round anchors ALICE_WEAPON -> alice
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 29)  # fires right at the kill above
+        + _clock(BOB_TRACKER, 50000)
+        + _ammo_event_record(ALICE_WEAPON, 28)  # separate burst, near the hit below
+        + _clock(BOB_TRACKER, 49950)
+        + _hit_event_record(BOB_TRACKER, hp_after=76, frac_after=0.76, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "bob"
+    assert h.shooter == "alice"
+    assert h.hp_after == 76.0
+    assert round(h.max_hp, 2) == 100.0
+    assert round(h.hp_before, 2) == 100.0
+    assert round(h.damage, 2) == 24.0
+    assert h.is_kill is False
+    assert h.headshot is False
+    assert h.shooter_unknown_reason is None
+
+
+def test_hit_with_no_gunfire_correlated_stays_unattributed():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=77, frac_after=0.77, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == NO_GUNFIRE_CORRELATED
+
+
+def test_hit_with_gunfire_but_no_kill_anchor():
+    weapon = bytes.fromhex("deadbeef")
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _ammo_event_record(weapon, 29)
+        + _clock(BOB_TRACKER, 99950)
+        + _hit_event_record(BOB_TRACKER, hp_after=80, frac_after=0.8, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == NO_KILL_ANCHOR
+
+
+def test_kill_hit_marks_is_kill_and_headshot_from_match_feedback():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("bob")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 1)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=0)
+    )
+    match_feedback = [MatchUpdate(type="Kill", username="alice", target="bob", headshot=True)]
+    hits = read_hits(stream, match_feedback, strict=True, errors=[])
+    (h,) = hits
+    assert h.is_kill is True
+    assert h.headshot is True
+    assert h.shooter == "alice"
+    assert h.hp_after == 0.0
+    assert h.max_hp is None  # no frac data on this terminal event - not recoverable
+    assert h.hp_before is None
+    assert h.damage is None
+
+
+def test_dbno_then_revive_hp_zero_without_kill_stays_not_a_kill():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 1)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=0)  # DBNO, not a real kill
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])  # bob never actually dies
+    (h,) = hits
+    assert h.hp_after == 0.0
+    assert h.is_kill is False
+
+
+def test_bracket_tolerance_exactly_at_boundary_still_attributes():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 1)
+        + _clock(BOB_TRACKER, 99800)  # exactly 100ms after the ammo event's ms
+        + _hit_event_record(BOB_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter == "alice"
+
+
+def test_bracket_tolerance_just_outside_boundary_stays_unattributed():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 1)
+        + _clock(BOB_TRACKER, 99799)  # 101ms after the ammo event's ms
+        + _hit_event_record(BOB_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == NO_GUNFIRE_CORRELATED
+
+
+def test_ammo_events_within_gap_threshold_form_one_burst():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 2)
+        + _clock(BOB_TRACKER, 98000)  # 1900ms later - within the 2500ms continuation gap
+        + _ammo_event_record(ALICE_WEAPON, 1)
+        + _clock(BOB_TRACKER, 99000)  # outside either single event's own +-100ms window,
+                                      # only bracketed because both events merged into one burst
+        + _hit_event_record(BOB_TRACKER, hp_after=65, frac_after=0.65, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter == "alice"
+
+
+def test_unresolvable_victim_tracker_lenient_records_error_and_skips():
+    unknown_tracker = bytes.fromhex("ffffffff")
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(unknown_tracker, hp_after=50, frac_after=0.5, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99950)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+    )
+    errors = []
+    hits = read_hits(stream, [], strict=False, errors=errors)
+    assert len(hits) == 1
+    assert hits[0].victim == "bob"
+    assert len(errors) == 1
+    assert errors[0]["listener"] == "hits"
+
+
+def test_unresolvable_victim_tracker_raises_strict():
+    unknown_tracker = bytes.fromhex("ffffffff")
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(unknown_tracker, hp_after=50, frac_after=0.5, frac_before=1.0)
+    )
+    with pytest.raises(StreamError):
+        read_hits(stream, [], strict=True, errors=[])
