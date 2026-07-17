@@ -85,7 +85,20 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
             if strict:
                 raise
             errors.append({"listener": name, "offset": h.offset, "error": str(e)})
-    st.combat.hits = read_hits(stream, st.match_feedback, strict, errors)
+    try:
+        st.combat.hits = read_hits(stream, st.match_feedback, strict, errors)
+    except StreamError as e:
+        # read_hits raises unconditionally (regardless of `strict`) when
+        # ClockTable finds no round-clock entries at all - nothing in this
+        # decoder is resolvable without it, not a per-hit case. That's a
+        # deliberate hard-failure inside read_hits (see the design spec), but
+        # parse_round's own lenient contract still applies at this boundary:
+        # every other decode failure here degrades to an _errors entry in
+        # lenient mode rather than crashing the whole round.
+        if strict:
+            raise
+        errors.append({"listener": "hits", "offset": None, "error": str(e)})
+        st.combat.hits = []
     derive_round_outcome(st)
     try:
         derive_loadout_attribution(st)

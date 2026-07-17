@@ -203,6 +203,26 @@ def test_parse_round_records_stream_error_lenient_and_raises_strict(tmp_path, mo
         parse_round(path, strict=True)
 
 
+def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_strict(tmp_path):
+    # read_hits's ClockTable raises unconditionally (regardless of `strict`)
+    # when no round-clock entries exist at all - a deliberate hard failure
+    # inside read_hits itself (nothing in that decoder is resolvable without
+    # a clock), but parse_round's own lenient/strict contract still has to
+    # apply at this boundary, same as every other decode failure here.
+    raw_stream = bytes.fromhex("2207949bdc") + bytes([0]) + b"a"  # a player record, no clock at all
+    path = _write_synthetic_rec(tmp_path, raw_stream)
+
+    d = parse_round(path, strict=False)
+    assert d["hits"] == []
+    assert d["_errors"] == [{
+        "listener": "hits", "offset": None,
+        "error": "no round-clock entries found in stream (offset=0)",
+    }]
+
+    with pytest.raises(StreamError):
+        parse_round(path, strict=True)
+
+
 def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch):
     sig1 = bytes.fromhex("2207949bdc")  # "player"
     sig2 = bytes.fromhex("1f07efc9")    # "time" - must appear AFTER sig1 in the stream
