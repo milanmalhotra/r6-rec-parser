@@ -146,6 +146,15 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         # own docstring calls this out explicitly as "(any marker)". Only the
         # zero-padding immediately before the prop hash, and the handle bytes
         # before that, are load-bearing for this record type.
+        #
+        # `i < 8` is defense-in-depth against a negative-start wraparound on
+        # `stream[i-8:i-4]` below, not currently load-bearing: for i in [0,3]
+        # the zero-padding check alone already rejects (that slice is
+        # structurally empty), and for i in [4,7] a TRACKER_PTR_PROP match
+        # forces len(stream) >= i+4, which forces stream[i-8:i-4] to also be
+        # empty - never equal to a real (always 4-byte) owner handle. Kept
+        # anyway since a future change to either surrounding check could make
+        # it reachable again, and removing it buys nothing.
         if i < 8 or stream[i - 4:i] != b"\x00\x00\x00\x00":
             continue
         owner = stream[i - 8:i - 4]

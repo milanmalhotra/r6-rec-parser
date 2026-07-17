@@ -660,21 +660,17 @@ def test_tracker_ptr_with_non_0x23_marker_still_resolves_victim():
     assert h.hp_after == 90.0
 
 
-def test_tracker_ptr_candidate_too_close_to_start_skipped_no_crash():
-    # The fix also added `i < 8` as a bounds guard before slicing
-    # stream[i - 8:i - 4] and stream[i - 4:i]. At i == 0 (the previous version
-    # of this test), stream[i - 4:i] is itself an EMPTY slice (Python
-    # normalizes negative-start/small-stop combinations that way here), which
-    # already fails the separate `!= b"\x00\x00\x00\x00"` zero-padding check
-    # regardless of whether `i < 8` exists at all - so that construction
-    # never actually exercised this guard.
-    #
-    # This one places TRACKER_PTR_PROP at i == 6 (inside [4, 8)), preceded by
-    # exactly 6 real zero bytes. At this i, stream[i - 4:i] IS a genuine,
-    # in-bounds, forward slice of real (zero) bytes, so it legitimately
-    # passes the zero-padding check - the `i < 8` clause is the only thing
-    # left to stop the code from then computing stream[i - 8:i - 4], a
-    # negative-start slice, as this record's "owner".
+def test_tracker_ptr_small_offset_does_not_crash():
+    # Smoke test only - NOT a regression test for the `i < 8` guard in
+    # hits.py's ptrs loop. That guard is confirmed dead code under current
+    # invariants (see the comment above it in hits.py): for i in [0,3] the
+    # zero-padding check alone already rejects, and for i in [4,7] a
+    # TRACKER_PTR_PROP match forces stream[i-8:i-4] to be empty too, so it
+    # can never equal a real 4-byte owner handle - no byte layout can make
+    # `i < 8` the deciding factor, so no test can exercise it as
+    # load-bearing. This just confirms a small-offset match doesn't crash,
+    # with no HIT_PROP present so the identity chain's output is unobserved
+    # either way.
     i = 6
     stream = b"\x00" * i + TRACKER_PTR_PROP + BOB_TRACKER + _clock(BOB_TRACKER, 100000)
     hits = read_hits(stream, [], strict=False, errors=[])
