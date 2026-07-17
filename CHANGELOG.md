@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### Shots/hits milestone closed: HP-tracking decoder with shooter attribution (2026-07-17)
+
+- `recparser` now emits real per-hit data via a newly-discovered
+  packet-framed property-update stream: victim, damage, millisecond timing,
+  headshot (kill-only — non-kill hits can't be headshots in Siege), and
+  kill-anchored shooter attribution, replacing the buggy `hit_number` field
+  (GitHub issue #3 — it counted kill-feed re-broadcasts, not real bullets).
+- New `recparser/proplog.py` (reusable packet-property-stream primitive,
+  hardened through 3 review rounds for truncation/bounds safety) and
+  `recparser/hits.py` (the decoder itself) — a different grammar from
+  `combat.py`'s existing loadout TLV chain.
+- Verified via footage (not r6data-scored — r6data structurally can't
+  validate this field, see project memory `r6data-hits-incomplete`):
+  synthetic unit tests plus integration tests against 3 real matches,
+  cross-referenced against both prior session-10 research and the project
+  owner directly re-watching replay footage during this milestone.
+- Footage reconciliation surfaced and fixed two real bugs beyond the
+  original design: (1) a shooter self-attribution bug when two players
+  traded shots near-simultaneously (a kill's weapon could wrongly map to
+  both combatants); (2) an identity-chain bug where a player's tracking slot
+  gets recycled mid-round for an unrelated entity after death, fabricating
+  impossible events (e.g. a player "dying twice" — Siege has no mid-round
+  respawn).
+- Two known, honestly-surfaced limitations remain, tracked rather than
+  hidden: shooter attribution can still misattribute a nearby, unrelated
+  weapon across two simultaneous firefights when no safe timing-only
+  threshold exists to disambiguate them (GitHub issue #6 — two fix attempts
+  were corpus-swept across 194 real matches and both rejected on evidence of
+  broad, unverified collateral reattribution); and a small number of real
+  kills have no `hp_after=0` signal anywhere in the property-log stream at
+  all, not a decode bug but an apparent gap in what the game engine writes
+  for some kills — both confirmed instances so far are headshots (GitHub
+  issue #7).
+- Shooter attribution is kill-anchored: a shooter with zero kills that match
+  can't be attributed yet (`shooterUnknownReason: "no_kill_anchor"`); a hit
+  with no correlated gunfire nearby also surfaces honestly
+  (`"no_gunfire_correlated"`) rather than guessed. Raising this ceiling is
+  GitHub issue #4, a documented fast-follow, not part of this milestone.
+- Closes the shots-productionization milestone opened by the 2026-07-14
+  phase-2-hits-shots-weapons design spec (GitHub issue #5).
+
 ### Weapons/loadouts milestone closed: gadgets decoder (2026-07-16)
 
 - `recparser` now emits `gadgets` per loadout (operator gadget, secondary

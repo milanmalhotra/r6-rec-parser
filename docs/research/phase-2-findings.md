@@ -1670,3 +1670,65 @@ honestly rather than guessed). The weapon→owner direct-bridge thread can be
 chased either before productionizing (to raise shooter coverage above the
 kill-anchored ceiling from the start) or as a documented fast-follow —
 open decision for the next session.
+
+---
+
+**Update 2026-07-17: productionized, with two new findings surfaced during
+footage reconciliation.** Session 10's findings above shipped to `recparser`
+via the normal brainstorm → spec → plan → subagent-driven TDD cycle on
+branch `phase-2-shots` — see
+`docs/specs/2026-07-17-phase-2-shots-hits-decoder-design.md` and
+`docs/superpowers/plans/2026-07-17-phase-2-shots-hits-decoder.md`. Closes
+GitHub issues #3 and #5. The weapon→owner direct-bridge thread (issue #4)
+remains open as a documented fast-follow, unchanged from this session's
+framing.
+
+Reconciling the productionized decoder's real-match output against footage
+(not just trusting synthetic tests) surfaced two real bugs, both found,
+investigated, and fixed with full byte-level evidence during the plan's
+Task 4 — see `.superpowers/sdd/task-4-investigation-report.md` through
+`-4.md` for the complete traces:
+
+- **Shooter self-attribution on trades**: when two players shot each other
+  near-simultaneously, the kill-anchored weapon→shooter map could attribute
+  BOTH combatants' weapons to the same shooter, causing a hit on the killer
+  himself to read as "shot himself." Fixed by excluding any candidate whose
+  mapped shooter equals the hit's own victim, ranked by closest individual
+  ammo-event distance rather than dict-iteration order.
+- **Identity-chain owner-slot recycling**: a player's tracking "owner"
+  handle gets reused mid-round for an unrelated entity (a drone/gadget,
+  never a real player) after that player dies — first zeroed, then
+  reassigned a genuinely different real identity on the same handle. The
+  old identity chain trusted every occurrence, so the recycled entity's
+  hits got misattributed to the original (already-dead) player, fabricating
+  impossible events (e.g. a player appearing to die twice — Siege has no
+  mid-round respawn). Fixed by trusting only the first occurrence per owner
+  that actually resolves to a preceding player.
+
+Two additional gaps were investigated and found to have no safe fix within
+this decoder's current signal set — accepted as known, tracked limitations
+rather than guessed around:
+
+- **Cross-firefight shooter-attribution leak** (GitHub issue #6): the
+  decoder's only weapon-ownership signal is timing proximity to a kill.
+  When a bystander's real gunfire coincidentally lands closer to an
+  unrelated kill's timestamp than any anchor of their own, it can still win
+  attribution for a hit in a completely different, simultaneous firefight.
+  Two candidate fixes were corpus-swept against all 194 real match files
+  available locally and both rejected: a strict "closest weapon wins"
+  policy fixes the reported case but breaks an already-correct case
+  elsewhere (the legitimate and illegitimate distances differ by exactly
+  1ms — no fixed threshold separates them), and a margin-based relative
+  threshold threads that needle but changes attribution in over half the
+  corpus, with clear signs of new, unverified misattribution. A real fix
+  needs a non-timing ownership signal — the magazine-capacity/loadout
+  correlation bridge mentioned above, or real position data once phase 3
+  lands.
+- **Missing hp_after=0 signal for some kills** (GitHub issue #7): a small
+  number of real kills (confirmed in two matches so far, both headshots)
+  have no `252676c9` record with `hp_after=0` anywhere in the stream for the
+  victim's tracker at all — not a decode bug, the signal itself is absent.
+  The kill event's own payload is a bare flag with no chained HP data. Cause
+  unconfirmed from bytes alone (possibly an instant-kill headshot mechanic
+  that skips an intermediate HP tick); would need more samples or a
+  controlled recording to characterize further.
