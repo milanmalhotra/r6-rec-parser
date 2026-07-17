@@ -390,6 +390,12 @@ def _attribute_shooter(
         candidates.append((_closest_event_ms_distance(bursts_by_entity[entity], ms), shooter))
     if not candidates:
         return None, NO_KILL_ANCHOR
+    # Stable sort on distance alone: an exact tie between two DIFFERENT
+    # shooters (seen in real data - Border's GreasyJam kill has two weapons
+    # tied at 35ms) resolves by whichever entity came first in
+    # bursts_by_entity's scan order, not a deliberate tie-break rule. Known,
+    # accepted imprecision - not silently guessed, just not disambiguated
+    # further; a real fix would need a tighter signal than ms-distance alone.
     candidates.sort(key=lambda c: c[0])
     return candidates[0][1], None
 

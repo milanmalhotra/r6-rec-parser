@@ -309,13 +309,18 @@ def _init_region_with_alice_and_bob() -> bytes:
 
 def test_self_attribution_from_trade_kill_excluded_falls_back_to_unknown():
     # alice kills someone_else with ALICE_WEAPON at ms=100000 (anchors
-    # ALICE_WEAPON -> alice). Near-simultaneously, an unrelated weapon
-    # (BOB_WEAPON - never anchored by any kill of its own) lands a hit ON
-    # ALICE herself at ms=99900, which both weapons' bursts bracket. Before
-    # the fix: ALICE_WEAPON (mapped to alice) was returned as the shooter of
-    # a hit whose victim is also alice - "alice shot herself". Fixed code
-    # must not attribute a hit to the same name as its own victim; since
-    # BOB_WEAPON was never kill-anchored, the honest result is unknown.
+    # ALICE_WEAPON -> alice). BOB_WEAPON fires once at ms=99900 - only 100ms
+    # from the kill's ms, exactly at KILL_MS_TOLERANCE's inclusive boundary -
+    # so its burst ALSO brackets the kill anchor and gets mapped to alice
+    # too (both weapons -> alice, not just ALICE_WEAPON; confirmed by
+    # instrumenting _build_weapon_shooter_map directly). BOB_WEAPON's same
+    # single event is also what brackets the actual hit on alice at
+    # ms=99900. Before the fix: whichever weapon dict-iteration returned
+    # first (ALICE_WEAPON, mapped to alice) was credited as the shooter of a
+    # hit whose victim is also alice - "alice shot herself". Fixed code
+    # excludes any candidate mapped to the same name as the hit's own
+    # victim; here BOTH candidates get excluded on that basis (not because
+    # one of them was absent from the map), so the honest result is unknown.
     stream = (
         _init_region_with_alice_and_bob()
         + _clock(BOB_TRACKER, 100000)
