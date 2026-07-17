@@ -42,8 +42,14 @@ def _uuid_record(owner: bytes, uuid_str: str) -> bytes:
     return b"\x23" + owner + b"\x00\x00\x00\x00" + UUID_PROP + bytes([0x24]) + ub
 
 
-def _tracker_ptr_record(owner: bytes, target: bytes) -> bytes:
-    return b"\x23" + owner + b"\x00\x00\x00\x00" + TRACKER_PTR_PROP + target
+def _tracker_ptr_record(owner: bytes, target: bytes, marker: int = 0x23) -> bytes:
+    # Real tracker-pointer records don't reliably carry the 0x23 marker byte
+    # nine bytes back like every other owner lookup in this file - confirmed
+    # against real data by tools/research/scratch_tracker_identity.py, whose
+    # docstring calls this "(any marker)". Default kept at 0x23 so every
+    # existing call site is unaffected; pass a different byte to exercise the
+    # marker-relaxation the fix was for (see tests below).
+    return bytes([marker]) + owner + b"\x00\x00\x00\x00" + TRACKER_PTR_PROP + target
 
 
 def _shooter_name_record(name: str) -> bytes:
@@ -620,3 +626,53 @@ def test_identity_chain_rejects_uuid_owner_without_23_marker():
     assert hits == []
     assert len(errors) == 1
     assert errors[0]["listener"] == "hits"
+
+
+# --- Regression tests: tracker-pointer marker-byte relaxation (Task 3 fix) ---
+# (bug report: _build_identity_chain's ptrs loop used full_form_handle, which
+# requires a leading 0x23 marker byte nine bytes back - but real tracker-
+# pointer records don't reliably carry 0x23 there. Fixed code only checks the
+# zero-padding immediately before the prop hash, per
+# tools/research/scratch_tracker_identity.py's "(any marker)" finding. The
+# fix also added a bounds guard - the research script's own approach had no
+# protection against a match too close to the start of the stream - covered
+# here too.)
+
+
+def test_tracker_ptr_with_non_0x23_marker_still_resolves_victim():
+    # Real-world observed marker byte (0x1b), not the 0x23 every other owner
+    # lookup in this file relies on. Old code (full_form_handle-based) would
+    # reject this record outright - stream[prop_offset - 9] != 0x23 - so
+    # bob's tracker would never resolve and this hit would instead hit the
+    # existing "did not resolve to a known player" error path. Fixed code
+    # must still produce a correct Hit for bob through the full read_hits
+    # entry point.
+    stream = (
+        _player_record("bob")
+        + _uuid_record(BOB_OWNER, BOB_UUID)
+        + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER, marker=0x1b)
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=90, frac_after=0.9, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "bob"
+    assert h.hp_after == 90.0
+
+
+def test_tracker_ptr_candidate_too_close_to_start_skipped_no_crash():
+    # The fix also added `i < 8` as a bounds guard before slicing
+    # stream[i - 8:i - 4] and stream[i - 4:i] - protection the cited research
+    # script itself lacked. A TRACKER_PTR_PROP match near byte 0 of the
+    # stream must be safely skipped (no negative-index wraparound silently
+    # fabricating an "owner" from the tail of the buffer), not crash and not
+    # resolve any identity.
+    # TRACKER_PTR_PROP sits at offset 0 (i < 8, no room for stream[i-8:i-4]
+    # or stream[i-4:i] to even be real preceding bytes) - a clock record
+    # follows purely so ClockTable itself has something to find; it's
+    # unrelated to the ptrs-loop bounds guard under test here.
+    stream = TRACKER_PTR_PROP + BOB_TRACKER + _clock(BOB_TRACKER, 100000)
+    hits = read_hits(stream, [], strict=False, errors=[])
+    assert hits == []
+    hits = read_hits(stream, [], strict=True, errors=[])
+    assert hits == []
