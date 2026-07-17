@@ -95,6 +95,17 @@ half-understood field risks exactly the silent-guess problem this project's
 error contract exists to prevent. Fast-follow once decoded, same treatment
 `gadgets` got relative to `loadouts`.
 
+**Headshot correction (caught during plan-writing, not part of the original
+session-10 research).** The new HP-tracking channel has no confirmed
+headshot signal of its own — session 10 only decoded headshot as part of the
+*existing*, kill-feed-only record. The channel's undecoded `99fc61d9`
+auxiliary byte was never confirmed to mean headshot and is not used for
+this. `headshot` stays a plain (non-nullable) `bool`, resolved two ways: for
+`is_kill=True` hits, from the existing kill-feed flag at that kill's
+anchor; for every non-kill hit, `False` — not a guess, but a real fact of
+Siege's game design (a headshot is always lethal, so a hit that didn't
+result in a kill cannot have been a headshot).
+
 ## Algorithm
 
 All of the following operates on the full decompressed `stream`, not a
