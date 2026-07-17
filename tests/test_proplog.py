@@ -105,3 +105,19 @@ def test_clock_table_region_start_skips_earlier_coincidental_lower_value():
 def test_clock_table_raises_when_no_entries():
     with pytest.raises(StreamError):
         ClockTable(b"\x00" * 50)
+
+
+def test_clock_table_ignores_truncated_match_at_tail():
+    # CLOCK_PROP occurring with no room left for a trailing type byte must
+    # be treated as noise (silently skipped), not crash with IndexError.
+    stream = b"\x00" * 20 + CLOCK_PROP
+    with pytest.raises(StreamError):
+        ClockTable(stream)
+
+
+def test_clock_table_ignores_truncated_match_but_finds_real_entry():
+    h = bytes.fromhex("aabbccdd")
+    real = _clock(h, 5000)
+    stream = real + b"\x00" * 20 + CLOCK_PROP  # trailing truncated match
+    clock = ClockTable(stream)
+    assert clock.ms_at(9) == 5000

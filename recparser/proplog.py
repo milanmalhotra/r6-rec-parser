@@ -58,6 +58,8 @@ class ClockTable:
     def __init__(self, stream: bytes):
         entries = []
         for i in find_all(stream, CLOCK_PROP):
+            if i + 4 >= len(stream):
+                continue
             if stream[i + 4] != 0x04:
                 continue
             if full_form_handle(stream, i) is None and not is_continuation_form(stream, i):
