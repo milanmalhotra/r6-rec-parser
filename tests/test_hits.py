@@ -987,12 +987,15 @@ def test_tower_r01_hits_match_footage():
     assert h["shooterUnknownReason"] == "no_gunfire_correlated"
 
     # Known gap (session-10 research, unrelated to issues #4/#6): this is a
-    # footage-confirmed real kill by Xquiset, but the kill-feed's own
-    # spelling for this victim ("ELiTENINJA00989") differs from the header
-    # roster's spelling ("xELiTE NINJAx19") used here, so the (shooter,
-    # victim) pair-match against match_feedback silently fails - this
-    # surfaces as an unattributed non-kill instead of a real kill, rather
-    # than a guess.
+    # footage-confirmed real kill by Xquiset, but no weapon's ammo-burst
+    # brackets this hit's ms at all ("no_gunfire_correlated" - checked and
+    # short-circuited before shooter/match_feedback pair-matching ever runs,
+    # see _attribute_shooter), so it surfaces as an unattributed non-kill
+    # instead of a real kill, rather than a guess. Per the session-10
+    # findings doc: "no correlated ammo decrement at all... not yet
+    # root-caused" - a decode gap in the ammo-fire signal itself, not the
+    # separate kill-feed-spelling mismatch that affects this same victim's
+    # OTHER name ("ELiTENINJA00989" vs "xELiTE NINJAx19") elsewhere.
     h = _find(hits, "xELiTE NINJAx19", 59.393)
     assert h["shooter"] is None
     assert h["isKill"] is False
@@ -1007,6 +1010,24 @@ def test_border_r01_hits_match_footage():
 
     kills = [h for h in hits if h["isKill"]]
     assert len(kills) == 7
+
+    # This round's trusted phase-1 kill-feed (match_feedback, already
+    # 100%-eval-scored) reports 9 real kills, not 7 - the gap is fully
+    # accounted for by two known, distinct limitations (never a silent
+    # drop), per task-4-investigation-report-4.md:
+    #  - GreasyJam -> wiseIdea (headshot, ~134s): no hp_after=0 record
+    #    exists anywhere in the stream for wiseIdea's tracker at all - not a
+    #    decode bug, the signal itself is absent (GitHub issue #7).
+    #  - Yuusha_440 -> xXnice_NinjaXx (headshot, t=70.972): the hp_after=0
+    #    row exists and IS present below (in `hits`, just with
+    #    isKill=False), but gets the wrong shooter's name attached
+    #    (BallCradler, not Yuusha_440) - the same cross-firefight
+    #    attribution leak as GitHub issue #6, confirmed a second instance of
+    #    it rather than a new mechanism.
+    h = _find(hits, "xXnice_NinjaXx", 70.972)
+    assert h["shooter"] == "BallCradler"  # known-wrong, see GitHub issue #6
+    assert h["hpAfter"] == 0.0
+    assert h["isKill"] is False
 
     # Footage-confirmed by the project owner (2026-07-17): of GreasyJam's 5
     # non-kill hits, 4 (t=134.763/134.658/134.518/94.95) are real gunfire
