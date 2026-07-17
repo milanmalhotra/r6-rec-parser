@@ -40,12 +40,22 @@ def read_typed_value(stream: bytes, pos: int, type_byte: int) -> tuple[bytes, in
     themselves (int.from_bytes or struct.unpack('<f', ...)) once they know
     which specific property they're reading."""
     if type_byte == 0x01:
-        return stream[pos:pos + 1], pos + 1
-    if type_byte == 0x04:
-        return stream[pos:pos + 4], pos + 4
-    if type_byte == 0x08:
-        return stream[pos:pos + 8], pos + 8
-    raise StreamError(f"unrecognized property type byte {type_byte:#x}", offset=pos)
+        width = 1
+    elif type_byte == 0x04:
+        width = 4
+    elif type_byte == 0x08:
+        width = 8
+    else:
+        raise StreamError(f"unrecognized property type byte {type_byte:#x}", offset=pos)
+    # Bytes slicing silently clips instead of raising, so a truncated stream
+    # would otherwise fabricate a short value and an overshooting next_pos
+    # with no signal anything was wrong. Unlike ClockTable (which scans many
+    # candidate matches and can just skip a bad one), this is a single direct
+    # call with no "skip and keep going" option - the caller asked for a
+    # specific value at a specific position, so truncation here must raise.
+    if pos + width > len(stream):
+        raise StreamError(f"truncated property value (need {width} bytes)", offset=pos)
+    return stream[pos:pos + width], pos + width
 
 
 class ClockTable:

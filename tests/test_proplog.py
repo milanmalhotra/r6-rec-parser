@@ -74,6 +74,43 @@ def test_read_typed_value_raises_on_unknown_type():
         read_typed_value(b"\x00\x00\x00\x00", 0, 0xFF)
 
 
+def test_read_typed_value_u8_at_exact_end_succeeds():
+    raw, next_pos = read_typed_value(b"\x2a", 0, 0x01)
+    assert raw == b"\x2a" and next_pos == 1
+
+
+def test_read_typed_value_u32_at_exact_end_succeeds():
+    stream = (1000).to_bytes(4, "little")
+    raw, next_pos = read_typed_value(stream, 0, 0x04)
+    assert raw == stream and next_pos == 4
+
+
+def test_read_typed_value_u64_at_exact_end_succeeds():
+    stream = (123456789).to_bytes(8, "little")
+    raw, next_pos = read_typed_value(stream, 0, 0x08)
+    assert raw == stream and next_pos == 8
+
+
+def test_read_typed_value_raises_on_truncated_u8():
+    # 0 bytes available where 1 is required.
+    with pytest.raises(StreamError):
+        read_typed_value(b"", 0, 0x01)
+
+
+def test_read_typed_value_raises_on_truncated_u32():
+    # Only 2 of the 4 required value bytes exist. Slicing never raises on its
+    # own, so a naive read would silently fabricate a short "value" and an
+    # overshooting next_pos instead of signaling the truncation.
+    with pytest.raises(StreamError):
+        read_typed_value(b"\x11\x22", 0, 0x04)
+
+
+def test_read_typed_value_raises_on_truncated_u64():
+    # Only 4 of the 8 required value bytes exist.
+    with pytest.raises(StreamError):
+        read_typed_value(b"\x11\x22\x33\x44", 0, 0x08)
+
+
 def _clock(handle: bytes, ms: int) -> bytes:
     return _full_form(handle, CLOCK_PROP, 0x04, ms.to_bytes(4, "little"))
 
