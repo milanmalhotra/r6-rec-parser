@@ -122,9 +122,11 @@ per-signature scan hit — a new call site in `round.py::parse_round`, not a
 3. **Hit events**: scan `252676c9` (`23`-form only), walk following `22`-form
    continuations for `08bf9dfb`/`dd7b52c9` (HP fractions) to recover
    `max_hp`/`hp_before`/`damage`. Resolve `victim` via step 2's map.
-4. **Kill anchors**: scan `1cd2b19d`, pull shooter/victim strings from the
-   same packet's existing kill-feed record (`5934e58b`, already decoded in
-   `events.py`).
+4. **Kill anchors**: scan `1cd2b19d`, pull shooter/victim name strings from
+   the same packet's co-located string properties (`d9133cba`/`ac190f70`).
+   These anchors exist **only** to give the weapon→shooter map (step 6)
+   millisecond precision — `is_kill`/`headshot` themselves come from step 8
+   below, not from this property.
 5. **Ammo bursts**: scan `77ca96de` (`23`-form), group by weapon-entity
    handle; split into bursts on any gap > 2500ms (matches the research
    scratch tool's heuristic — same magazine-refill/re-engagement gap size
@@ -132,34 +134,46 @@ per-signature scan hit — a new call site in `round.py::parse_round`, not a
 6. **Weapon→shooter map**: for each kill anchor, find the weapon-entity burst
    that brackets the kill's ms (±100ms tolerance, per session 10's validated
    tolerance) → map that weapon entity to the kill's shooter.
-7. **Shooter attribution**: for every hit (kills included, as an internal
-   cross-check against the kill feed's own shooter field — mismatch is a bug
-   to raise on, not silently prefer one side), find the weapon-entity burst
+7. **Shooter attribution**: for every hit, find the weapon-entity burst
    bracketing the hit's ms. No bracketing weapon → `no_gunfire_correlated`.
    Bracketing weapon not in the map from step 6 → `no_kill_anchor`. Otherwise
    → the mapped shooter.
+8. **`is_kill`/`headshot` (not from the new channel at all)**: the existing,
+   already-reliable `match_feedback` list (built by `events.py`'s
+   `read_match_feedback`, deduped to exactly one entry per real kill) is the
+   source of truth for both. `is_kill = hp_after == 0 AND (shooter, victim)
+   matches a `type=="Kill"` entry in `match_feedback``; `headshot` is that
+   matched entry's own `headshot` flag when `is_kill`, else `False` (see the
+   headshot-correction note above). This is simpler and more reliable than
+   inventing a new byte-level guess for either field, and Siege has no
+   in-round respawns, so a `(shooter, victim)` pair is safe to treat as
+   unique — **known narrow exception**: if the *same* shooter both DBNOs and
+   later personally finishes the *same* victim in one round, both `hp_after
+   == 0` events share that pair and both would currently read `is_kill=True`;
+   not found in any of the 3 validated matches, treated as an accepted
+   limitation rather than engineered around blind.
 
 ## Integration point
 
 `round.py::parse_round` gains a direct call (not a `PATTERNS` entry, since
-this isn't signature-scan dispatch):
+this isn't signature-scan dispatch), placed after the existing
+`scan()`/listener loop — needs `st.match_feedback` already populated (for
+step 8's `is_kill`/`headshot` correlation) — and before `derive_round_outcome`:
 
 ```python
-st.combat.hits = read_hits(stream, st.header)  # recparser.hits.read_hits
+st.combat.hits = read_hits(stream, st.match_feedback, strict, errors)
 ```
 
-placed after the existing `scan()`/listener loop (needs the fully-populated
-`st.header.players` for the identity chain) and before `derive_round_outcome`
-etc. `derive_kill_flags` (round.py:55, currently groups by `(shooter,
-victim)` and marks the max-`hit_number` entry) is deleted — `is_kill` is now
-set directly during decoding (step 7), not derived afterward.
+`derive_kill_flags` (round.py:55, currently groups by `(shooter, victim)` and
+marks the max-`hit_number` entry) is deleted — `is_kill` is now set directly
+during decoding (algorithm step 8), not derived afterward.
 
 **Note:** `hp_after == 0` alone is NOT sufficient for `is_kill` — Calypso R03
 (session 10) shows a real DBNO-then-revive where the tracker hits 0 and later
-recovers to 20, without a kill happening. `is_kill` must instead be "this
-hit's ms matches a kill anchor from step 4" (same shooter/victim pair,
-within the same bracketing tolerance) — a DBNO-only zero-out has no
-corresponding kill anchor and stays `is_kill=False`.
+recovers to 20, without a kill happening. Per step 8, `is_kill` requires BOTH
+`hp_after == 0` AND the resolved `(shooter, victim)` pair matching a real
+`Kill` entry in `match_feedback` — a DBNO-only zero-out has no corresponding
+`match_feedback` entry and stays `is_kill=False`.
 
 ## Output schema
 
@@ -180,15 +194,23 @@ keys, so this can't regress that eval):
 
 ## Error handling
 
-Same lenient/strict contract as the rest of the project: structurally
-malformed records (bad packet framing, unrecognized type byte, missing
-identity-chain link for a *player* — as opposed to a weapon, which is the
-expected/scoped gap) raise `StreamError` with a byte offset in strict mode,
-get recorded per-error in lenient mode. Unresolved shooter attribution is
-**not** an error — it's the scoped, documented `shooter_unknown_reason`
-output above, per the two known gap shapes from session 10. A third,
-*unexpected* shape of gap (something that isn't either known reason) is a bug
-to raise on, not a new silent label to invent on the spot.
+Same lenient/strict contract as the rest of the project, applied per-hit
+(finer-grained than `derive_loadout_attribution`'s whole-list contract,
+since hits are independent events rather than a fixed 1:1 correspondence): a
+hit whose victim tracker handle doesn't resolve to any known player (an
+unexpected condition — everything validated so far is a real player hit)
+raises `StreamError` with that hit's byte offset in strict mode; in lenient
+mode it's recorded as a `{"listener": "hits", ...}` entry in the round's
+`_errors` and that one hit is excluded, while every other hit in the round is
+still returned. `ClockTable` construction failing entirely (no clock signal
+found at all) is an unconditional hard failure — there's nothing decodable
+without it, not a per-item case.
+
+Unresolved *shooter* attribution is **not** an error — it's the scoped,
+documented `shooter_unknown_reason` output, per the two known gap shapes
+from session 10. A third, *unexpected* shape of gap (something that isn't
+either known reason) is still just `shooter=None` with the closest-fitting
+reason; nothing here needs a third label invented ad hoc.
 
 ## Testing
 
