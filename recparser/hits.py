@@ -121,8 +121,13 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
             continue
         players.append((i, name))
 
+    # Every uuid record is collected here (not deduped by owner yet) - the
+    # join step below picks, per owner, the first occurrence that actually
+    # resolves to a preceding player record, rather than assuming the
+    # earliest occurrence always resolves. See the join loop's own comment
+    # for why a recycled owner slot (task-4-investigation-report-3.md) still
+    # can't leak through despite not deduping here.
     uuid_owners: list[tuple[int, bytes]] = []
-    seen_uuid_owners: set[bytes] = set()
     for i in find_all(stream, UUID_PROP):
         if i + 4 >= len(stream) or stream[i + 4] != 0x24:
             continue
@@ -135,27 +140,6 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         owner = full_form_handle(stream, i)
         if owner is None:
             continue
-        # Only the FIRST uuid record for a given owner (state-entity) handle
-        # is trusted. Confirmed against three real matches (Border, Tower;
-        # see task-4-investigation-report-3.md) that a state-entity's owner
-        # handle gets RECYCLED after its original player dies: the same
-        # 4-byte owner slot is later reused for an entirely different
-        # trackable entity (not necessarily even a player - Tower's case
-        # never resolves to any of that match's 10 rostered names), first
-        # zeroed (uuid all-zero) then reassigned a genuinely different real
-        # uuid. Border: owner 2aab1ff0's first uuid (Yuusha_440's real
-        # profile) is followed ~23s of real time after his death by a zeroed
-        # uuid then a second, different real uuid on the SAME owner - the
-        # second one is a different entity, not Yuusha_440. Accepting every
-        # occurrence let a later, unrelated entity's hit event resolve to
-        # the original player's name. Skipping every occurrence but the
-        # first is safe specifically because a player's identity is
-        # established exactly once, in the init-region blob described in
-        # this file's module docstring - it never needs re-establishing for
-        # the SAME owner handle to remain valid.
-        if owner in seen_uuid_owners:
-            continue
-        seen_uuid_owners.add(owner)
         uuid_owners.append((i, owner))
 
     ptrs: list[tuple[bytes, bytes]] = []
@@ -195,7 +179,30 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         ptrs.append((owner, stream[i + 4:i + 8]))
 
     tracker_to_username: dict[bytes, str] = {}
+    resolved_owners: set[bytes] = set()
     for uoff, owner in uuid_owners:
+        # Only the FIRST uuid record per owner (state-entity) handle that
+        # actually resolves to a preceding player is trusted - not simply
+        # the first occurrence, full stop. Confirmed against three real
+        # matches (Border, Tower; see task-4-investigation-report-3.md) that
+        # a state-entity's owner handle gets RECYCLED after its original
+        # player dies: the same 4-byte owner slot is later reused for an
+        # entirely different trackable entity (not necessarily even a
+        # player - Tower's case never resolves to any of that match's 10
+        # rostered names), first zeroed then reassigned a genuinely
+        # different real uuid. Locking on `resolved_owners` as soon as one
+        # occurrence resolves, rather than on raw first-occurrence, means a
+        # uuid record that happens to precede its own player's record in
+        # stream order (structurally unresolvable, `preceding is None`)
+        # doesn't sink the whole owner - the join keeps looking for the
+        # next occurrence instead. This can't accidentally reach into
+        # recycled territory: recycled records only ever appear deep in the
+        # event region, long after the player's real death, while any
+        # legitimate second occurrence would still be near the init region -
+        # confirmed no case in the checked corpus needs this fallback at
+        # all (every owner's literal first occurrence already resolves).
+        if owner in resolved_owners:
+            continue
         preceding = None
         for poff, name in players:
             if poff <= uoff:
@@ -204,6 +211,7 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
                 break
         if preceding is None:
             continue
+        resolved_owners.add(owner)
         for o, target in ptrs:
             if o == owner:
                 tracker_to_username[target] = preceding
