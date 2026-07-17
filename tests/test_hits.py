@@ -265,6 +265,119 @@ def test_ammo_events_within_gap_threshold_form_one_burst():
     assert h.shooter == "alice"
 
 
+# --- Regression tests: trade-kill self-attribution bug ---
+# (bug report: two players trading shots near-simultaneously - one lands a
+# kill while the other's weapon separately hits the killer within the same
+# tolerance window - could have BOTH weapons' bursts bracket the same kill
+# anchor's ms, so _build_weapon_shooter_map mapped both to the kill's
+# shooter. _attribute_shooter then returned the first *mapped* bracketing
+# entity for the hit on the killer himself, without checking whether that
+# shooter was also the hit's own victim - i.e. the killer was reported as
+# shooting himself. Real-world case: Calypso R01, alvaggs. kills GodIyWrx at
+# 51.256s; GodIyWrx's own earlier shot (51.502s, 42 dmg) was misattributed
+# to alvaggs. instead of staying unknown (GodIyWrx has zero kills anywhere
+# in the match, so kill-anchoring alone can't name him - see
+# docs/research/phase-2-findings.md session 10 and
+# .superpowers/sdd/task-4-investigation-report.md for the full trace).)
+
+ALICE_TRACKER = bytes.fromhex("a11cbeef")
+ALICE_OWNER = bytes.fromhex("a11ce001")
+ALICE_UUID = "22222222-2222-2222-2222-222222222222"
+BOB_WEAPON = bytes.fromhex("b0bb0000")
+CHARLIE_WEAPON = bytes.fromhex("c4a271e0")
+
+
+def _init_region_with_alice_and_bob() -> bytes:
+    # Both alice and bob need resolvable trackers here (unlike the default
+    # _init_region, which only wires up bob) - alice is the hit's victim in
+    # these tests, and her identity has to come from the same tracker chain
+    # as any other player for read_hits to resolve her name at all.
+    return (
+        # Each player's uuid/tracker-ptr pair must come immediately after
+        # THEIR OWN player record - the identity chain resolves a uuid
+        # record's owner to the nearest *preceding* player record in stream
+        # order (see _build_identity_chain), so interleaving is load-bearing
+        # here, not cosmetic.
+        _player_record("alice")
+        + _uuid_record(ALICE_OWNER, ALICE_UUID)
+        + _tracker_ptr_record(ALICE_OWNER, ALICE_TRACKER)
+        + _player_record("bob")
+        + _uuid_record(BOB_OWNER, BOB_UUID)
+        + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER)
+    )
+
+
+def test_self_attribution_from_trade_kill_excluded_falls_back_to_unknown():
+    # alice kills someone_else with ALICE_WEAPON at ms=100000 (anchors
+    # ALICE_WEAPON -> alice). Near-simultaneously, an unrelated weapon
+    # (BOB_WEAPON - never anchored by any kill of its own) lands a hit ON
+    # ALICE herself at ms=99900, which both weapons' bursts bracket. Before
+    # the fix: ALICE_WEAPON (mapped to alice) was returned as the shooter of
+    # a hit whose victim is also alice - "alice shot herself". Fixed code
+    # must not attribute a hit to the same name as its own victim; since
+    # BOB_WEAPON was never kill-anchored, the honest result is unknown.
+    stream = (
+        _init_region_with_alice_and_bob()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 10)  # alice's kill shot
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(BOB_WEAPON, 5)  # the trade shot that actually hit alice
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(ALICE_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "alice"
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == NO_KILL_ANCHOR
+
+
+def test_self_attribution_excluded_falls_through_to_other_mapped_weapon():
+    # Same trade-kill setup, but this time a THIRD weapon (CHARLIE_WEAPON,
+    # anchored by charlie's own separate kill elsewhere in the round) also
+    # brackets the hit on alice. The self-match (ALICE_WEAPON -> alice) must
+    # be skipped, but a genuinely different, correctly-mapped shooter should
+    # still be returned rather than falling all the way through to unknown.
+    # ms values decrease monotonically through the stream (matching the
+    # real round-clock countdown every other test in this file relies on) -
+    # load-bearing here, since _group_bursts's gap check only splits a burst
+    # on a *decreasing* ms jump; getting the direction wrong silently merges
+    # bursts that should stay separate.
+    stream = (
+        _init_region_with_alice_and_bob()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 10)  # alice's kill shot - anchors ALICE_WEAPON -> alice
+        + _clock(BOB_TRACKER, 99500)
+        + _ammo_event_record(ALICE_WEAPON, 9)  # alice's weapon still firing (one continuous burst)
+        + _clock(BOB_TRACKER, 99000)
+        + _ammo_event_record(ALICE_WEAPON, 8)  # burst now spans 99000..99950, brackets the trade hit below
+        + _clock(BOB_TRACKER, 99000)
+        + _ammo_event_record(CHARLIE_WEAPON, 2)  # charlie's weapon, exactly at the trade hit's ms
+        + _clock(BOB_TRACKER, 99000)
+        + _hit_event_record(ALICE_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+        + _clock(BOB_TRACKER, 50000)
+        + _kill_event_record(CHARLIE_WEAPON)
+        + _shooter_name_record("charlie")
+        + _victim_name_record("someone_else_again")
+        + _clock(BOB_TRACKER, 49950)
+        + _ammo_event_record(CHARLIE_WEAPON, 1)  # charlie's own separate kill shot, far from the trade
+                                                   # window (gap > BURST_GAP_MS keeps it a separate burst)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "alice"
+    assert h.shooter == "charlie"
+    assert h.shooter_unknown_reason is None
+
+
 def test_unresolvable_victim_tracker_lenient_records_error_and_skips():
     unknown_tracker = bytes.fromhex("ffffffff")
     stream = (

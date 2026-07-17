@@ -333,8 +333,18 @@ def _build_weapon_shooter_map(
     return weapon_to_shooter
 
 
+def _closest_event_ms_distance(bursts: list[list[_AmmoEvent]], ms: int) -> int:
+    """Smallest |event.ms - ms| across every individual ammo event in these
+    bursts (not the burst's overall span) - used to rank competing weapons
+    when more than one brackets the same hit, not to decide bracketing
+    itself (that stays _burst_brackets's looser, already-validated span
+    check)."""
+    return min(abs(e.ms - ms) for b in bursts for e in b if e.ms is not None)
+
+
 def _attribute_shooter(
-    ms: int | None, bursts_by_entity: dict[bytes, list[list[_AmmoEvent]]],
+    ms: int | None, victim: str | None,
+    bursts_by_entity: dict[bytes, list[list[_AmmoEvent]]],
     weapon_to_shooter: dict[bytes, str],
 ) -> tuple[str | None, str | None]:
     if ms is None:
@@ -345,10 +355,43 @@ def _attribute_shooter(
     ]
     if not bracketing:
         return None, NO_GUNFIRE_CORRELATED
+    # Rank every candidate weapon by how close its nearest individual shot
+    # actually landed to this hit's own ms, instead of just returning
+    # whichever mapped entity happens to be encountered first in dict-
+    # iteration order. Real data showed this matters even outside the
+    # self-attribution case below: in one match, a bystander's weapon
+    # (dist ~350ms) was returned as the shooter of a kill ahead of the
+    # actual killer's weapon, which had an ammo event at the *exact* kill
+    # ms (dist 0) - purely because it was inserted into the dict first.
+    # Preferring the closest candidate fixes that class of mis-attribution
+    # too, not just the self-hit case.
+    candidates: list[tuple[int, str]] = []
     for entity in bracketing:
-        if entity in weapon_to_shooter:
-            return weapon_to_shooter[entity], None
-    return None, NO_KILL_ANCHOR
+        shooter = weapon_to_shooter.get(entity)
+        if shooter is None:
+            continue
+        # A weapon's ammo-fire burst is never legitimate evidence a player
+        # shot themselves - this HIT_PROP channel tracks bullet damage, and
+        # Siege has no self-inflicted-gunfire mechanic. This matters because
+        # _build_weapon_shooter_map can map MULTIPLE weapons to the same
+        # kill's shooter when two combatants trade shots near-simultaneously
+        # (both weapons' bursts bracket the kill's ms within tolerance) - if
+        # one of those weapons is actually the *other* combatant's gun, and
+        # that other combatant's own hit on the killer lands in the same
+        # window, the old "first mapped bracketing entity wins" logic
+        # attributed the killer as shooting themselves. Excluding any
+        # candidate whose mapped shooter equals this hit's own victim
+        # catches that collision here, without needing to fully
+        # disambiguate the map itself (see recparser/hits.py module docs
+        # and docs/research/phase-2-findings.md session 10 for the
+        # alvaggs./GodIyWrx case this was found from).
+        if shooter == victim:
+            continue
+        candidates.append((_closest_event_ms_distance(bursts_by_entity[entity], ms), shooter))
+    if not candidates:
+        return None, NO_KILL_ANCHOR
+    candidates.sort(key=lambda c: c[0])
+    return candidates[0][1], None
 
 
 def _time_str(ms: int | None) -> str:
@@ -390,7 +433,7 @@ def read_hits(
             raw.frac_before * max_hp if (raw.frac_before is not None and max_hp) else None
         )
         damage = (hp_before - raw.hp_after) if hp_before is not None else None
-        shooter, reason = _attribute_shooter(raw.ms, bursts_by_entity, weapon_to_shooter)
+        shooter, reason = _attribute_shooter(raw.ms, victim, bursts_by_entity, weapon_to_shooter)
         pair = (shooter, victim)
         is_kill = raw.hp_after == 0 and shooter is not None and pair in kill_pairs
         headshot = headshot_by_pair.get(pair, False) if is_kill else False
