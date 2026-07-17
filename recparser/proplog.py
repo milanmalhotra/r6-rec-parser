@@ -58,7 +58,13 @@ class ClockTable:
     def __init__(self, stream: bytes):
         entries = []
         for i in find_all(stream, CLOCK_PROP):
-            if i + 4 >= len(stream):
+            # Type byte lives at i+4; the 4-byte value spans i+5..i+8
+            # inclusive, so the stream must have length >= i + 9. This one
+            # check covers the type-byte bounds too, since i+9 > len(stream)
+            # implies i+4 could still be in bounds but the value bytes
+            # would not be - and if the value region is in bounds, the type
+            # byte position necessarily is too (it comes before it).
+            if i + 9 > len(stream):
                 continue
             if stream[i + 4] != 0x04:
                 continue

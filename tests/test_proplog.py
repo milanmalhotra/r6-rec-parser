@@ -121,3 +121,19 @@ def test_clock_table_ignores_truncated_match_but_finds_real_entry():
     stream = real + b"\x00" * 20 + CLOCK_PROP  # trailing truncated match
     clock = ClockTable(stream)
     assert clock.ms_at(9) == 5000
+
+
+def test_clock_table_ignores_match_with_truncated_value_bytes():
+    # Type byte (0x04) is present and in bounds, but only 2 of the 4 trailing
+    # value bytes exist before the stream ends. Slicing never raises, so a
+    # naive read would silently fabricate ms from a short/zero-padded slice
+    # and insert it into the table (worse: here the fabricated value is
+    # larger than the real max, which would hijack region_start and hide the
+    # real entry entirely). This must be skipped as noise instead.
+    h = bytes.fromhex("aabbccdd")
+    real = _clock(h, 5000)
+    truncated = b"\x22" + CLOCK_PROP + b"\x04" + b"\x11\x22"  # only 2/4 value bytes
+    stream = real + truncated
+    clock = ClockTable(stream)
+    assert len(clock._table) == 1
+    assert clock.ms_at(9) == 5000
