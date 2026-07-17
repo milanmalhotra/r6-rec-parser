@@ -1,5 +1,4 @@
 from recparser.combat import CombatState, Loadout, read_loadout_spawn
-from recparser.errors import StreamError
 from recparser.events import RoundState
 from recparser.header import Header
 from recparser.stream import ByteReader

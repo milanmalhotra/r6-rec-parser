@@ -662,16 +662,21 @@ def test_tracker_ptr_with_non_0x23_marker_still_resolves_victim():
 
 def test_tracker_ptr_candidate_too_close_to_start_skipped_no_crash():
     # The fix also added `i < 8` as a bounds guard before slicing
-    # stream[i - 8:i - 4] and stream[i - 4:i] - protection the cited research
-    # script itself lacked. A TRACKER_PTR_PROP match near byte 0 of the
-    # stream must be safely skipped (no negative-index wraparound silently
-    # fabricating an "owner" from the tail of the buffer), not crash and not
-    # resolve any identity.
-    # TRACKER_PTR_PROP sits at offset 0 (i < 8, no room for stream[i-8:i-4]
-    # or stream[i-4:i] to even be real preceding bytes) - a clock record
-    # follows purely so ClockTable itself has something to find; it's
-    # unrelated to the ptrs-loop bounds guard under test here.
-    stream = TRACKER_PTR_PROP + BOB_TRACKER + _clock(BOB_TRACKER, 100000)
+    # stream[i - 8:i - 4] and stream[i - 4:i]. At i == 0 (the previous version
+    # of this test), stream[i - 4:i] is itself an EMPTY slice (Python
+    # normalizes negative-start/small-stop combinations that way here), which
+    # already fails the separate `!= b"\x00\x00\x00\x00"` zero-padding check
+    # regardless of whether `i < 8` exists at all - so that construction
+    # never actually exercised this guard.
+    #
+    # This one places TRACKER_PTR_PROP at i == 6 (inside [4, 8)), preceded by
+    # exactly 6 real zero bytes. At this i, stream[i - 4:i] IS a genuine,
+    # in-bounds, forward slice of real (zero) bytes, so it legitimately
+    # passes the zero-padding check - the `i < 8` clause is the only thing
+    # left to stop the code from then computing stream[i - 8:i - 4], a
+    # negative-start slice, as this record's "owner".
+    i = 6
+    stream = b"\x00" * i + TRACKER_PTR_PROP + BOB_TRACKER + _clock(BOB_TRACKER, 100000)
     hits = read_hits(stream, [], strict=False, errors=[])
     assert hits == []
     hits = read_hits(stream, [], strict=True, errors=[])
