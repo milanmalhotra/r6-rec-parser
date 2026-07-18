@@ -121,11 +121,16 @@ reader isn't left wondering why the second reason never appears.)
    validated filter, applied as-is — not retuned or re-derived this slice).
    Increases and larger decreases are reload transitions, dropped. Each kept
    step becomes one shot event at the *later* reading's `ms`.
-4. **Shooter attribution**: `proplog.attribute_shooter(ms, victim=None,
-   bursts_by_entity, weapon_to_shooter)` — same ranking/closest-distance
-   logic hits.py uses, called with no victim (a shot has no victim of its
-   own to exclude against; the self-attribution guard in `attribute_shooter`
-   is a no-op when `victim` is `None`).
+4. **Shooter attribution**: a direct `weapon_to_shooter.get(entity)` lookup
+   on the same weapon entity whose burst produced this shot — not a call to
+   `proplog.attribute_shooter`. Unlike a hit (where *which* weapon caused it
+   is the unknown, requiring bracketing + closest-distance ranking across
+   every entity), a shot's own firing weapon is never ambiguous; only
+   whether that weapon has a known owner is. This is mathematically
+   equivalent to calling `attribute_shooter(ms, None, ...)` here (the shot's
+   own entity always brackets its own timestamp at distance 0, so it always
+   wins that function's ranking anyway) but simpler and more directly
+   auditable, so the plan implements the direct lookup instead.
 5. **Cross-link to hits**: for each shot with a resolved shooter, look for a
    `hits.Hit` whose `shooter` matches and whose `time_in_seconds` is within
    `KILL_MS_TOLERANCE` (100ms — the same constant `hits.py` already uses for
