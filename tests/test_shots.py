@@ -1,7 +1,12 @@
+import os
+from collections import Counter
+from pathlib import Path
+
 import pytest
 
 from recparser.errors import StreamError
 from recparser.hits import Hit
+from recparser.round import parse_round
 from recparser.shots import read_shots
 
 CLOCK_PROP = bytes.fromhex("1837466c")
@@ -218,3 +223,93 @@ def test_truncated_ammo_record_raises_strict():
 def test_no_clock_entries_raises_unconditionally():
     with pytest.raises(StreamError):
         read_shots(b"\x00" * 50, [], strict=False, errors=[])
+
+
+# --- Integration tests: 3 real footage-verified matches (Task 5) ---
+#
+# Investigation finding (Task 5 reconciliation, 2026-07-17): Border R01 has
+# a confirmed instance of the cross-firefight shooter-attribution leak
+# already known from the hits milestone (GitHub issue #6) - but for shots it
+# has a materially bigger practical impact than for hits, since it can sweep
+# a victim's ENTIRE round of gunfire into an unrelated player's total rather
+# than misattributing a single hit event. See the test docstring below for
+# the specific confirmed mechanism.
+
+BORDER = Path(os.environ.get(
+    "REC_SAMPLE_BORDER",
+    r"C:\Users\mnm04\Desktop\Siege Coach\Saved Border Match"
+    r"\Match-2026-07-11_19-40-20-14148\Match-2026-07-11_19-40-20-14148-R01.rec",
+))
+CALYPSO = Path(os.environ.get(
+    "REC_SAMPLE_CALYPSO",
+    r"C:\Users\mnm04\Desktop\Saved GT Matches"
+    r"\Match-2026-07-12_18-55-16-21844\Match-2026-07-12_18-55-16-21844-R01.rec",
+))
+TOWER = Path(os.environ.get(
+    "REC_SAMPLE_TOWER",
+    r"C:\Program Files (x86)\Steam\steamapps\common\Tom Clancy's Rainbow Six Siege"
+    r"\MatchReplay\Match-2026-07-14_20-30-47-33860\Match-2026-07-14_20-30-47-33860-R01.rec",
+))
+
+
+@pytest.mark.skipif(not CALYPSO.exists(), reason="Calypso real sample not present")
+def test_calypso_r01_clean_shooter_shot_count_and_hit_cross_link():
+    d = parse_round(CALYPSO, strict=False)
+    assert [e for e in d["_errors"] if e["listener"] == "shots"] == []
+
+    # ItzzSpencee maps to exactly one weapon entity this round (confirmed via
+    # direct inspection of proplog.build_weapon_shooter_map's output during
+    # Task 5 reconciliation) - an uncontaminated case, unlike Border R01's
+    # BallCradler below. His real shot count is trustworthy ground truth here.
+    by_shooter = Counter(s["shooter"] for s in d["shots"] if s["shooter"])
+    assert by_shooter["ItzzSpencee"] == 40
+
+    # The already footage-verified hit (ItzzSpencee -> alvaggs., 77.967s,
+    # tests/test_hits.py) must cross-link to its corresponding shot.
+    matching = [
+        s for s in d["shots"]
+        if s["shooter"] == "ItzzSpencee" and s["hit"] is not None
+        and s["hit"]["victim"] == "alvaggs." and abs(s["timeSecs"] - 77.967) < 0.15
+    ]
+    # _find_cross_linked_hit is first-match, not closest-match, with no
+    # consumption tracking (flagged as a Minor finding during Task 2 review) -
+    # multiple shots within tolerance of the same hit can all link to it.
+    # ItzzSpencee genuinely fired 3 shots within 150ms of this hit
+    # (77.967/78.002/78.037s), so >=1 (not ==1) is the honest assertion: it
+    # confirms cross-linking works, without asserting a uniqueness guarantee
+    # the current design doesn't provide.
+    assert len(matching) >= 1
+
+
+@pytest.mark.skipif(not BORDER.exists(), reason="Border real sample not present")
+def test_border_r01_cross_firefight_leak_inflates_shooter_total():
+    # Known limitation (GitHub issue #6, inherited from hits.py's shooter-
+    # attribution map): build_weapon_shooter_map maps every weapon whose
+    # ammo burst brackets a kill anchor within tolerance, not just the true
+    # killing weapon. BallCradler has exactly one kill this round (on
+    # Xquiset, at 152.507s) but gets TWO weapon entities mapped to him - the
+    # second one is almost certainly Xquiset's own weapon, swept in because
+    # Xquiset was still firing right up to the moment of his own death.
+    # Confirmed by direct inspection during Task 5 reconciliation: one
+    # mapped entity has 106 real shots (BallCradler's own gun), the other
+    # has exactly 80 (matching the magnitude of Xquiset's shot count from
+    # the session-7 research, before this decoder existed). For shots
+    # (unlike hits, where issue #6 misattributes a single event) this leak
+    # sweeps a victim's ENTIRE round of gunfire into an unrelated player's
+    # total - a materially bigger practical impact than issue #6's original
+    # scope, though the same root cause. Asserted explicitly (not silently
+    # passed over) so any future fix to weapon_to_shooter is forced to
+    # consciously address this case rather than let a regression drift in
+    # unnoticed.
+    d = parse_round(BORDER, strict=False)
+    assert [e for e in d["_errors"] if e["listener"] == "shots"] == []
+    by_shooter = Counter(s["shooter"] for s in d["shots"] if s["shooter"])
+    assert by_shooter["BallCradler"] == 186  # known-contaminated, see comment above
+    assert "Xquiset" not in by_shooter  # his real gunfire is fully swept into BallCradler's total
+
+
+@pytest.mark.skipif(not TOWER.exists(), reason="Tower real sample not present")
+def test_tower_r01_shots_decode_without_crashing():
+    d = parse_round(TOWER, strict=False)
+    assert isinstance(d["shots"], list) and len(d["shots"]) > 0
+    assert [e for e in d["_errors"] if e["listener"] == "shots"] == []
