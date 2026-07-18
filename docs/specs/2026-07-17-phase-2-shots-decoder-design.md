@@ -167,9 +167,14 @@ a malformed ammo reading while walking a burst (truncated `read_typed_value`)
 is skipped in lenient mode with a `{"listener": "shots", "offset": ...,
 "error": ...}` entry appended, or raises `StreamError` in strict mode — no
 new error classes, this reuses `proplog.py`'s existing bounds-checked
-primitives as-is. A shot event whose `ms` doesn't resolve is dropped with a
-recorded error rather than emitted with a fabricated timestamp, mirroring
-`hits.py`'s existing treatment of unresolvable `ms`.
+primitives as-is. A shot event whose `ms` doesn't resolve gets
+`time_in_seconds=0.0` (via the same `None`-safe fallback `hits.py` already
+uses, not a fabricated real value) rather than a crash — in practice this
+path is structurally unreachable, since ammo events are only scanned from
+`clock.region_start` onward and every offset at or past `region_start`
+resolves to a real clock entry; the fallback exists only as the same
+defensive `None`-handling shape used throughout this codebase, not because
+a real unresolvable case has ever been observed.
 
 The reload-vs-real-shot boundary (the ≤10 filter) is **not** treated as an
 error case to special-case further — an ambiguous jump near the threshold
