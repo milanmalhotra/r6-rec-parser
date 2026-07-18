@@ -1732,3 +1732,13 @@ rather than guessed around:
   unconfirmed from bytes alone (possibly an instant-kill headshot mechanic
   that skips an intermediate HP tick); would need more samples or a
   controlled recording to characterize further.
+
+**Update 2026-07-17 (later): shots decoder shipped.** Session 7's shots
+research above was productionized via the normal brainstorm → spec → plan →
+subagent-driven TDD cycle on branch `phase-2-shots-decoder` — see
+`docs/specs/2026-07-17-phase-2-shots-decoder-design.md` and
+`docs/superpowers/plans/2026-07-17-phase-2-shots-decoder.md`. Closes GitHub
+issue #8. Reused the hits milestone's kill-anchored weapon→shooter map
+directly rather than re-deriving attribution, which is why this shipped as
+almost pure reuse instead of new research. This closes the last open item
+of the phase-2 roadmap row.

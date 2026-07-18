@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Shots decoder shipped: bullet-fired count/timing, shooter attribution (2026-07-17)
+
+- `recparser` now emits a `shots[]` array — one entry per real trigger pull
+  (hit or miss), with millisecond timing, kill-anchored shooter attribution,
+  and a cross-link to the corresponding `hits[]` entry when a shot connects.
+  Closes GitHub issue #8, the last open item of the phase-2 roadmap row.
+- Built almost entirely on machinery the hits milestone (2026-07-17) already
+  shipped: the ammo-decrement mechanism was validated in session 7
+  (2026-07-15, 77.3% exact / 80.2% within ±2 against r6data across 172
+  player-rounds), but stalled on weapon-entity→player attribution until the
+  hits milestone's kill-anchored map solved it as a side effect. The shared
+  ammo-burst/kill-anchor/attribution logic was promoted from
+  `recparser/hits.py` into `recparser/proplog.py` as reusable primitives
+  rather than duplicated.
+- Aim (yaw/pitch) and per-shot weapon identity are explicitly out of scope
+  (deferred to phase 3 and GitHub issue #4 respectively).
+- Known, accepted limitations carried in from the hits milestone (not new):
+  shooter coverage ceiling for players with zero kills (issue #4),
+  cross-firefight attribution leak (issue #6), and one weapon/fire-mode
+  category's overcount found in session 7 (never root-caused). r6data's own
+  `shots[]` has the same completeness gaps already found for `hits[]` — its
+  `compare_shots()` eval comparator is trimmed to a per-player count sanity
+  check, reported for context, not a done-gate.
+- Real-data integration testing (Border R01) confirmed issue #6's
+  cross-firefight leak has a materially bigger practical impact on shots
+  than on hits: `build_weapon_shooter_map` mapped two weapon entities to a
+  single kill-anchored shooter, sweeping a victim's entire round of gunfire
+  (~80 shots, likely Xquiset's, swept into BallCradler's 186-shot total)
+  into an unrelated player's count — for hits, the same root cause only
+  misattributes one event. Asserted explicitly in
+  `tests/test_shots.py::test_border_r01_cross_firefight_leak_inflates_shooter_total`
+  rather than hidden, same pattern as issues #6/#7's existing hits tests.
+
 ### Shots/hits milestone closed: HP-tracking decoder with shooter attribution (2026-07-17)
 
 - `recparser` now emits real per-hit data via a newly-discovered

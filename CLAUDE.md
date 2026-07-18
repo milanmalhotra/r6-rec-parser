@@ -23,7 +23,7 @@ parser we can inspect, fix, and extend.
 |---|---|---|
 | 0 | Container (dissect magic + chunked zstd) + signature census | done |
 | 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | done (eval 100.0%, 29 matches / 113 rounds, 2026-07-13) |
-| 2 | Crack shot/hit records (RE vs r6data's stored `hits`) | weapons/loadouts done (incl. gadgets, 2026-07-16); hits decoder done (footage-validated, 2026-07-17, 2 known limitations tracked as issues #6/#7); shots (bullet-fired events) still open |
+| 2 | Crack shot/hit records (RE vs r6data's stored `hits`) | done — weapons/loadouts (incl. gadgets, 2026-07-16), hits (footage-validated, 2026-07-17), and shots (bullet-fired count/timing, 2026-07-17) all shipped; known limitations tracked as issues #4/#6/#7 |
 | 3 | Player positions (controlled recordings; novel research — nobody has this right) | future |
 | 4 | Siege Coach integration (tracked in Siege-Coach issue #66) | future |
 
