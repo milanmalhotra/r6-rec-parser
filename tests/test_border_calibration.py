@@ -2,6 +2,11 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
+numpy = pytest.importorskip("numpy")
+PIL = pytest.importorskip("PIL")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # noqa: E402
 
 BORDER_DIR = (
@@ -32,8 +37,15 @@ def test_border_blueprint_image_present():
 from tools.research.ground_truth.border_calibration import CalibrationResult, solve  # noqa: E402
 
 
-def test_solve_reproduces_known_border_calibration():
-    result = solve()
+@pytest.fixture(scope="module")
+def solved():
+    from tools.research.ground_truth.border_calibration import solve
+
+    return solve()
+
+
+def test_solve_reproduces_known_border_calibration(solved):
+    result = solved
     assert isinstance(result, CalibrationResult)
     assert result.rotation_deg == 90
     assert result.mirror is False
@@ -51,10 +63,7 @@ from tools.research.ground_truth.border_calibration import (  # noqa: E402
 )
 
 
-def test_load_calibration_matches_solve_output():
-    from tools.research.ground_truth.border_calibration import solve
-
-    solved = solve()
+def test_load_calibration_matches_solve_output(solved):
     loaded = load_calibration()
     assert loaded.rotation_deg == solved.rotation_deg
     assert loaded.mirror == solved.mirror
