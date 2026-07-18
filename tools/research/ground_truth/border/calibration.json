@@ -1,0 +1,16 @@
+{
+  "map": "Border (Y10)",
+  "floor": "1F",
+  "rotation_deg": 90,
+  "mirror": false,
+  "scale": 10.0,
+  "offset_x": -50.69502639770508,
+  "offset_y": -447.9841499328613,
+  "wall_score": 0.6041666666666666,
+  "inside_score": 0.9166666666666666,
+  "confidence": "low",
+  "confidence_note": "Coarse grid search (3px position step, 0.25 px/m scale step) over 48 reinforcement points from a single match. The winning wall-alignment score (~0.60, combined score ~0.68) beat the runner-up orientation by a thin margin (~0.68 vs ~0.66) - treat this as a starting point, not a validated ~1m-accurate transform. Refine (finer search step, more matches/points, or a continuous optimizer) before relying on it for phase-3 accuracy claims.",
+  "source_points": "border/points.json",
+  "source_blueprint": "border/r6-maps-border-blueprint-1.jpg",
+  "solved_by": "tools/research/ground_truth/border_calibration.py:solve()"
+}

@@ -100,3 +100,34 @@ def solve(points_path=DEFAULT_POINTS, blueprint_path=DEFAULT_BLUEPRINT):
                                 inside_score=float(rs),
                             )
     return best
+
+
+def load_calibration(path=DEFAULT_CALIBRATION):
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    return CalibrationResult(
+        rotation_deg=d["rotation_deg"],
+        mirror=d["mirror"],
+        scale=d["scale"],
+        offset_x=d["offset_x"],
+        offset_y=d["offset_y"],
+        wall_score=d["wall_score"],
+        inside_score=d["inside_score"],
+    )
+
+
+def world_to_pixel(x, y, calib):
+    qx, qy = (-x, y) if calib.mirror else (x, y)
+    for _ in range((calib.rotation_deg // 90) % 4):
+        qx, qy = -qy, qx
+    return qx * calib.scale + calib.offset_x, qy * calib.scale + calib.offset_y
+
+
+def pixel_to_world(px, py, calib):
+    qx = (px - calib.offset_x) / calib.scale
+    qy = (py - calib.offset_y) / calib.scale
+    for _ in range((calib.rotation_deg // 90) % 4):
+        qx, qy = qy, -qx
+    if calib.mirror:
+        qx = -qx
+    return qx, qy

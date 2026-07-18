@@ -42,3 +42,42 @@ def test_solve_reproduces_known_border_calibration():
     assert abs(result.offset_y - (-447.98414993286133)) < 0.01
     assert abs(result.wall_score - 0.6041666666666666) < 0.001
     assert abs(result.inside_score - 0.9166666666666666) < 0.001
+
+
+from tools.research.ground_truth.border_calibration import (  # noqa: E402
+    load_calibration,
+    pixel_to_world,
+    world_to_pixel,
+)
+
+
+def test_load_calibration_matches_solve_output():
+    from tools.research.ground_truth.border_calibration import solve
+
+    solved = solve()
+    loaded = load_calibration()
+    assert loaded.rotation_deg == solved.rotation_deg
+    assert loaded.mirror == solved.mirror
+    assert abs(loaded.scale - solved.scale) < 1e-9
+    assert abs(loaded.offset_x - solved.offset_x) < 0.01
+    assert abs(loaded.offset_y - solved.offset_y) < 0.01
+
+
+def test_calibration_json_documents_fit_confidence():
+    import json
+
+    from tools.research.ground_truth.border_calibration import DEFAULT_CALIBRATION
+
+    with open(DEFAULT_CALIBRATION, encoding="utf-8") as f:
+        raw = json.load(f)
+    assert raw["confidence"] == "low"
+    assert len(raw["confidence_note"]) > 0
+
+
+def test_pixel_world_round_trip():
+    calib = load_calibration()
+    for x, y in [(98.24, -81.53), (103.24, -73.51), (86.95, -83.81)]:
+        px, py = world_to_pixel(x, y, calib)
+        rx, ry = pixel_to_world(px, py, calib)
+        assert abs(rx - x) < 1e-6
+        assert abs(ry - y) < 1e-6
