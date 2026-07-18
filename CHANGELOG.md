@@ -29,9 +29,9 @@
   cross-firefight leak has a materially bigger practical impact on shots
   than on hits: `build_weapon_shooter_map` mapped two weapon entities to a
   single kill-anchored shooter, sweeping a victim's entire round of gunfire
-  (~80 shots, likely Xquiset's, swept into BallCradler's 186-shot total)
-  into an unrelated player's count — for hits, the same root cause only
-  misattributes one event. Asserted explicitly in
+  (~80 shots, likely Xquiset's) into BallCradler's 186-shot total — for
+  hits, the same root cause only misattributes one event. Asserted
+  explicitly in
   `tests/test_shots.py::test_border_r01_cross_firefight_leak_inflates_shooter_total`
   rather than hidden, same pattern as issues #6/#7's existing hits tests.
 
