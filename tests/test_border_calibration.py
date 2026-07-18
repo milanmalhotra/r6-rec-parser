@@ -27,3 +27,18 @@ def test_border_blueprint_image_present():
 
     im = Image.open(BORDER_DIR / "r6-maps-border-blueprint-1.jpg")
     assert im.size[0] > 0 and im.size[1] > 0
+
+
+from tools.research.ground_truth.border_calibration import CalibrationResult, solve  # noqa: E402
+
+
+def test_solve_reproduces_known_border_calibration():
+    result = solve()
+    assert isinstance(result, CalibrationResult)
+    assert result.rotation_deg == 90
+    assert result.mirror is False
+    assert abs(result.scale - 10.0) < 1e-9
+    assert abs(result.offset_x - (-50.695026397705078)) < 0.01
+    assert abs(result.offset_y - (-447.98414993286133)) < 0.01
+    assert abs(result.wall_score - 0.6041666666666666) < 0.001
+    assert abs(result.inside_score - 0.9166666666666666) < 0.001
