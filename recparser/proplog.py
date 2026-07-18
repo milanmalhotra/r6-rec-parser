@@ -3,6 +3,8 @@ grammar underlying the phase-0/1 known-format signatures and the phase-2
 hits/kills/ammo signals alike. Format authority:
 docs/research/phase-2-findings.md, session 10. Not r6-dissect: this grammar
 was never previously documented by that project."""
+from dataclasses import dataclass
+
 from .errors import StreamError
 
 CLOCK_PROP = bytes.fromhex("1837466c")
@@ -97,3 +99,213 @@ class ClockTable:
             else:
                 hi = mid
         return self._table[lo - 1][1] if lo else None
+
+
+KILL_PROP = bytes.fromhex("1cd2b19d")
+AMMO_PROP = bytes.fromhex("77ca96de")
+SHOOTER_NAME_PROP = bytes.fromhex("d9133cba")
+VICTIM_NAME_PROP = bytes.fromhex("ac190f70")
+
+KILL_MS_TOLERANCE = 100
+BURST_GAP_MS = 2500
+KILL_NAME_WINDOW = 1200
+
+NO_GUNFIRE_CORRELATED = "no_gunfire_correlated"
+NO_KILL_ANCHOR = "no_kill_anchor"
+
+
+@dataclass
+class AmmoEvent:
+    ms: int | None
+    mag: int
+
+
+def read_length_prefixed_string(stream: bytes, at: int) -> tuple[str, int]:
+    """Reads a 1-byte length prefix followed by that many UTF-8 bytes,
+    starting at `at` (the length-byte position). Returns (decoded string,
+    offset just past the string body). Shared by every length-prefixed
+    string read in this project (kill-event shooter/victim names, player-
+    record names, the uuid record's content) instead of separate hand-rolled
+    versions.
+
+    Bytes slicing silently clips instead of raising when a claimed length
+    runs past the end of the stream, which would otherwise let a truncated
+    record return a corrupted-but-"successful" string with no error signal
+    at all - exactly the failure this project's error contract exists to
+    prevent. Raises StreamError in both truncation cases (missing length
+    byte, or body running past EOF) so every call site can react
+    consistently - whether that means raise/record-an-error, or, for scans
+    that treat a bad candidate as simply "not a match", just skip it.
+
+    Note: this only catches truncation relative to the *whole* stream. If a
+    length byte is simply wrong (not truncated) but enough trailing stream
+    data happens to exist from other records to satisfy it, this can't
+    detect that - the format has no independent record-boundary marker to
+    check against. That's a structural limit of a length-prefixed encoding,
+    not something a bounds check alone can close."""
+    if at >= len(stream):
+        raise StreamError("truncated length-prefixed string (missing length byte)", offset=at)
+    ln = stream[at]
+    end = at + 1 + ln
+    if end > len(stream):
+        raise StreamError(
+            f"truncated length-prefixed string (need {ln} bytes, "
+            f"{len(stream) - at - 1} available)", offset=at,
+        )
+    return stream[at + 1:end].decode("utf-8", errors="replace"), end
+
+
+def format_time(ms: int | None) -> str:
+    if ms is None:
+        return ""
+    secs = ms // 1000
+    return f"{secs // 60}:{secs % 60:02d}"
+
+
+def extract_kill_anchors(stream: bytes, clock: ClockTable) -> list[dict]:
+    """Structural scan with no strict/errors plumbing of its own - a
+    truncated shooter/victim name candidate is skipped in favor of trying
+    the next occurrence in the window; if none pan out, the anchor simply
+    isn't recorded at all - never a corrupted name."""
+    anchors = []
+    for i in find_all(stream, KILL_PROP, start=clock.region_start):
+        if full_form_handle(stream, i) is None:
+            continue
+        window_end = i + KILL_NAME_WINDOW
+        shooter = victim = None
+        for j in find_all(stream, b"\x22" + SHOOTER_NAME_PROP, i, window_end):
+            try:
+                shooter, _ = read_length_prefixed_string(stream, j + 5)
+            except StreamError:
+                continue
+            break
+        for j in find_all(stream, b"\x22" + VICTIM_NAME_PROP, i, window_end):
+            try:
+                victim, _ = read_length_prefixed_string(stream, j + 5)
+            except StreamError:
+                continue
+            break
+        ms = clock.ms_at(i)
+        if shooter and victim and ms is not None:
+            anchors.append({"ms": ms, "shooter": shooter, "victim": victim})
+    return anchors
+
+
+def extract_ammo_bursts(
+    stream: bytes, clock: ClockTable, strict: bool, errors: list[dict], listener: str,
+) -> dict[bytes, list[list[AmmoEvent]]]:
+    by_entity: dict[bytes, list[AmmoEvent]] = {}
+    for i in find_all(stream, AMMO_PROP, start=clock.region_start):
+        handle = full_form_handle(stream, i)
+        if handle is None:
+            continue
+        if i + 4 >= len(stream):
+            err = StreamError("truncated ammo record (missing type byte)", offset=i)
+            if strict:
+                raise err
+            errors.append({"listener": listener, "offset": i, "error": str(err)})
+            continue
+        if stream[i + 4] != 0x04:
+            continue
+        try:
+            mag_raw, _ = read_typed_value(stream, i + 5, 0x04)
+        except StreamError as e:
+            if strict:
+                raise
+            errors.append({"listener": listener, "offset": i, "error": str(e)})
+            continue
+        mag = int.from_bytes(mag_raw, "little")
+        by_entity.setdefault(handle, []).append(AmmoEvent(ms=clock.ms_at(i), mag=mag))
+    return {handle: _group_bursts(events) for handle, events in by_entity.items()}
+
+
+def _group_bursts(events: list[AmmoEvent]) -> list[list[AmmoEvent]]:
+    bursts: list[list[AmmoEvent]] = []
+    current: list[AmmoEvent] = []
+    for ev in events:
+        if (current and current[-1].ms is not None and ev.ms is not None
+                and current[-1].ms - ev.ms > BURST_GAP_MS):
+            bursts.append(current)
+            current = []
+        current.append(ev)
+    if current:
+        bursts.append(current)
+    return bursts
+
+
+def _burst_brackets(burst: list[AmmoEvent], ms: int) -> bool:
+    ms_values = [e.ms for e in burst if e.ms is not None]
+    if not ms_values:
+        return False
+    return min(ms_values) - KILL_MS_TOLERANCE <= ms <= max(ms_values) + KILL_MS_TOLERANCE
+
+
+def build_weapon_shooter_map(
+    kill_anchors: list[dict], bursts_by_entity: dict[bytes, list[list[AmmoEvent]]],
+) -> dict[bytes, str]:
+    weapon_to_shooter: dict[bytes, str] = {}
+    for anchor in kill_anchors:
+        for entity, bursts in bursts_by_entity.items():
+            if entity in weapon_to_shooter:
+                continue
+            if any(_burst_brackets(b, anchor["ms"]) for b in bursts):
+                weapon_to_shooter[entity] = anchor["shooter"]
+    return weapon_to_shooter
+
+
+def _closest_event_ms_distance(bursts: list[list[AmmoEvent]], ms: int) -> int:
+    """Smallest |event.ms - ms| across every individual ammo event in these
+    bursts (not the burst's overall span) - used to rank competing weapons
+    when more than one brackets the same hit, not to decide bracketing
+    itself (that stays _burst_brackets's looser, already-validated span
+    check)."""
+    return min(abs(e.ms - ms) for b in bursts for e in b if e.ms is not None)
+
+
+def attribute_shooter(
+    ms: int | None, victim: str | None,
+    bursts_by_entity: dict[bytes, list[list[AmmoEvent]]],
+    weapon_to_shooter: dict[bytes, str],
+) -> tuple[str | None, str | None]:
+    if ms is None:
+        return None, NO_GUNFIRE_CORRELATED
+    bracketing = [
+        entity for entity, bursts in bursts_by_entity.items()
+        if any(_burst_brackets(b, ms) for b in bursts)
+    ]
+    if not bracketing:
+        return None, NO_GUNFIRE_CORRELATED
+    # Rank every candidate weapon by how close its nearest individual shot
+    # actually landed to this hit's own ms, instead of just returning
+    # whichever mapped entity happens to be encountered first in dict-
+    # iteration order. Real data showed this matters even outside the
+    # self-attribution case below: in one match, a bystander's weapon
+    # (dist ~350ms) was returned as the shooter of a kill ahead of the
+    # actual killer's weapon, which had an ammo event at the *exact* kill
+    # ms (dist 0) - purely because it was inserted into the dict first.
+    # Preferring the closest candidate fixes that class of mis-attribution
+    # too, not just the self-hit case.
+    candidates: list[tuple[int, str]] = []
+    for entity in bracketing:
+        shooter = weapon_to_shooter.get(entity)
+        if shooter is None:
+            continue
+        # A weapon's ammo-fire burst is never legitimate evidence a player
+        # shot themselves - this HIT_PROP channel tracks bullet damage, and
+        # Siege has no self-inflicted-gunfire mechanic. See
+        # docs/research/phase-2-findings.md session 10 and
+        # recparser/hits.py's module docs for the alvaggs./GodIyWrx case
+        # this exclusion was found from. A no-op when victim is None (shots
+        # have no victim of their own to exclude against).
+        if shooter == victim:
+            continue
+        candidates.append((_closest_event_ms_distance(bursts_by_entity[entity], ms), shooter))
+    if not candidates:
+        return None, NO_KILL_ANCHOR
+    # Stable sort on distance alone: an exact tie between two DIFFERENT
+    # shooters resolves by whichever entity came first in
+    # bursts_by_entity's scan order, not a deliberate tie-break rule. Known,
+    # accepted imprecision - not silently guessed, just not disambiguated
+    # further; a real fix would need a tighter signal than ms-distance alone.
+    candidates.sort(key=lambda c: c[0])
+    return candidates[0][1], None
