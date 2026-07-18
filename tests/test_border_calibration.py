@@ -1,0 +1,29 @@
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # noqa: E402
+
+BORDER_DIR = (
+    Path(__file__).resolve().parents[1]
+    / "tools" / "research" / "ground_truth" / "border"
+)
+
+
+def test_border_points_data_has_expected_shape():
+    with open(BORDER_DIR / "points.json", encoding="utf-8") as f:
+        data = json.load(f)
+    assert data["map"] == "Border (Y10)"
+    assert len(data["kills"]) == 5
+    assert len(data["deaths"]) == 19
+    assert len(data["reinforcements"]) == 71
+    # spot check one full record shape on each list
+    assert set(data["deaths"][0]) == {"round", "user", "x", "y", "z"}
+    assert set(data["reinforcements"][0]) == {"round", "user", "order", "t", "x", "y", "z"}
+
+
+def test_border_blueprint_image_present():
+    from PIL import Image
+
+    im = Image.open(BORDER_DIR / "r6-maps-border-blueprint-1.jpg")
+    assert im.size[0] > 0 and im.size[1] > 0
