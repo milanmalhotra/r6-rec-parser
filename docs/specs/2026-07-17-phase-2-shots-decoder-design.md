@@ -2,11 +2,12 @@
 
 Productionizes the session-7 research finding (`docs/research/phase-2-findings.md`,
 "session 7: shots literature check" through "session 7 continued") into
-`recparser`. Closes out the last open thread of the phase-2 roadmap item
-("shots (bullet-fired events) still open" in `CLAUDE.md`). Related but not
-blocking: issue #4 (weapon→player direct bridge) stays open as a documented
-fast-follow for both hits and shots; issue #2 (friendly-fire stat) is a future
-feature this decoder's shooter/victim data would enable but does not itself
+`recparser`. Closes GitHub issue #8 (shots-productionization tracking issue)
+and, with it, the last open thread of the phase-2 roadmap item ("shots
+(bullet-fired events) still open" in `CLAUDE.md`). Related but not blocking:
+issue #4 (weapon→player direct bridge) stays open as a documented fast-follow
+for both hits and shots; issue #2 (friendly-fire stat) is a future feature
+this decoder's shooter/victim data would enable but does not itself
 implement.
 
 ## What "shots" means here, and what it doesn't
