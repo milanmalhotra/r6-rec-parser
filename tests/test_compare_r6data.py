@@ -50,27 +50,24 @@ def test_empty_both_sides_scores_one_free_point():
     assert (p, q, mm) == (1.0, 1.0, [])
 
 
-def test_shots_per_player_counts_and_seq_alignment():
-    ref = [{"playerIndex": 0, "seq": 1, "timeInSeconds": 10.0, "yaw": 90.0, "pitch": -5.0},
-           {"playerIndex": 0, "seq": 2, "timeInSeconds": 11.0, "yaw": 91.0, "pitch": -5.0}]
-    ours = [{"shooter": "alice", "seq": 1, "timeSecs": 10.1, "yaw": 90.0, "pitch": -5.0},
-            {"shooter": "alice", "seq": 2, "timeSecs": 11.1, "yaw": 91.0, "pitch": -5.0}]
+def test_shots_per_player_counts_match_full_score():
+    ref = [{"playerIndex": 0}, {"playerIndex": 0}]
+    ours = [{"shooter": "alice"}, {"shooter": "alice"}]
     p, q, mm = compare_shots(ours, ref, IDX)
     assert p == q and mm == []
 
 
-def test_shot_count_mismatch_costs():
-    ref = [{"playerIndex": 0, "seq": 1, "timeInSeconds": 10.0, "yaw": 0.0, "pitch": 0.0}]
-    p, q, mm = compare_shots([], ref, IDX)
-    assert p < q and mm
-
-
-def test_shot_seq_unmatched_costs_one_point_even_when_counts_match():
-    ref = [{"playerIndex": 0, "seq": 1, "timeInSeconds": 10.0, "yaw": 0.0, "pitch": 0.0}]
-    ours = [{"shooter": "alice", "seq": 99, "timeSecs": 10.0, "yaw": 0.0, "pitch": 0.0}]
+def test_shots_per_player_count_mismatch_costs_one_point_per_missing_shot():
+    ref = [{"playerIndex": 0}, {"playerIndex": 0}, {"playerIndex": 0}]
+    ours = [{"shooter": "alice"}]
     p, q, mm = compare_shots(ours, ref, IDX)
-    assert q - p == len(mm) == 1
-    assert "unmatched" in mm[0]
+    assert q - p == len(mm) == 2
+    assert all("shots count alice" in m for m in mm)
+
+
+def test_shots_empty_both_sides_scores_one_free_point():
+    p, q, mm = compare_shots([], [], IDX)
+    assert (p, q, mm) == (1.0, 1.0, [])
 
 
 def test_loadout_field_mismatch_one_line_per_field():

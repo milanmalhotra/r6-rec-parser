@@ -52,11 +52,20 @@ def compare_hits(ours: list[dict], ref: list[dict], idx2name: dict[int, str],
     return points, possible, mismatches
 
 
-def compare_shots(ours: list[dict], ref: list[dict], idx2name: dict[int, str],
-                  time_tol: float = 0.5) -> tuple[float, float, list[str]]:
+def compare_shots(
+    ours: list[dict], ref: list[dict], idx2name: dict[int, str],
+) -> tuple[float, float, list[str]]:
+    """Per-player shot-COUNT comparison only. The original seq/yaw/pitch
+    matching half (removed here) was written speculatively before any shots
+    research existed - this decoder emits neither (no seq concept; aim is
+    explicitly out of scope, see
+    docs/specs/2026-07-17-phase-2-shots-decoder-design.md). Context/sanity-
+    check only, not a done-gate: r6data's own shots[] has the same
+    completeness gaps already found for hits[] (see r6data-hits-incomplete
+    project memory)."""
     points = possible = 0.0
     mismatches: list[str] = []
-    our_counts = Counter(s.get("shooter", "") for s in ours)
+    our_counts = Counter(s.get("shooter") for s in ours if s.get("shooter"))
     ref_counts = Counter(idx2name.get(s.get("playerIndex"), "?") for s in ref)
     if not ours and not ref:
         return 1.0, 1.0, []
@@ -66,20 +75,6 @@ def compare_shots(ours: list[dict], ref: list[dict], idx2name: dict[int, str],
         points += min(a, b)
         if a != b:
             mismatches.extend([f"shots count {name}: ours={a} ref={b}"] * abs(a - b))
-    our_by_seq = {s.get("seq"): s for s in ours if s.get("seq") is not None}
-    for r in ref:
-        s = our_by_seq.get(r.get("seq"))
-        possible += 1
-        if s is None:
-            mismatches.append(f"shot seq={r.get('seq')}: unmatched (ref only)")
-            continue
-        dt = abs(s.get("timeSecs", 0.0) - r.get("timeInSeconds", 0.0))
-        aim_ok = (abs(s.get("yaw", 0.0) - r.get("yaw", 0.0)) <= 0.01
-                  and abs(s.get("pitch", 0.0) - r.get("pitch", 0.0)) <= 0.01)
-        if dt <= time_tol and aim_ok:
-            points += 1
-        else:
-            mismatches.append(f"shot seq={r.get('seq')}: dt={dt:.2f}s aim_ok={aim_ok}")
     return points, possible, mismatches
 
 
