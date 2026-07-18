@@ -14,6 +14,7 @@ from .weapon_names import GAMEID_TO_WEAPON_NAME
 
 if TYPE_CHECKING:
     from .hits import Hit
+    from .shots import Shot
 
 
 @dataclass
@@ -30,6 +31,7 @@ class Loadout:
 @dataclass
 class CombatState:
     hits: list["Hit"] = field(default_factory=list)
+    shots: list["Shot"] = field(default_factory=list)
     loadouts: list[Loadout] = field(default_factory=list)
 
 

@@ -214,10 +214,19 @@ def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_stric
 
     d = parse_round(path, strict=False)
     assert d["hits"] == []
-    assert d["_errors"] == [{
-        "listener": "hits", "offset": None,
-        "error": "no round-clock entries found in stream (offset=0)",
-    }]
+    assert d["shots"] == []
+    # read_shots's ClockTable hard-fails the same way on a clock-less stream,
+    # so lenient mode records one boundary error per decoder.
+    assert d["_errors"] == [
+        {
+            "listener": "hits", "offset": None,
+            "error": "no round-clock entries found in stream (offset=0)",
+        },
+        {
+            "listener": "shots", "offset": None,
+            "error": "no round-clock entries found in stream (offset=0)",
+        },
+    ]
 
     with pytest.raises(StreamError):
         parse_round(path, strict=True)
@@ -266,6 +275,26 @@ def test_round_to_dict_includes_hits():
         "hpBefore": 100.0, "hpAfter": 0.0, "maxHp": 100.0, "damage": 100.0,
         "headshot": True, "isKill": True, "shooterUnknownReason": None,
     }]
+
+
+from recparser.shots import Shot, ShotHit
+
+
+def test_round_to_dict_includes_shots():
+    st = _state()
+    st.combat = CombatState(shots=[
+        Shot(shooter="alice", shooter_unknown_reason=None, time="0:40",
+             time_in_seconds=40.0, hit=ShotHit(victim="bob", damage=24.0, is_kill=False)),
+        Shot(shooter=None, shooter_unknown_reason="no_kill_anchor", time="0:41",
+             time_in_seconds=41.0, hit=None),
+    ])
+    d = round_to_dict(st, {"streamBytes": 1}, [])
+    assert d["shots"] == [
+        {"shooter": "alice", "shooterUnknownReason": None, "timeSecs": 40.0,
+         "hit": {"victim": "bob", "damage": 24.0, "isKill": False}},
+        {"shooter": None, "shooterUnknownReason": "no_kill_anchor", "timeSecs": 41.0,
+         "hit": None},
+    ]
 
 
 @pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")

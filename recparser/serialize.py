@@ -3,6 +3,7 @@ behavior mirror the Go struct tags exactly (the differential eval depends on
 byte-identical key names)."""
 from .combat import Loadout
 from .hits import Hit
+from .shots import Shot
 from .events import MatchUpdate, RoundState
 from .header import HeaderPlayer
 from .ids import gamemode_name, map_name, matchtype_name, operator_name
@@ -58,6 +59,15 @@ def _hit_to_dict(h: Hit) -> dict:
         "hpBefore": h.hp_before, "hpAfter": h.hp_after, "maxHp": h.max_hp,
         "damage": h.damage, "headshot": h.headshot, "isKill": h.is_kill,
         "shooterUnknownReason": h.shooter_unknown_reason,
+    }
+
+
+def _shot_to_dict(s: Shot) -> dict:
+    return {
+        "shooter": s.shooter, "shooterUnknownReason": s.shooter_unknown_reason,
+        "timeSecs": s.time_in_seconds,
+        "hit": ({"victim": s.hit.victim, "damage": s.hit.damage, "isKill": s.hit.is_kill}
+                if s.hit is not None else None),
     }
 
 
@@ -119,6 +129,7 @@ def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     d["matchID"] = h.match_id
     d["matchFeedback"] = [_update_to_dict(u) for u in st.match_feedback]
     d["hits"] = [_hit_to_dict(h) for h in st.combat.hits] if st.combat else []
+    d["shots"] = [_shot_to_dict(s) for s in st.combat.shots] if st.combat else []
     d["loadouts"] = [_loadout_to_dict(lo) for lo in st.combat.loadouts] if st.combat else []
     d["_census"] = census_d
     d["_errors"] = errors

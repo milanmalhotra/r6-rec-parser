@@ -10,6 +10,7 @@ from .events import (
 )
 from .header import player_index_by_username, read_header
 from .hits import read_hits
+from .shots import read_shots
 from .scan import census, scan
 from .serialize import round_to_dict
 from .stream import ByteReader
@@ -99,6 +100,14 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
             raise
         errors.append({"listener": "hits", "offset": None, "error": str(e)})
         st.combat.hits = []
+    try:
+        st.combat.shots = read_shots(stream, st.combat.hits, strict, errors)
+    except StreamError as e:
+        # Same unconditional-ClockTable-failure shape as read_hits above.
+        if strict:
+            raise
+        errors.append({"listener": "shots", "offset": None, "error": str(e)})
+        st.combat.shots = []
     derive_round_outcome(st)
     try:
         derive_loadout_attribution(st)
