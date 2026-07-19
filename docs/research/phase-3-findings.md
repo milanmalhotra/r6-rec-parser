@@ -257,3 +257,133 @@ Session-1 list still stands (multi-player attribution remains the gating
 item), plus: lean-right encoding, crouch marker, sprint's 7th sub-record
 identity, `3001`-skip condition, and what the composite's trailing
 property-style sub-records (handles `5c d3 02 f0` etc.) reference.
+
+## Session 3 (2026-07-19) — movement section fully framed; entity handles + frame-counter time bridge (solo recording 3)
+
+Third controlled solo recording:
+`MatchReplay\Match-2026-07-19_15-20-16-8216\` (match `7c6c40b7-…-7010b10218a3`,
+Border, **Zofia** — attacker, so rappel is testable; backed up to
+`Saved GT Matches`). Script: sprint from EXT Valley spawn, melee a
+barricade, stairs down/up (floor transition), fall off a 2F ledge,
+launcher shot (breaks a barricade), hard-breach placement, a full rappel
+sequence (down/up, lateral, corner swing, rappel-sprint, swing-in), then
+stationary ADS shooting (uncontrolled + controlled spray), leans, reloads.
+Ground truth: written game-clock action log + the phase-2 ammo events
+(73 exact-ms bullet/launcher records — first time phase-2 decoding served
+as intra-file ground truth for phase 3).
+
+### The headline: the movement section is a walkable record chain
+
+Signature-scanning is over. The movement section is a flat sequence of
+
+    [entity handle, 4B, pattern xxxx00f0][00 00 00 00][u32 payload len][payload]
+
+records (`tools/research/scratch_rec3_walker2.py` walks the whole section;
+byte-exact on a hand-decoded stretch, 82% of section bytes in records, the
+rest is small inter-record tails). Payloads are the familiar FC-UPDATE
+(`60 73 85 fe` + subtype tag) bodies. Census (this recording):
+
+| handle | n | payload |
+|---|---|---|
+| `127000f0` | 4,201 | **player pawn per-tick record** — position tags `b0xx`/`30xx`, BMA bone composite |
+| `f97f00f0` | 3,194 | `3001`/`3801` per-tick container (session 1's "3001") |
+| `fc7000f0` | 1,322 | `4004` |
+| `3d7e00f0` | 557 | `400a` — six xyz tuples/record (rappel-rope / anchor geometry?) |
+| `317e00f0` | 406 | `8002/8003/8001` |
+| `0a7e00f0` | 78 | `2004` — the hard-breach charge entity (39 of its records sit exactly in the breach window) |
+
+**Multi-player attribution now has a concrete mechanism candidate**: the
+per-tick movement records are keyed by entity handle in the same
+`xxxx00f0` handle-space phase 2 already uses for weapon entities
+(`847c00f0` = this recording's M762, `8e7c00f0` = the KS79). Expectation
+for a 2-player recording: a second pawn handle alongside `127000f0`.
+
+### The frame counter — exact time bridge, BMA heuristic retired
+
+Every non-stub player record is followed by a 14-byte tail whose first u32
+is a **frame counter incrementing by 5 per tick** (measured delta
+distribution: 5 ×3,257; 0 ×68 — same-tick duplicate records; rare 1–16
+hiccups). ~144 Hz simulation (regression: 6.9548 ms/unit), every 5th
+frame recorded → the known ~34.7 ms tick. Crucially the counter shares
+sequence-space with the live-region packet frames (`[seq][len][00×4 04]
+[innerlen]`, movement counters 16..16431 vs property seqs 152..16429), and
+those frames carry the exact property clock — so a linear regression of
+property (seq, ms) pairs gives slope AND intercept with **no anchor
+assumptions**. Session-2's BMA-dedupe bridge is retired (in this
+recording it silently over-counted by 295 and drifted up to ~3 s;
+falsified by the ammo-event ground truth).
+
+Validation of the counter bridge (all held-out): stairs-down z-departure
+decoded 29:32.18 (logged 29:32); fall landing 29:14.66 (logged 29:14);
+rappel attach 28:53.4 (logged 28:53); both reload animation clusters at
+28:26 and 28:16 (logged 28:26/28:16); the standing turn at the stair
+bottom shows 0.28 m of drift (logged as a stationary turn).
+
+### Floor transitions & falling
+
+- **Stairs** — clean linear z ramp 4.20 → −0.20 (2F → 1F Border heights),
+  ~0.06 z per tick at walk speed, x/y advancing along the stair line.
+  Same shape both directions.
+- **Fall** — ballistic: z drops 1.0 → −0.25 in ~4 ticks (accelerating),
+  overshoots to −0.25 on landing, settles at −0.20. Trivially separable
+  from stair ramps by slope.
+
+### Rappel
+
+Position keyframes continue normally on rappel (exterior wall plane):
+attach reads as z rising *above* interior floor height at frozen x/y
+(over-the-wall mount, 4.19 → 5.47 while climbing), lateral movement is
+xy translation along the wall line, rappel-sprint is the same but faster.
+Structurally distinct player-record profile per mode (record len / dominant
+position tag): walk `1158/b001`, sprint `1158+1208/b001+b803` (the +50B is
+the 7th bone sub-record), rappel-vertical `1081-1098/b001+3006`,
+rappel-lateral `1132/b801+b803`, stationary-ADS-shooting `3806/3008/3006`
+family with zero position keyframes.
+
+### The "animation overlay" sub-record (and what it is not)
+
+Ticks whose player record contains a **second** BMA bone composite
+(+~80-100B) mark upper-body animation overlays: weapon raise at spawn
+(29:58), launcher equip/fire/stow (29:07–29:03), hard-breach placement
+(29:00–28:57), and both reloads (28:26–23, 28:16–14) — every cluster
+matches the log. It is **not** per-shot (the 73 exact-ms ammo events sit
+between/before these clusters; reloads happen between bursts), and melee
+swings produce none. During the hard-breach interaction the player record
+switches to a zeroed/stub payload form for ~48 ticks (this is what looked
+like a "50 KB BMA hole" under signature scanning — ticks continued
+throughout).
+
+### Falsified / retired this session
+
+1. **BMA-dedupe heartbeat bridge (session 2)** — over-counts when any
+   second skeletal composite appears in a tick; retired for the frame
+   counter.
+2. **"Extras = shots" working hypothesis** — extras are animation
+   overlays; shot timing comes from the phase-2 ammo events instead
+   (which cross-validated the bridge to <0.5 s everywhere).
+3. **Melee has a movement-record signature** — none found; the barricade
+   melee window shows plain locomotion records only.
+
+### Instruments
+
+`scratch_rec3_analysis.py` (windows/z-profiles/extras vs ammo, counter
+bridge), `scratch_rec3_walker2.py` (record walker + census),
+`scratch_rec3_bridge_diag.py` / `_diag2.py` (how the BMA bridge was
+falsified), `scratch_rec3_tails.py` (tail layouts), `scratch_rec3_frames.py`
+(movement section is NOT live-region-framed), `scratch_rec3_bma_dump.py`,
+`scratch_rec3_hexat.py` (hex instruments).
+
+### Updated open questions (supersedes the session-2 list)
+
+1. **Multi-player attribution** — still the gating item, but now sharp:
+   record a 2-player round and confirm a second pawn handle; then find the
+   handle → player-identity linkage (likely in the property log or spawn
+   records, same as phase-2 weapon-entity attribution).
+2. The 42-byte tail on stub (len-4) player records — layout unknown
+   (14-byte tail: `[frame ctr u32][10 more bytes]`, also not fully mapped).
+3. Rappel state marker: mode is currently inferred from record-len/tag
+   profile; is there an explicit state flag (like ADS `3801/3806`)?
+4. Lean-right (still unexplained), crouch marker, `3001`-skip condition.
+5. What `3d7e00f0`'s six-xyz `400a` payloads describe (rope segments?).
+6. The `62 73 85 fe` FC-UPDATE variant and prep-phase `c01f` static-entity
+   position records spotted in slack samples — uncatalogued.
