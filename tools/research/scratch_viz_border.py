@@ -20,32 +20,57 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.research.scratch_position_hunt import load_stream, REC  # noqa: E402
-from recparser.proplog import find_all  # noqa: E402
+import argparse
 
-# Blueprint-2 = 2F floorplan - the recording's floor (2F Archives spawn).
+from tools.research.scratch_position_hunt import load_stream, REC as REC1  # noqa: E402
+from recparser.proplog import ClockTable, find_all  # noqa: E402
+
+# Blueprint-2 = 2F floorplan - both controlled recordings' floor (2F Archives).
 BLUEPRINT = Path(__file__).resolve().parent / "ground_truth" / "border" / "r6-maps-border-blueprint-2.jpg"
-OUT = Path(
+SCRATCHPAD = Path(
     r"C:\Users\mnm04\AppData\Local\Temp\claude"
     r"\C--Users-mnm04-Desktop-r6-rec-parser\f36640f8-23f9-453e-a1ff-20376cf1fab1"
-    r"\scratchpad\border_trace_viz.html"
+    r"\scratchpad"
 )
 
-MAX_MS = 1799966
-TICK_MS = 34.8
-
-POS_TAGS = {"b001", "b801", "b803", "bc01"}
+POS_TAGS = {"b001", "b801", "b803", "bc01", "b003"}
 QUAT_TAG = "b802"
 SIG = bytes.fromhex("607385fe")
+BMA_MAGIC = bytes.fromhex("020070889858")
+
+
+def merge_intervals(times, gap_ms=400):
+    """times: ms tick timestamps where a state was active ->
+    [[hi_ms, lo_ms], ...] merged intervals (clock counts down)."""
+    out = []
+    for t in sorted(times, reverse=True):
+        if out and out[-1][1] - t <= gap_ms:
+            out[-1][1] = t
+        else:
+            out.append([t, t])
+    return [iv for iv in out if iv[0] - iv[1] > 200]
 
 
 def main() -> int:
-    stream = load_stream(REC)
-    ticks = [o for o in find_all(stream, SIG) if stream[o + 4:o + 6].hex() == "3001"]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("rec", nargs="?", default=str(REC1), help=".rec path")
+    ap.add_argument("--out", default="border_trace_viz.html")
+    args = ap.parse_args()
+
+    stream = load_stream(Path(args.rec))
+    clock = ClockTable(stream)
+    max_ms = max(m for _, m in clock._table)
+    span = max_ms - min(m for _, m in clock._table)
+    # BMA bone heartbeat = per-tick clock of the movement section (session 2
+    # falsified the "one 3001 per tick" bridge; see phase-3-findings.md).
+    raw = [o for o in find_all(stream, BMA_MAGIC) if o < clock.region_start]
+    ticks = [o for i, o in enumerate(raw) if i == 0 or o - raw[i - 1] > 64]
+    tick_ms = span / max(len(ticks) - 1, 1)
+    MAX_MS = max_ms
 
     def ms_at(off: int) -> float:
         idx = bisect_right(ticks, off) - 1
-        return MAX_MS - idx * TICK_MS
+        return MAX_MS - idx * tick_ms
 
     positions = []  # [ms, x, y]
     yaws = []       # [ms, yaw_radians]
@@ -62,17 +87,54 @@ def main() -> int:
 
     positions.sort(key=lambda r: -r[0])  # clock counts down; sort by time played
     yaws.sort(key=lambda r: -r[0])
+
+    # Decoded state channels (session 2, phase-3-findings.md):
+    ads_t, prone_t, sprint_t, leanl_t = [], [], [], []
+    for o in find_all(stream, SIG):
+        if o >= clock.region_start:
+            continue
+        tag = stream[o + 4:o + 6].hex()
+        if tag == "3801":
+            ads_t.append(ms_at(o))
+        elif tag in ("3005", "3805"):
+            prone_t.append(ms_at(o))
+        elif tag == "b001":
+            # composite: [xyz:12][pad:4][sub-record count:u32]; 7 = sprinting
+            if int.from_bytes(stream[o + 22:o + 26], "little") == 7:
+                sprint_t.append(ms_at(o))
+    # lean LEFT: BMA head-bone local y-offset square wave (-0.34 vs +0.14)
+    for o in ticks:
+        y = struct.unpack("<f", stream[o + 10:o + 14])[0]
+        if -1.0 < y < -0.25:
+            leanl_t.append(ms_at(o))
+    states = {
+        "ADS": merge_intervals(ads_t),
+        "SPRINT": merge_intervals(sprint_t, gap_ms=800),
+        "PRONE": merge_intervals(prone_t, gap_ms=800),
+        # gait sway and crouch/prone poses also tilt the head bone; a lean is
+        # a SUSTAINED tilt while STATIONARY (no position keyframes inside)
+        "LEAN L": [
+            iv for iv in merge_intervals(leanl_t)
+            if iv[0] - iv[1] > 1200
+            and sum(1 for pm, _, _ in positions if iv[1] <= pm <= iv[0])
+                < 0.2 * (iv[0] - iv[1]) / tick_ms
+        ],
+    }
     print(f"{len(positions)} position keyframes, {len(yaws)} yaw keyframes")
+    for k, v in states.items():
+        print(f"  {k}: {len(v)} intervals")
 
     img_b64 = base64.b64encode(BLUEPRINT.read_bytes()).decode()
 
     html = HTML_TEMPLATE
     html = html.replace("__POSITIONS__", json.dumps(positions))
     html = html.replace("__YAWS__", json.dumps(yaws))
+    html = html.replace("__STATES__", json.dumps(states))
     html = html.replace("__IMG_B64__", img_b64)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(html, encoding="utf-8")
-    print(f"wrote {OUT}")
+    out = SCRATCHPAD / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(html, encoding="utf-8")
+    print(f"wrote {out}")
     return 0
 
 
@@ -120,11 +182,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   </select></label>
   <input type="range" id="time" min="0" max="1000" value="0">
   <span id="clock">30:00</span>
+  <span id="badges"></span>
+  <span id="speed_ro" style="color:#8fd48f;font-variant-numeric:tabular-nums"></span>
 </div>
 <div id="wrap"><canvas id="cv"></canvas></div>
 <script>
 const POSITIONS = __POSITIONS__;  // [ms, x, y] sorted by time played (ms descending)
 const YAWS = __YAWS__;            // [ms, yaw] same order
+const STATES = __STATES__;        // {name: [[hi_ms, lo_ms], ...]} decoded state intervals
 const img = new Image();
 img.src = "data:image/jpeg;base64,__IMG_B64__";
 
@@ -204,12 +269,40 @@ function fmtClock(ms){
   return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
 }
 
+const BADGE_COLORS = {"ADS": "#ffd75e", "SPRINT": "#ff6b6b", "PRONE": "#7ec97e", "LEAN L": "#6bb7ff"};
+
+function activeStates(ms){
+  const on = [];
+  for (const [name, ivs] of Object.entries(STATES))
+    for (const [hi, lo] of ivs)
+      if (lo <= ms && ms <= hi) { on.push(name); break; }
+  return on;
+}
+
+function speedAt(ms){
+  // derived readout: distance/time over the nearest keyframe pair
+  for (let i = 0; i + 1 < POSITIONS.length; i++) {
+    const a = POSITIONS[i], b = POSITIONS[i+1];
+    if (a[0] >= ms && ms >= b[0]) {
+      const dt = (a[0] - b[0]) / 1000;
+      if (dt <= 0 || dt > 0.3) return 0;  // gap = stationary
+      return Math.hypot(b[1]-a[1], b[2]-a[2]) / dt;
+    }
+  }
+  return 0;
+}
+
 function draw(){
   if (!img.complete) return;
   if (cv.width !== img.naturalWidth) { cv.width = img.naturalWidth; cv.height = img.naturalHeight; }
   ctx.drawImage(img, 0, 0);
   const ms = curMs();
   $("clock").textContent = fmtClock(ms);
+  const on = activeStates(ms);
+  $("badges").innerHTML = on.map(n =>
+    `<span style="background:${BADGE_COLORS[n]};color:#111;padding:2px 8px;border-radius:3px;font-weight:bold;font-size:12px;margin-left:6px">${n}</span>`).join("");
+  const v = speedAt(ms);
+  $("speed_ro").textContent = v > 0.05 ? v.toFixed(2) + " m/s" : "";
 
   if ($("trail").checked) {
     ctx.beginPath();
@@ -244,6 +337,11 @@ function draw(){
   ctx.beginPath(); ctx.arc(px, py, 9, 0, 2*Math.PI);
   ctx.fillStyle = "#ff4d4d"; ctx.fill();
   ctx.lineWidth = 2.5; ctx.strokeStyle = "white"; ctx.stroke();
+  // state rings around the player marker
+  on.forEach((n, i) => {
+    ctx.beginPath(); ctx.arc(px, py, 13 + i * 5, 0, 2*Math.PI);
+    ctx.lineWidth = 3; ctx.strokeStyle = BADGE_COLORS[n]; ctx.stroke();
+  });
 }
 
 img.onload = draw;

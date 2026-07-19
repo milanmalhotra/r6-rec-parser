@@ -164,3 +164,96 @@ a productionization cycle (brainstorm → spec → plan → subagent TDD) for
 + yaw decode with the tick-index time bridge. Multi-player attribution
 (open question 1) is the gating research item before positions can ship
 for real matches.
+
+## Session 2 (2026-07-19) — movement-state vocabulary (solo recording 2)
+
+Second controlled solo recording, same map/floor/spawn as session 1 (held
+constant deliberately — one variable at a time):
+`MatchReplay\Match-2026-07-19_14-24-49-8216\` (match `448d…3a99`, Border,
+Vigil, 2F; backed up to `Saved GT Matches`). Script: speed ladder (slow
+walk / jog / sprint over the same ~16 m corridor), ADS stationary + ADS
+walking + ADS slow-walking, lean left/right sequence, strafe/backwards
+block with fixed facing, crouch- and prone-movement. Ground truth: the
+user's written game-clock action log, recorded before parsing.
+
+### Falsified from session 1 (both honest corrections)
+
+1. **"One `3001` record per tick" — broken.** Recording 2 has 3,000
+   `3001` records vs 4,699 property-log packets. `3001` is skippable under
+   conditions not yet identified. **The BMA bone record is the real
+   per-tick heartbeat** (4,749 raw, ≈1:1 with packets after deduping
+   near-duplicates <64 bytes apart). The session-1 numbers agreed by
+   coincidence (idle-heavy recording). Time bridge is now: dedupe BMA
+   offsets, `ms = max_ms − index × (span / (n−1))`. Validated: every
+   scripted window in recording 2 lands within ~1–2 s.
+2. **`1784e409` is not a motion-state enum.** Session 1 saw a clean
+   1=idle / 2=moving split; recording 2 shows values 1/2/3/4 mixed in
+   every window regardless of state. Coincidence, deprioritized.
+
+### Speed ladder — states separable by velocity alone
+
+Same ~16 m corridor, every window timed by the user's log (BMA bridge):
+
+| State | Speed |
+|---|---|
+| prone crawl | 0.73 m/s |
+| ADS + slow walk | 1.27 m/s |
+| slow walk | 1.49 m/s |
+| crouch move | 1.63 m/s |
+| ADS + regular walk | 2.31 m/s |
+| regular jog | 3.16 m/s (matches session 1's 3.0) |
+| sprint | 4.44 m/s |
+
+z stayed 4.200 through every stance, moving or stationary — root z is
+floor height, full stop.
+
+### State encodings found
+
+- **ADS: FC-UPDATE tag `3801`, one record per tick while aiming.** Zero
+  occurrences in all of recording 1 (never aimed there); fires every tick
+  through every ADS window here, including ADS-while-walking. Payload is
+  constant (pure state marker).
+- **Sprint: the composite's bone-sub-record count goes 6 → 7.** Position
+  records (`b001` etc.) chain `[x][y][z][pad:4][count:u32][bone records…]`;
+  count is 6 in every state except sprint. A `b003` tag also appears only
+  around sprint. (Which extra sub-record appears is not yet identified.)
+- **Prone: tags `3005`/`3805` appear exactly in the prone windows.**
+- **Lean LEFT: unmistakable in the bone records.** Head bone (BMA) local
+  offset y jumps +0.139 → −0.341 (~0.5 m lateral) with a completely
+  different quaternion; head and chest (BMB) values essentially
+  mirror-swap. Clean square wave matching every logged lean-left window,
+  including "un-ADS but stay leaned" (bone holds) and each return-to-center.
+- **Facing/velocity decoupling confirmed:** the entire strafe/backwards
+  block (fixed facing) produced position movement with a completely silent
+  `b802` yaw stream.
+- Also characterized: `3006` fires once per tick while stationary (idle
+  tick marker); composite structure embeds property-style sub-records with
+  entity handles after the bones (byte-identical across lean states).
+
+### Open anomaly: lean RIGHT is undetectable so far
+
+The user confirmed on the in-game replay that both logged lean-rights
+visibly happened (28:25 from center, 28:16 directly from lean-left). But
+at high precision (window means, n=59+), lean-right is byte-equivalent to
+center in: BMA head bone (deltas ≤0.0015 vs lean-left deltas up to 1.3),
+BMB chest bone, the composite's sub-record region (byte-identical), and
+the `3801` ADS payload (constant). Hypotheses for later: encoded in a
+record family not yet examined; or BMA/BMB are left-side bones and
+right-lean's signature lives in right-side bones we haven't identified
+(the neutral ADS pose already cheek-welds toward the right, so the
+left-side bones may genuinely not move much on a right lean). Parked, not
+guessed.
+
+### Crouch: no dedicated marker found yet
+
+Crouch-movement windows show the same tag mix and sub-record count as
+walking; the only crouch signature so far is the speed band (~1.6 m/s) and
+animation bones. Candidate locations not yet checked: `3006`/`3008`
+payload internals, the un-decoded bone sub-records 3–6.
+
+### Updated open questions
+
+Session-1 list still stands (multi-player attribution remains the gating
+item), plus: lean-right encoding, crouch marker, sprint's 7th sub-record
+identity, `3001`-skip condition, and what the composite's trailing
+property-style sub-records (handles `5c d3 02 f0` etc.) reference.
