@@ -387,3 +387,90 @@ falsified), `scratch_rec3_tails.py` (tail layouts), `scratch_rec3_frames.py`
 5. What `3d7e00f0`'s six-xyz `400a` payloads describe (rope segments?).
 6. The `62 73 85 fe` FC-UPDATE variant and prep-phase `c01f` static-entity
    position records spotted in slack samples — uncatalogued.
+
+## Session 4 (2026-07-19) — 2-player attribution CRACKED (first multiplayer recording)
+
+First non-solo recording: `MatchReplay\Match-2026-07-19_17-09-26-5760\`
+(match `95cdc894-…`, Border, 1v1 PC+Xbox cross-play custom, 2 rounds,
+backed up). R01: Xbox=Thermite (attack), PC recorder=Lesion (defense).
+R02: roles swapped, PC=Osa (attack), Xbox=Mira (defense). Scripted
+asymmetric-movement protocol (only one player moves at a time, both
+directions, plus simultaneous-movement, proximity-cross, alternating
+reload/fire, gadgets, and a round-ending kill). Ground truth: written
+action log + phase-1 kill feed + phase-2 hit/ammo events.
+
+### Attribution result
+
+Both rounds resolve cleanly. Each player has a **pawn movement handle +
+container handle pair**; asymmetric windows assign them unambiguously in
+both directions (e.g. R01 "only Thermite moves" 29:35: pawn A 0 m /
+pawn B 4.5 m; "only Lesion moves" 29:54: 5.1 m / 0 m), and the spatial
+envelopes corroborate (defender confined to the site box, attacker roams
+from spawn). Cross-validated against exact-ms property events:
+the Gu-mine damage tick (28:29.916, hpAfter 107) matches the logged
+mine step-on at 28:29, and the round-ending kill (27:42.797) lands 0.2 s
+after the victim pawn's **last position keyframe** (27:42.571 — movement
+records stop at death; both pawns' streams tear down ~3 s later at round
+end).
+
+### Multiplayer structure deltas vs solo
+
+- **Handles are dynamic per round** — even round 1 vs round 2 of the same
+  match differ; solo's `127000f0` was never a fixed id. Handle third byte
+  also varies (`xx xx 06 f0` here vs `xx xx 00 f0` solo) — the walker
+  header check is now `[3] == 0xF0` only.
+- **One tick tail per tick group, not per pawn record.** Group layout:
+  two 21-byte `4004` aux records, both pawns' `3001` containers, both
+  pawns' movement records, then the single 14-byte tail with the frame
+  counter (+5/tick as before). The solo-era per-record tail read only
+  worked because one pawn was always last. Recorder's pawn is *usually*
+  (92%) last in the group but not always — ordering is not an identifier.
+- **Clock-reset hazard**: after the round-deciding kill the clock
+  property resets to 0; those pairs must be excluded from the seq→ms
+  regression (they silently skewed the slope to a bogus 94 Hz before
+  filtering; with the filter the slope is 143.98/143.99 Hz — the same
+  sequence space as rec3 after all).
+
+### Handle → identity linkage (SOLVED, both players)
+
+Binding records near the stream start hold
+`[u64 player-id][few flag bytes][pawn handle]` for **every** player:
+
+- recorder, R01: `…1269…483… 39 04 00 01 01 bc4a06f0` (@112)
+- recorder, R02: `…1269…483… 01 04 a3d206f0` (@34198)
+- remote, R01: `…1013…543… 21 04 ff 824406f0` (@35510)
+- remote, R02: `…1013…543… 39 04 04 00 ff e8d806f0` (@32768)
+
+The catch that hid this for a while: **players have multiple u64 ids and
+the parsed roster rotates which one it lists per round.** The remote
+player's binding id `10138221201673936543` (`9f de 1b e4 77 32 b2 8c`
+LE) is not R01's roster id for them (`6366…496`) — but it IS their
+roster id in R02. (It was briefly dismissed as a "common constant"
+because it also appears near the recorder's binding — the binding
+records sit adjacent in one region.) A parser must therefore match
+binding ids against the union of each player's ids across the match —
+or fall back to spawn-position matching (per-player `spawn` field from
+phase 1). Related r6-dissect-style quirk to watch: R02's roster listed
+`recordingPlayerID` = an id that matches *no* roster player that round.
+
+### Instruments
+
+`tools/research/scratch_2p_handles.py` (per-round: handle census,
+tick-group counter bridge, per-pawn windows vs the action log) and
+`tools/research/scratch_viz_2p.py` (two-player blueprint trace viz —
+position dot + gaze cone + trail per player; gaze = held b802 samples;
+a movement-heading fallback was tried and rejected because gaze and
+heading are weakly coupled while strafing/backpedaling).
+
+### Open questions after session 4
+
+1. Scale test: a real 10-player match — 10 pawn pairs + 10 binding
+   records expected; verify the walker, tick-group model, and id-union
+   matching hold at that record volume.
+2. Continuous facing-while-moving (b802 only fires while turning,
+   mostly stationary; per-tick orientation likely lives in the unmapped
+   bone composite).
+3. The tick tail's second u32 (decreases irregularly mid-round — remote
+   latency/interp related?), the 42-byte stub-tail layout, and the
+   session-3 leftovers (rappel flag, lean-right, crouch, `3001`-skip,
+   `62 73 85 fe` variant).

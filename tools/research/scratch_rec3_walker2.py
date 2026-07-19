@@ -30,7 +30,9 @@ REC = Path(
 def plausible_header(stream, o, end):
     if o + 12 > end:
         return None
-    if stream[o + 2] != 0x00 or stream[o + 3] != 0xF0:
+    # handle pattern xx xx nn f0 - third byte 00 in solo recordings, but
+    # 01+ appears with more entities (2-player rec)
+    if stream[o + 3] != 0xF0:
         return None
     if stream[o + 4:o + 8] != b"\x00\x00\x00\x00":
         return None
