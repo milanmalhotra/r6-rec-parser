@@ -211,3 +211,104 @@ def test_unknown_tags_and_foreign_handles_ignored():
     bridge = TimeBridge([(100, 5000), (200, 4000)])
     pos, yaw = extract_traces(stream, groups, [PAWN], bridge)
     assert pos[PAWN] == [] and yaw[PAWN] == []
+
+
+from recparser.events import MatchUpdate
+from recparser.positions import PlayerPositions, read_positions
+
+PAWN_V = b"\x12\x70\x00\xf0"   # victim pawn
+PAWN_S = b"\x34\x70\x00\xf0"   # survivor pawn
+
+
+def _build_round_stream() -> bytes:
+    """Synthetic full stream: binding region, 600-tick movement section
+    (victim's keyframes stop at tick 400 = the death), then a property
+    region of framed clock packets sharing the counters' sequence space."""
+    parts = [
+        struct.pack("<Q", 1111) + b"\x39\x04\x00" + PAWN_V,
+        struct.pack("<Q", 2222) + b"\x01\x04" + PAWN_S,
+    ]
+    for i in range(600):
+        if i < 400:
+            parts.append(_rec(PAWN_V, _pos_payload(b"\xb0\x01",
+                                                   90.0 + 0.01 * i, -60.0, 4.2)))
+        else:
+            parts.append(_rec(PAWN_V, FC_UPDATE + b"\x30\x06" + b"\x00" * 4))
+        parts.append(_rec(PAWN_S, _pos_payload(b"\xb0\x01",
+                                               50.0, 30.0 + 0.01 * i, -0.2)))
+        parts.append(_tail(100 + 5 * i))
+    # property region: seq 99 carries max ms (defines region_start), then a
+    # dense (seq, ms) table over the same 100..3100 sequence range:
+    # ms = 180000 - (seq - 100) * 10
+    parts.append(_frame(99, _clock_record(180010)))
+    for seq in range(100, 3101, 10):
+        parts.append(_frame(seq, _clock_record(180000 - (seq - 100) * 10)))
+    return b"".join(parts)
+
+
+def _round_header() -> Header:
+    return _header((1111, "alice"), (2222, "bob"))
+
+
+def _kill_feed() -> list[MatchUpdate]:
+    # victim's last keyframe: tick 399, counter 2095, ms 160050 -> 160.05 s
+    return [MatchUpdate(type="Kill", username="bob", target="alice",
+                        time_in_seconds=160.0)]
+
+
+def test_read_positions_end_to_end():
+    stream = _build_round_stream()
+    errors: list[dict] = []
+    out = read_positions(stream, _round_header(), _kill_feed(),
+                         strict=True, errors=errors)
+    assert errors == []
+    by_name = {pp.username: pp for pp in out}
+    assert set(by_name) == {"alice", "bob"}
+    alice, bob = by_name["alice"], by_name["bob"]
+    assert alice.attribution == "binding" and bob.attribution == "binding"
+    # alice: 400 keyframes, t counts down from 180.0
+    assert len(alice.trace) == 400
+    assert alice.trace[0][0] == pytest.approx(180.0, abs=0.01)
+    assert alice.trace[0][1] == pytest.approx(90.0, abs=0.01)
+    assert alice.trace[-1][0] == pytest.approx(160.05, abs=0.01)
+    # death: last keyframe within tolerance of the kill time
+    assert alice.death is not None
+    assert alice.death["timeSecs"] == pytest.approx(160.0)
+    assert alice.death["x"] == pytest.approx(93.99, abs=0.01)
+    assert alice.death["z"] == pytest.approx(4.2, abs=0.01)
+    # bob survives: 600 keyframes, no death
+    assert len(bob.trace) == 600
+    assert bob.death is None
+
+
+def test_death_null_when_no_keyframe_within_tolerance():
+    stream = _build_round_stream()
+    # kill logged long after alice's trace stopped (160.05 - 150.0 > 2 s)
+    feed = [MatchUpdate(type="Kill", username="bob", target="alice",
+                        time_in_seconds=150.0)]
+    errors: list[dict] = []
+    out = read_positions(stream, _round_header(), feed,
+                         strict=True, errors=errors)
+    alice = next(pp for pp in out if pp.username == "alice")
+    assert alice.death is None
+    assert any("death" in e["error"] for e in errors)
+
+
+def test_elimination_attribution_flagged():
+    # strip bob's binding record (bytes 15..29 of the stream head)
+    stream = _build_round_stream()
+    stream = stream[:15] + b"\x00" * 14 + stream[29:]
+    out = read_positions(stream, _round_header(), [], strict=True, errors=[])
+    by_name = {pp.username: pp for pp in out}
+    assert by_name["alice"].attribution == "binding"
+    assert by_name["bob"].attribution == "elimination"
+
+
+def test_no_pawns_raises_stream_error():
+    # property region only - a walkable movement section never forms
+    parts = [_frame(99, _clock_record(180010))]
+    for seq in range(100, 200, 10):
+        parts.append(_frame(seq, _clock_record(180000 - (seq - 100) * 10)))
+    stream = b"".join(parts)
+    with pytest.raises(StreamError):
+        read_positions(stream, _round_header(), [], strict=False, errors=[])

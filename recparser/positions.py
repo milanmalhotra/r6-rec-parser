@@ -151,3 +151,85 @@ def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge
                     deg = (deg + 180.0) % 360.0 - 180.0
                     yaw[h].append((ms, deg))
     return pos, yaw
+
+
+DEATH_TOLERANCE_S = 2.0   # research measured trace-stop-vs-kill within 0.6 s
+                          # (s4/s5); 2 s is the safety margin. Beyond it the
+                          # last keyframe is stale, and reporting it as the
+                          # death spot would be exactly the silent-guess bug
+                          # this project exists to avoid.
+
+
+@dataclass
+class PlayerPositions:
+    username: str
+    attribution: str      # "binding" | "elimination"
+    trace: list           # [(t, x, y, z)] countdown seconds, cm-rounded
+    yaw: list             # [(t, deg)] sparse - fires only while turning
+    death: dict | None    # {"timeSecs", "x", "y", "z"} or None
+
+
+def _death_for(trace_ms: list, kill_s: float, username: str,
+               errors: list[dict]) -> dict | None:
+    """Victim's final keyframe if it sits within tolerance of the kill time.
+    An out-of-tolerance miss is recorded as an error in BOTH modes without
+    raising: the absence is an honest, explicit null, not a decode failure."""
+    if not trace_ms:
+        return None
+    last = trace_ms[-1]
+    if abs(last[0] / 1000.0 - kill_s) <= DEATH_TOLERANCE_S:
+        return {"timeSecs": kill_s, "x": round(last[1], 2),
+                "y": round(last[2], 2), "z": round(last[3], 2)}
+    errors.append({
+        "listener": "positions", "offset": None,
+        "error": f"death position for {username}: last keyframe "
+                 f"{last[0] / 1000.0:.2f}s vs kill {kill_s:.2f}s exceeds "
+                 f"{DEATH_TOLERANCE_S}s tolerance - death left null"})
+    return None
+
+
+def read_positions(stream: bytes, header, match_feedback,
+                   strict: bool, errors: list[dict],
+                   sample_hz: float | None = None) -> list[PlayerPositions]:
+    """Decode per-player positions for one round. Hard failures (raise
+    regardless of `strict`, mirroring read_hits' ClockTable precedent): no
+    round clock, no (seq, ms) table, or no pawn handles - nothing here is
+    resolvable without them."""
+    clock = ClockTable(stream)
+    bridge = build_bridge(stream, clock)
+    groups = walk_movement(stream, 0, clock.region_start, strict, errors)
+    census = classify_handles(stream, groups)
+    if not census.pawns:
+        raise StreamError("no pawn handles found in movement section")
+    attribution = attribute_pawns(stream, header, census.pawns, strict, errors)
+    pos, yaw = extract_traces(stream, groups, census.pawns, bridge)
+    # latest (chronologically) Kill per victim = smallest countdown time
+    kill_s_by_victim: dict[str, float] = {}
+    for u in match_feedback:
+        if u.type == "Kill" and u.target:
+            prev = kill_s_by_victim.get(u.target)
+            kill_s_by_victim[u.target] = (u.time_in_seconds if prev is None
+                                          else min(prev, u.time_in_seconds))
+    out: list[PlayerPositions] = []
+    for h in census.pawns:
+        if h not in attribution:
+            continue
+        idx, how = attribution[h]
+        player = header.players[idx]
+        trace_ms = pos[h]
+        death = None
+        kill_s = kill_s_by_victim.get(player.username)
+        if kill_s is not None:
+            death = _death_for(trace_ms, kill_s, player.username, errors)
+        trace = [(round(ms / 1000.0, 3), round(x, 2), round(y, 2), round(z, 2))
+                 for ms, x, y, z in trace_ms]
+        if sample_hz:
+            trace = resample_trace(trace, sample_hz)
+        yaw_s = [(round(ms / 1000.0, 3), round(d, 1)) for ms, d in yaw[h]]
+        out.append(PlayerPositions(username=player.username, attribution=how,
+                                   trace=trace, yaw=yaw_s, death=death))
+    return out
+
+
+def resample_trace(trace: list, sample_hz: float) -> list:
+    raise NotImplementedError("implemented in the next task")
