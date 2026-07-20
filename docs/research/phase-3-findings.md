@@ -522,3 +522,60 @@ time bridge, per-player attribution, death semantics. Remaining open
 items (facing-while-moving, state-marker leftovers, tail layouts) are
 enhancements, not blockers. Next: brainstorm → spec → plan →
 subagent-TDD productionization of `recparser/positions.py`.
+
+## Session 6 (2026-07-20) — production-execution discoveries: anonymized ids, phantom pawns, death-time attribution
+
+Not a recording session: these facts surfaced when the productionized
+decoder (`recparser/positions.py`, branch `phase-3-positions`) first ran
+against the full local corpus during plan execution, and were validated
+with controller diagnostics before the decoder was extended. They refine
+the session-4/5 attribution model.
+
+### Anonymized roster ids (breaks the unique-id binding assumption)
+
+Real rosters can list a **placeholder u64 id shared by several players**:
+`0x5859B42200000000` (decimal `6366317606386794496`), low 32 bits zeroed,
+with a rare `+0x0E` variant. Observed: Border R01 (2026-07-11 saved match)
+— 4 of the 5 enemy players share the base value, the 5th has the `+0x0E`
+variant, all `alliance 0`; Calypso R01 — one player ('Konqcr'). Binding
+attribution is impossible for such players even though their pawn traces
+decode fully. This is the same value session 4 already saw as "not R01's
+roster id" (`6366…496`) — it is not a per-player id at all.
+
+### Multi-id rotation confirmed at product scale
+
+The session-4 rotation quirk holds beyond the controlled recordings:
+players anonymized in one round can carry their real id in the next
+(Border R01 enemies vs R02; S4 2-player R01 lists the placeholder, R02
+lists the real binding id). Candidate follow-up: match binding needles
+against the union of roster ids across the whole match.
+
+### Phantom pawns (classification refinement)
+
+Per round, 2–4 handles pass the b-family pawn classification (>=500
+records, >50 family hits) yet contain **zero valid xyz keyframes**
+(Border R01: 4 of 14; Calypso R01: 2 of 12). They are non-player
+trackables. Product rule: a handle with no position keyframes is dropped
+before attribution (census territory, silent) — this also unblocks the
+single-remainder elimination fallback (Calypso: 12→10 pawns makes
+'Konqcr' resolvable).
+
+### Death-time attribution (new fallback, validated)
+
+For pawns/players binding cannot resolve, the victim's **trace-end time
+matches the kill feed**. Validation, Border R01 (5 anon enemies):
+trace-ends 12.31/47.08/94.49/134.16 s vs kill times 12/47/94/134 s — four
+bidirectionally-unique matches within the 2 s death tolerance; the fifth
+(trace-end 66.73 s vs kill 70.0 s — victim stood still before dying;
+keyframes are silent while stationary, session 1) correctly does NOT
+match and resolves by elimination → 5/5. Cross-validation, Calypso:
+'Konqcr' (attributed by elimination alone) died at 157.0 s; his pawn's
+trace ends 157.01 s. Product rule (`attribute_pawns`): iterate
+bidirectionally-unique matches to fixpoint after duplicate invalidation,
+label `"death-time"`, then single-remainder elimination — never a
+best-effort pick.
+
+Known limit: multiple *surviving* anonymized players are indistinguishable
+(Border R03: two survivor pawns / two anon survivors → honest per-pawn
+errors, 8/10 attributed). Candidate follow-up: `recording_player_id` as
+an extra binding needle; spawn-side/team inference.

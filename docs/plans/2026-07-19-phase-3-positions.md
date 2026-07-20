@@ -8,6 +8,23 @@
 
 **Tech Stack:** Pure Python 3.14 stdlib (`struct`, `bisect`, `dataclasses`, `math`). pytest (dev-only).
 
+> **EXECUTION NOTES (2026-07-20, plan completed as amended — do not re-run verbatim):**
+> The shipped code deviates from this document's inline code in ways the execution
+> reviews verified as correct; the committed code and tests are the source of truth.
+> - Task 4: `build_bridge` reads each frame's clock at payload END
+>   (`ms_at(payload_start + payload_len)`), and `TimeBridge` dedupe keeps the FIRST
+>   pair in input order — this doc's inline versions fail this doc's own tests.
+> - Task 9 was split: 9a added a phantom-pawn filter (zero-keyframe handles dropped
+>   before attribution) and a death-time attribution fallback (label `"death-time"`)
+>   after real-sample runs surfaced anonymized duplicate roster ids; 9b landed the
+>   wiring plus reconciled pre-existing tests (versions → 0.2.0, `_POSITIONS_STUB`,
+>   two keystone-error expectations). See findings session 6.
+> - Task 10: three assertions below mis-transcribe the findings; the committed
+>   `tests/test_positions_integration.py` pins the findings-consistent values
+>   (S1 `== 289` keyframes; S4 per-round attribution multisets
+>   `{binding, death-time}` / `{binding, elimination}`; death check scoped to
+>   kills with `timeInSeconds > 0`).
+
 ## Global Constraints
 
 - Run everything via `venv\Scripts\python` (bare `python` is a broken 3.8). pytest: `venv\Scripts\python -m pytest`.
