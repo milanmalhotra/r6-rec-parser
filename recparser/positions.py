@@ -80,6 +80,12 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
     also list duplicate anonymized placeholder ids (2026-07-20 diagnostic:
     0x5859B42200000000 shared by 4 of 5 Border-R01 enemy players), which
     makes binding impossible even though those pawns' traces decode fully.
+    The recording player's own id (`header.recording_player_id`) is also
+    tried as a needle, bound to whichever player's `profile_id` matches
+    `header.recording_profile_id` - this id lives outside the roster and
+    can resolve a binding even when that player's own listed roster id is
+    the anonymized placeholder (2026-07-20 diagnostic: 1 additional clean
+    binding recovered across 49 candidate rounds in the local corpus).
 
     Death-time pass (after duplicate invalidation, before elimination): a
     dead player's pawn trace ends within DEATH_TOLERANCE_S of the kill-feed
@@ -114,6 +120,12 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
     involved."""
     id_needles = {struct.pack("<Q", p.id): i
                   for i, p in enumerate(header.players) if p.id}
+    if header.recording_profile_id and header.recording_player_id:
+        rec_idx = next((i for i, p in enumerate(header.players)
+                        if p.profile_id == header.recording_profile_id), None)
+        if rec_idx is not None:
+            id_needles.setdefault(
+                struct.pack("<Q", header.recording_player_id), rec_idx)
     result: dict[bytes, tuple[int, str]] = {}
     for h in pawns:
         found: int | None = None

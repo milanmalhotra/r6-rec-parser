@@ -94,6 +94,40 @@ def test_binding_records_attribute_both_players():
     assert out == {PAWN_A: (0, "binding"), PAWN_B: (1, "binding")}
 
 
+def test_recording_player_id_binds_when_roster_id_does_not():
+    # alice's roster-declared id (PLACEHOLDER) has no binding record in the
+    # stream at all, but her recording_player_id (REAL_ID) does - the needle
+    # this task adds should resolve her via binding, same as any other id.
+    PLACEHOLDER = 0x5859B42200000000
+    REAL_ID = 4660
+    stream = _binding(REAL_ID, b"\x39\x04\x00", PAWN_A) + b"\x00" * 200
+    h = Header(players=[
+        HeaderPlayer(id=PLACEHOLDER, username="alice", profile_id="prof-A"),
+    ], recording_profile_id="prof-A", recording_player_id=REAL_ID)
+    out = attribute_pawns(stream, h, [PAWN_A], strict=True, errors=[])
+    assert out == {PAWN_A: (0, "binding")}
+
+
+def test_recording_player_id_noop_when_profile_not_set():
+    # header.recording_profile_id empty (older format / not captured): the
+    # needle must never be added, even if recording_player_id is nonzero -
+    # there is no reliable way to know which player it belongs to. Two
+    # players/pawns, neither otherwise bindable, so single-remainder
+    # elimination can't mask a missing-guard bug (with only one player left
+    # over, elimination would resolve it regardless of whether the needle
+    # was (wrongly) added - this shape forces the assertion to depend on
+    # binding actually failing).
+    stream = _binding(4660, b"\x39\x04\x00", PAWN_A) + b"\x00" * 200
+    h = Header(players=[
+        HeaderPlayer(id=0x5859B42200000000, username="alice"),
+        HeaderPlayer(id=2222, username="bob"),
+    ], recording_profile_id="", recording_player_id=4660)
+    errors: list[dict] = []
+    out = attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=False, errors=errors)
+    assert out == {}
+    assert len(errors) == 2
+
+
 def test_gap_beyond_cap_rejected_then_elimination_resolves():
     # id sits 14 bytes before the handle: the session-5 false-positive shape.
     stream = (_binding(1111, b"\x39\x04\x00", PAWN_A)
