@@ -75,6 +75,59 @@ def test_parse_match_unions_roster_ids_across_rounds(tmp_path, monkeypatch):
     assert pos_players[0]["attribution"] == "binding"
 
 
+def test_parse_match_drops_ids_shared_across_usernames(tmp_path, monkeypatch):
+    # The anonymized-placeholder pattern (findings s6): the SAME id is listed
+    # for two DIFFERENT usernames across this match's rounds, so it is not a
+    # per-player needle. Round 1's stream carries a binding record for it;
+    # absent a filter the union would hand it to eve (the only round-1 roster
+    # match) and bind her pawn with confidence even though the id belongs to
+    # mallory just as much. The union must drop shared ids, leaving the pawn
+    # to honest single-remainder elimination.
+    import struct as struct_mod
+    from recparser.header import HeaderPlayer
+    from recparser.combat import Loadout
+
+    SHARED_ID = 0x5859B42200000000
+
+    binding = struct_mod.pack("<Q", SHARED_ID) + b"\x39\x04\x00" + _STUB_PAWN
+    raw_stream = _ROSTER_SIG + binding + _CLOCK_STUB + _positions_stub()
+    _write_synthetic_rec(tmp_path, raw_stream)
+    (tmp_path / "synthetic.rec").rename(tmp_path / "R01.rec")
+
+    def _header_only_round(name: str, username: str) -> None:
+        player_keys = [
+            ("playerid", str(SHARED_ID)), ("playername", username), ("team", "0"),
+            ("heroname", "0"), ("alliance", "0"), ("roleimage", "0"),
+            ("rolename", "X"), ("roleportrait", "0"),
+            ("playerid", "1"), ("playername", "filler"), ("team", "1"),
+        ]
+        header = _props(*_HEADER_BASE, *player_keys,
+                        ("startingteamscore0", "0"), ("startingteamscore1", "1"),
+                        ("teamscore0", "1"), ("teamscore1", "1"))
+        (tmp_path / name).write_bytes(_magic_blob() + header + _compress(b""))
+
+    _header_only_round("R02.rec", "eve")      # SHARED_ID listed for eve...
+    _header_only_round("R03.rec", "mallory")  # ...and for mallory too.
+
+    def _eve_roster(r, st):
+        # id 0 ("absent"): eve gets no direct per-round needle of her own,
+        # so any binding could only come from the cross-round union.
+        st.header.players = [HeaderPlayer(username="eve")]
+        st.combat.loadouts.append(Loadout())
+
+    monkeypatch.setattr(round_module, "PATTERNS",
+                        [("roster", _ROSTER_SIG, _eve_roster)])
+    match = parse_match(tmp_path, strict=False)
+
+    r1 = match["rounds"][0]
+    assert "error" not in r1, r1.get("error")
+    pos_players = r1["positions"]["players"]
+    assert len(pos_players) == 1
+    # Without the shared-id filter this reads "binding" - a confident answer
+    # sourced from an id two different players share.
+    assert pos_players[0]["attribution"] == "elimination"
+
+
 @pytest.mark.skipif(not FOLDER.exists(), reason="real sample match not present")
 def test_parse_match_real_folder():
     # strict=False (not the default): R01 and R02 of this real match each

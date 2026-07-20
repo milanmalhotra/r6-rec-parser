@@ -167,6 +167,11 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
         round_end_candidates.append(bridge_end_s)
     round_end_s = max(round_end_candidates) if round_end_candidates else None
 
+    # Intentional recall trade-off (issue #11): a genuine death mere seconds
+    # before round end can be gated out too - within tolerance the gate can't
+    # tell "trace stopped because THIS death is near round end" from "trace
+    # stopped because the round ended". Recall lost there is accepted; a
+    # confident wrong answer is not. Not a bug to "fix".
     def _near_round_end(t: float) -> bool:
         return round_end_s is not None and abs(t - round_end_s) <= DEATH_TOLERANCE_S
 

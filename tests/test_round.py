@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import recparser.round as round_module
+from recparser.combat import Loadout
 from recparser.container import DISSECT_MAGIC
 from recparser.errors import EndOfStream, StreamError
 from recparser.events import MatchUpdate, RoundState
@@ -496,7 +497,6 @@ def test_loadouts_gadgets_match_known_values_real_file():
         assert ("REINFORCEMENT" in gadgets) == reinforcement, f"{username} reinforcement"
 
 
-from recparser.combat import Loadout
 from recparser.round import derive_loadout_attribution
 
 
