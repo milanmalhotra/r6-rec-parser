@@ -57,9 +57,11 @@ def test_session4_two_player_attribution():
     # Multi-id rotation quirk (findings s4): the remote player's real
     # binding id is listed only in R02's roster; R01 lists the anonymized
     # 0x5859B422... placeholder for them (and R02 does the same for the
-    # recorder). Per-round binding therefore covers exactly one player per
-    # round; the other resolves via the documented fallback ladder.
-    expected = {1: {"binding", "death-time"}, 2: {"binding", "elimination"}}
+    # recorder). In R01 binding covers only the recorder, so the remote
+    # resolves via the death-time fallback. In R02 the recorder's roster id
+    # is the placeholder, but since #12.1 the header's recordingplayerid is
+    # an extra binding needle, so both players resolve via binding there.
+    expected = {1: {"binding", "death-time"}, 2: {"binding"}}
     for n in (1, 2):
         rd = parse_round(_rec(S4, n), strict=False)
         pp = rd["positions"]["players"]
