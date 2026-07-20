@@ -111,3 +111,43 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
             raise err
         errors.append({"listener": "positions", "offset": None, "error": str(err)})
     return result
+
+
+# Position keyframe subtype tags, all carrying <x:f32><y:f32><z:f32> right
+# after the 2-byte tag (findings s1). What distinguishes them is unsolved;
+# they are treated as equivalent xyz sources. b003 is the sprint-window
+# variant (s2) - included since the session-5 instrument validated it at
+# ranked scale.
+POSITION_TAGS = {b"\xb0\x01", b"\xb8\x01", b"\xb8\x03", b"\xbc\x01", b"\xb0\x03"}
+YAW_TAG = b"\xb8\x02"        # yaw-only quaternion (0, 0, sin t/2, cos t/2) (s1)
+MAX_COORD = 2000.0           # world-meter sanity bound
+
+
+def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge):
+    """Per-pawn position and yaw streams, timestamped through the bridge.
+    All records in a tick group share the group's frame counter (s4). Yaw
+    zero-axis convention is provisional (open research item): relative
+    sweeps are exact, the absolute offset is not pinned."""
+    pos: dict[bytes, list] = {h: [] for h in pawns}
+    yaw: dict[bytes, list] = {h: [] for h in pawns}
+    for g in groups:
+        ms = bridge.ms_at_frame(g.frame)
+        for rec in g.records:
+            h = rec.handle
+            if h not in pos or rec.length < 6:
+                continue
+            p = rec.payload_start
+            if stream[p:p + 4] != FC_UPDATE:
+                continue
+            tag = stream[p + 4:p + 6]
+            if tag in POSITION_TAGS and rec.length >= 18:
+                x, y, z = struct.unpack("<fff", stream[p + 6:p + 18])
+                if all(math.isfinite(v) and abs(v) < MAX_COORD for v in (x, y, z)):
+                    pos[h].append((ms, x, y, z))
+            elif tag == YAW_TAG and rec.length >= 22:
+                qx, qy, qz, qw = struct.unpack("<ffff", stream[p + 6:p + 22])
+                if math.isfinite(qz) and math.isfinite(qw) and (qz, qw) != (0.0, 0.0):
+                    deg = math.degrees(2.0 * math.atan2(qz, qw))
+                    deg = (deg + 180.0) % 360.0 - 180.0
+                    yaw[h].append((ms, deg))
+    return pos, yaw

@@ -138,3 +138,76 @@ def test_zero_player_ids_never_match():
     # id 0 is "absent", not a real id; PAWN_A can't bind, and elimination is
     # ambiguous (two players left for one pawn) -> unattributed.
     assert out == {}
+
+
+import math
+
+from recparser.movement import FC_UPDATE, walk_movement
+from recparser.positions import extract_traces
+
+PAWN = b"\x12\x70\x00\xf0"
+
+
+def _rec(handle: bytes, payload: bytes) -> bytes:
+    return handle + b"\x00\x00\x00\x00" + len(payload).to_bytes(4, "little") + payload
+
+
+def _tail(counter: int) -> bytes:
+    return counter.to_bytes(4, "little") + b"\x00" * 10
+
+
+def _pos_payload(tag: bytes, x: float, y: float, z: float) -> bytes:
+    return FC_UPDATE + tag + struct.pack("<fff", x, y, z)
+
+
+def _yaw_payload(deg: float) -> bytes:
+    half = math.radians(deg) / 2.0
+    return FC_UPDATE + b"\xb8\x02" + struct.pack(
+        "<ffff", 0.0, 0.0, math.sin(half), math.cos(half))
+
+
+def test_extracts_position_keyframes_timestamped_by_group_frame():
+    stream = (_rec(PAWN, _pos_payload(b"\xb0\x01", 95.88, -62.24, 4.2)) + _tail(100)
+              + _rec(PAWN, _pos_payload(b"\xb8\x03", 96.0, -62.3, 4.2)) + _tail(105))
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 180000), (200, 179000)])
+    pos, yaw = extract_traces(stream, groups, [PAWN], bridge)
+    assert len(pos[PAWN]) == 2
+    ms0, x0, y0, z0 = pos[PAWN][0]
+    assert ms0 == pytest.approx(180000.0)
+    assert (x0, y0, z0) == pytest.approx((95.88, -62.24, 4.2), abs=1e-4)
+    assert pos[PAWN][1][0] == pytest.approx(179950.0)
+    assert yaw[PAWN] == []
+
+
+def test_extracts_yaw_degrees():
+    stream = _rec(PAWN, _yaw_payload(88.0)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 5000), (200, 4000)])
+    pos, yaw = extract_traces(stream, groups, [PAWN], bridge)
+    assert pos[PAWN] == []
+    assert len(yaw[PAWN]) == 1
+    assert yaw[PAWN][0][1] == pytest.approx(88.0, abs=0.01)
+
+
+def test_non_finite_and_absurd_coords_skipped():
+    stream = (_rec(PAWN, _pos_payload(b"\xb0\x01", float("nan"), 0.0, 0.0)) + _tail(100)
+              + _rec(PAWN, _pos_payload(b"\xb0\x01", 5000.0, 0.0, 0.0)) + _tail(105)
+              + _rec(PAWN, _pos_payload(b"\xb0\x01", 1.0, 2.0, 3.0)) + _tail(110))
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 5000), (200, 4000)])
+    pos, _ = extract_traces(stream, groups, [PAWN], bridge)
+    assert len(pos[PAWN]) == 1
+    assert pos[PAWN][0][1] == pytest.approx(1.0)
+
+
+def test_unknown_tags_and_foreign_handles_ignored():
+    other = b"\x55\x66\x00\xf0"
+    stream = (_rec(PAWN, FC_UPDATE + b"\x30\x06" + b"\x00" * 4)      # idle marker
+              + _rec(other, _pos_payload(b"\xb0\x01", 9.0, 9.0, 9.0))  # not a pawn we asked for
+              + _rec(PAWN, b"\x11\x22\x33\x44\x55\x66")               # non-FC-UPDATE payload
+              + _tail(100))
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 5000), (200, 4000)])
+    pos, yaw = extract_traces(stream, groups, [PAWN], bridge)
+    assert pos[PAWN] == [] and yaw[PAWN] == []
