@@ -1,0 +1,524 @@
+# Phase 3 Research Findings — Player Positions
+
+Running log of phase-3 position research. Protocol:
+`docs/specs/2026-07-18-phase-3-positions-research-kickoff.md`. Same
+correlate-and-falsify discipline as `phase-2-findings.md`.
+
+## Session 1 (2026-07-19) — world-position field FOUND and validated
+
+**Outcome: full success per the kickoff doc's done-gate.** Continuous player
+world positions (x, y, z as little-endian f32 triples) and yaw orientation
+(quaternion) decoded from a controlled recording and validated against
+ground truth written down before the file was opened, plus a user-confirmed
+visual overlay on the Border 2F blueprint.
+
+### Ground truth: the controlled recording
+
+Executed the kickoff doc's protocol. Solo custom game, Border, operator
+Vigil (player `GreasyJam`), spawn 2F Archives, facing South. Replay:
+`MatchReplay\Match-2026-07-19_11-01-16-5776\` (R01, 367,303 bytes — vastly
+smaller than a 10-player match; solo recording was the right call for
+unambiguous attribution). The user recorded a written, timestamped action
+log (game clock, counting down from 30:00) before any parsing:
+
+| Game time | Action |
+|---|---|
+| 29:58 | turn ~90° right, walk forward |
+| 29:56 | turn ~90° left, walk toward corner 1 |
+| 29:52 | arrive corner 1, turn ~180° |
+| 29:39 | start turning ~90° right to face corner 2 |
+| 29:31 | start walking straight to corner 2 (brushed objects on the wall — slight pushes) |
+| 29:28 | arrive corner 2 |
+| 29:22–29:19 | ~90° turn left |
+| 29:14 | crouch |
+| 29:05 | prone |
+| 28:55 | back to crouch |
+| 28:54 | stand |
+| 28:48 | start walking toward the faced wall |
+
+### Falsified: "FC-UPDATE lives in the live event region"
+
+The kickoff doc's lead assumed FC-UPDATE (`60 73 85 FE`) / BMA / BMB records
+would be found near the live property-update stream. Direct measurement:
+**zero** occurrences of any of them after `ClockTable.region_start`. All
+4,836 FC-UPDATE and 2,419 BMA/BMB hits sit *before* it. The phase-2-era
+reading of that earlier region as a "state-sync dump" (session 10's health
+dead end) was a mischaracterization when applied here — see next section.
+Same lesson as phase 2's health-property dead end, inverted: verify which
+*region* a record family lives in before assuming where it must be.
+
+Also fully characterized the live property region while ruling it out as a
+position source (packet framing parses cleanly; 2,333 packets, one per
+~35 ms): its entire content in this recording is the ms clock (`1837466c`),
+a per-tick motion-state u32 on an `18`-marker form (prop `1784e409`,
+value 1 = stationary, 2 = moving; whether crouch/prone get distinct values
+is still unchecked), and a walk-gait/cadence counter (`b6f474a3`, u32
+oscillating ~31–61, firing only while walking) on the player's entity
+handle. No floats, no coordinates. The property grammar's known form set
+gains one member: `18 <handle:4> 00000000 <prop:4> <u32>` (no type byte).
+
+### The reframe: the stream is two sections, movement then property log
+
+The event stream is not "init dump + live events". It is:
+
+1. **Movement section** — ~89% of the stream (offsets ~31K–3.02M here).
+   FC-UPDATE records uniformly distributed across it, covering the *entire*
+   round in parallel with the property log. BMA/BMB bone records tick at
+   ~35 ms cadence throughout (2,419 ≈ one per tick over the ~81 s round).
+2. **Property-log section** — the final ~11%, starting at
+   `ClockTable.region_start`: the packet-framed property stream phase 2
+   decoded (clock, kills, hits, ammo...).
+
+Both sections cover the same round at the same ~35 ms tick cadence.
+
+### FC-UPDATE structure (as far as needed today)
+
+`60 73 85 FE` + a 2-byte subtype tag + payload. Tag census (this recording):
+`3001` ×2354, `3006` ×1815, `b001` ×194, `b802` ×170, `b803` ×73, `c01f`
+×65, `3008` ×43, `3007` ×30, `e01f` ×25, `b801` ×21, `3806` ×15, plus
+single digits of others.
+
+- **`3001` — per-tick container** (byte-identical every time; no counter).
+  2,354 of them ≈ the property log's 2,333 packets: one per ~35 ms tick.
+  **This is the time bridge**: a movement-section offset's timestamp is
+  `max_clock_ms - (index of preceding 3001 record) × 34.8 ms`. Validated:
+  every action in the user's log maps to within ~1 s (corner-1 arrival
+  at 29:52 exact).
+- **`b001` / `b801` / `b803` / `bc01` — player position keyframes.**
+  Payload starts `<x:f32><y:f32><z:f32>` (little-endian) at tag+0,
+  world meters, same coordinate frame as r6data's kill/death coordinates
+  (`ground_truth/border/points.json`). Emitted only while the player is
+  actually moving (~1 per tick during movement, ~0.11 m steps at jog
+  speed); silent while stationary. What distinguishes the four tags from
+  each other is not yet determined (payload beyond the triple differs).
+- **`b802` — yaw-only orientation quaternion.** Payload
+  `<qx><qy><qz><qw>` f32; observed always (0, 0, sin θ/2, cos θ/2) — pure
+  yaw. Fires while turning (in-place turns produce clean sweeps; the
+  user's scripted ~90° turn decoded as an 88° sweep). Sign/zero-axis
+  convention not yet pinned (the viz needed "flip + 92°" to align).
+- **`c01f` / `e01f` / `f81f`-family — non-player world objects.** Same
+  xyz-at-+6 layout, but values scatter across the whole map and repeat
+  as fixed constants (cameras/gadgets/props); the recording player's spawn
+  also appears among them with idle-sway jitter. Not chased further.
+
+### Validation against the pre-registered ground truth
+
+- **Timing:** every walk-leg start/stop within ~1 s of the written log
+  across all three legs (one boundary exact to the second).
+- **Trajectory:** spawn (95.88, −62.24, 4.200); leg to corner 1 ≈ 10 m in
+  −y; corner 1 at (91.55, −71.65); leg 2 ≈ 9.8 m in +x at 3.0 m/s
+  (plausible jog) ending (101.35, −71.63); leg 3 in +y — three distinct,
+  perpendicular headings matching the script.
+- **Stand-still:** position keyframes stop entirely (frozen value, zero
+  noise floor) during every scripted hold.
+- **Turn-in-place:** position silent, `b802` sweeps 88° during the
+  scripted ~90° turn.
+- **Wall bumps:** the user's noted "slight pushes" on leg 2 are visible as
+  three ~5 cm lateral deviations (x ≈ 93.8, 95.4, 98.4) that drift back —
+  centimeter-level agreement with an incidental, unprompted detail.
+- **z:** constant 4.200 through crouch and prone — z is the character
+  root/floor height; stance does not move it. (Stance encoding is an open
+  question — first candidate: distinct `1784e409` values.)
+- **Visual confirmation (the protocol's footage re-watch):** built an
+  animated blueprint-overlay viewer (`tools/research/scratch_viz_border.py`
+  → self-contained HTML with adjustable world→pixel transform); the user
+  aligned it on the 2F blueprint and confirmed the full animated
+  path + look direction match what they did. User-validated 2F transform:
+  scale 15.8 px/m, offset (−684, −776), rotation 178°, mirror on; cone
+  offset 92° + flipped. (Supersedes in practice the committed 1F
+  `calibration.json` grid-search fit, which was flagged low-confidence and
+  whose parameters — rot 90, scale 10, no mirror — now look wrong.)
+
+### Open questions → next session(s)
+
+1. **Multi-player attribution** — the big one. This recording is solo; a
+   real match has 10 players' movement interleaved. How positions map to
+   players (per-player subtype tags? an entity handle inside the FC-UPDATE
+   payload? per-player sub-streams?) is completely untested. The `4f 0f 00
+   f0` bytes inside the `3001` container and the handles in `b0xx` payloads
+   beyond the xyz triple are the first things to look at. A 2-player
+   controlled recording would isolate this cleanly.
+2. **Tag semantics** — what distinguishes `b001`/`b801`/`b803`/`bc01`
+   position variants, and what the co-located BMA/BMB bone records add
+   (aim pitch lives there, per the literature's quaternion-composition
+   claim — untested here).
+3. **Stance (crouch/prone)** — no z change; check `1784e409` values and
+   the `3006`/`3007`/`3008` tags during the stance windows.
+4. **Yaw convention** — pin `b802`'s zero axis and sign against a known
+   facing (the user's log has "spawn facing South" plus every scripted
+   turn; derivable from this same recording).
+5. **Keyframe semantics** — whether position records are deltas-on-change
+   only (looks like it: silent when stationary) and whether the replay
+   engine interpolates between them (r6data's 4–12 m error may come from
+   bad interpolation or from reading the wrong family entirely).
+6. **Tick rate** — 34.8 ms was fit empirically here; derive it properly
+   (2,354 ticks over the round span) and confirm stability across matches.
+
+### Status
+
+Kickoff-doc success gate met (all criteria; the ~1 m blueprint cross-check
+ran as the user-aligned 2F overlay + points.json coordinate-frame match
+rather than the low-confidence 1F transform). Per the kickoff doc, next is
+a productionization cycle (brainstorm → spec → plan → subagent TDD) for
+`recparser/positions.py`, scoped to what's proven: solo-validated position
++ yaw decode with the tick-index time bridge. Multi-player attribution
+(open question 1) is the gating research item before positions can ship
+for real matches.
+
+## Session 2 (2026-07-19) — movement-state vocabulary (solo recording 2)
+
+Second controlled solo recording, same map/floor/spawn as session 1 (held
+constant deliberately — one variable at a time):
+`MatchReplay\Match-2026-07-19_14-24-49-8216\` (match `448d…3a99`, Border,
+Vigil, 2F; backed up to `Saved GT Matches`). Script: speed ladder (slow
+walk / jog / sprint over the same ~16 m corridor), ADS stationary + ADS
+walking + ADS slow-walking, lean left/right sequence, strafe/backwards
+block with fixed facing, crouch- and prone-movement. Ground truth: the
+user's written game-clock action log, recorded before parsing.
+
+### Falsified from session 1 (both honest corrections)
+
+1. **"One `3001` record per tick" — broken.** Recording 2 has 3,000
+   `3001` records vs 4,699 property-log packets. `3001` is skippable under
+   conditions not yet identified. **The BMA bone record is the real
+   per-tick heartbeat** (4,749 raw, ≈1:1 with packets after deduping
+   near-duplicates <64 bytes apart). The session-1 numbers agreed by
+   coincidence (idle-heavy recording). Time bridge is now: dedupe BMA
+   offsets, `ms = max_ms − index × (span / (n−1))`. Validated: every
+   scripted window in recording 2 lands within ~1–2 s.
+2. **`1784e409` is not a motion-state enum.** Session 1 saw a clean
+   1=idle / 2=moving split; recording 2 shows values 1/2/3/4 mixed in
+   every window regardless of state. Coincidence, deprioritized.
+
+### Speed ladder — states separable by velocity alone
+
+Same ~16 m corridor, every window timed by the user's log (BMA bridge):
+
+| State | Speed |
+|---|---|
+| prone crawl | 0.73 m/s |
+| ADS + slow walk | 1.27 m/s |
+| slow walk | 1.49 m/s |
+| crouch move | 1.63 m/s |
+| ADS + regular walk | 2.31 m/s |
+| regular jog | 3.16 m/s (matches session 1's 3.0) |
+| sprint | 4.44 m/s |
+
+z stayed 4.200 through every stance, moving or stationary — root z is
+floor height, full stop.
+
+### State encodings found
+
+- **ADS: FC-UPDATE tag `3801`, one record per tick while aiming.** Zero
+  occurrences in all of recording 1 (never aimed there); fires every tick
+  through every ADS window here, including ADS-while-walking. Payload is
+  constant (pure state marker).
+- **Sprint: the composite's bone-sub-record count goes 6 → 7.** Position
+  records (`b001` etc.) chain `[x][y][z][pad:4][count:u32][bone records…]`;
+  count is 6 in every state except sprint. A `b003` tag also appears only
+  around sprint. (Which extra sub-record appears is not yet identified.)
+- **Prone: tags `3005`/`3805` appear exactly in the prone windows.**
+- **Lean LEFT: unmistakable in the bone records.** Head bone (BMA) local
+  offset y jumps +0.139 → −0.341 (~0.5 m lateral) with a completely
+  different quaternion; head and chest (BMB) values essentially
+  mirror-swap. Clean square wave matching every logged lean-left window,
+  including "un-ADS but stay leaned" (bone holds) and each return-to-center.
+- **Facing/velocity decoupling confirmed:** the entire strafe/backwards
+  block (fixed facing) produced position movement with a completely silent
+  `b802` yaw stream.
+- Also characterized: `3006` fires once per tick while stationary (idle
+  tick marker); composite structure embeds property-style sub-records with
+  entity handles after the bones (byte-identical across lean states).
+
+### Open anomaly: lean RIGHT is undetectable so far
+
+The user confirmed on the in-game replay that both logged lean-rights
+visibly happened (28:25 from center, 28:16 directly from lean-left). But
+at high precision (window means, n=59+), lean-right is byte-equivalent to
+center in: BMA head bone (deltas ≤0.0015 vs lean-left deltas up to 1.3),
+BMB chest bone, the composite's sub-record region (byte-identical), and
+the `3801` ADS payload (constant). Hypotheses for later: encoded in a
+record family not yet examined; or BMA/BMB are left-side bones and
+right-lean's signature lives in right-side bones we haven't identified
+(the neutral ADS pose already cheek-welds toward the right, so the
+left-side bones may genuinely not move much on a right lean). Parked, not
+guessed.
+
+### Crouch: no dedicated marker found yet
+
+Crouch-movement windows show the same tag mix and sub-record count as
+walking; the only crouch signature so far is the speed band (~1.6 m/s) and
+animation bones. Candidate locations not yet checked: `3006`/`3008`
+payload internals, the un-decoded bone sub-records 3–6.
+
+### Updated open questions
+
+Session-1 list still stands (multi-player attribution remains the gating
+item), plus: lean-right encoding, crouch marker, sprint's 7th sub-record
+identity, `3001`-skip condition, and what the composite's trailing
+property-style sub-records (handles `5c d3 02 f0` etc.) reference.
+
+## Session 3 (2026-07-19) — movement section fully framed; entity handles + frame-counter time bridge (solo recording 3)
+
+Third controlled solo recording:
+`MatchReplay\Match-2026-07-19_15-20-16-8216\` (match `7c6c40b7-…-7010b10218a3`,
+Border, **Zofia** — attacker, so rappel is testable; backed up to
+`Saved GT Matches`). Script: sprint from EXT Valley spawn, melee a
+barricade, stairs down/up (floor transition), fall off a 2F ledge,
+launcher shot (breaks a barricade), hard-breach placement, a full rappel
+sequence (down/up, lateral, corner swing, rappel-sprint, swing-in), then
+stationary ADS shooting (uncontrolled + controlled spray), leans, reloads.
+Ground truth: written game-clock action log + the phase-2 ammo events
+(73 exact-ms bullet/launcher records — first time phase-2 decoding served
+as intra-file ground truth for phase 3).
+
+### The headline: the movement section is a walkable record chain
+
+Signature-scanning is over. The movement section is a flat sequence of
+
+    [entity handle, 4B, pattern xxxx00f0][00 00 00 00][u32 payload len][payload]
+
+records (`tools/research/scratch_rec3_walker2.py` walks the whole section;
+byte-exact on a hand-decoded stretch, 82% of section bytes in records, the
+rest is small inter-record tails). Payloads are the familiar FC-UPDATE
+(`60 73 85 fe` + subtype tag) bodies. Census (this recording):
+
+| handle | n | payload |
+|---|---|---|
+| `127000f0` | 4,201 | **player pawn per-tick record** — position tags `b0xx`/`30xx`, BMA bone composite |
+| `f97f00f0` | 3,194 | `3001`/`3801` per-tick container (session 1's "3001") |
+| `fc7000f0` | 1,322 | `4004` |
+| `3d7e00f0` | 557 | `400a` — six xyz tuples/record (rappel-rope / anchor geometry?) |
+| `317e00f0` | 406 | `8002/8003/8001` |
+| `0a7e00f0` | 78 | `2004` — the hard-breach charge entity (39 of its records sit exactly in the breach window) |
+
+**Multi-player attribution now has a concrete mechanism candidate**: the
+per-tick movement records are keyed by entity handle in the same
+`xxxx00f0` handle-space phase 2 already uses for weapon entities
+(`847c00f0` = this recording's M762, `8e7c00f0` = the KS79). Expectation
+for a 2-player recording: a second pawn handle alongside `127000f0`.
+
+### The frame counter — exact time bridge, BMA heuristic retired
+
+Every non-stub player record is followed by a 14-byte tail whose first u32
+is a **frame counter incrementing by 5 per tick** (measured delta
+distribution: 5 ×3,257; 0 ×68 — same-tick duplicate records; rare 1–16
+hiccups). ~144 Hz simulation (regression: 6.9548 ms/unit), every 5th
+frame recorded → the known ~34.7 ms tick. Crucially the counter shares
+sequence-space with the live-region packet frames (`[seq][len][00×4 04]
+[innerlen]`, movement counters 16..16431 vs property seqs 152..16429), and
+those frames carry the exact property clock — so a linear regression of
+property (seq, ms) pairs gives slope AND intercept with **no anchor
+assumptions**. Session-2's BMA-dedupe bridge is retired (in this
+recording it silently over-counted by 295 and drifted up to ~3 s;
+falsified by the ammo-event ground truth).
+
+Validation of the counter bridge (all held-out): stairs-down z-departure
+decoded 29:32.18 (logged 29:32); fall landing 29:14.66 (logged 29:14);
+rappel attach 28:53.4 (logged 28:53); both reload animation clusters at
+28:26 and 28:16 (logged 28:26/28:16); the standing turn at the stair
+bottom shows 0.28 m of drift (logged as a stationary turn).
+
+### Floor transitions & falling
+
+- **Stairs** — clean linear z ramp 4.20 → −0.20 (2F → 1F Border heights),
+  ~0.06 z per tick at walk speed, x/y advancing along the stair line.
+  Same shape both directions.
+- **Fall** — ballistic: z drops 1.0 → −0.25 in ~4 ticks (accelerating),
+  overshoots to −0.25 on landing, settles at −0.20. Trivially separable
+  from stair ramps by slope.
+
+### Rappel
+
+Position keyframes continue normally on rappel (exterior wall plane):
+attach reads as z rising *above* interior floor height at frozen x/y
+(over-the-wall mount, 4.19 → 5.47 while climbing), lateral movement is
+xy translation along the wall line, rappel-sprint is the same but faster.
+Structurally distinct player-record profile per mode (record len / dominant
+position tag): walk `1158/b001`, sprint `1158+1208/b001+b803` (the +50B is
+the 7th bone sub-record), rappel-vertical `1081-1098/b001+3006`,
+rappel-lateral `1132/b801+b803`, stationary-ADS-shooting `3806/3008/3006`
+family with zero position keyframes.
+
+### The "animation overlay" sub-record (and what it is not)
+
+Ticks whose player record contains a **second** BMA bone composite
+(+~80-100B) mark upper-body animation overlays: weapon raise at spawn
+(29:58), launcher equip/fire/stow (29:07–29:03), hard-breach placement
+(29:00–28:57), and both reloads (28:26–23, 28:16–14) — every cluster
+matches the log. It is **not** per-shot (the 73 exact-ms ammo events sit
+between/before these clusters; reloads happen between bursts), and melee
+swings produce none. During the hard-breach interaction the player record
+switches to a zeroed/stub payload form for ~48 ticks (this is what looked
+like a "50 KB BMA hole" under signature scanning — ticks continued
+throughout).
+
+### Falsified / retired this session
+
+1. **BMA-dedupe heartbeat bridge (session 2)** — over-counts when any
+   second skeletal composite appears in a tick; retired for the frame
+   counter.
+2. **"Extras = shots" working hypothesis** — extras are animation
+   overlays; shot timing comes from the phase-2 ammo events instead
+   (which cross-validated the bridge to <0.5 s everywhere).
+3. **Melee has a movement-record signature** — none found; the barricade
+   melee window shows plain locomotion records only.
+
+### Instruments
+
+`scratch_rec3_analysis.py` (windows/z-profiles/extras vs ammo, counter
+bridge), `scratch_rec3_walker2.py` (record walker + census),
+`scratch_rec3_bridge_diag.py` / `_diag2.py` (how the BMA bridge was
+falsified), `scratch_rec3_tails.py` (tail layouts), `scratch_rec3_frames.py`
+(movement section is NOT live-region-framed), `scratch_rec3_bma_dump.py`,
+`scratch_rec3_hexat.py` (hex instruments).
+
+### Updated open questions (supersedes the session-2 list)
+
+1. **Multi-player attribution** — still the gating item, but now sharp:
+   record a 2-player round and confirm a second pawn handle; then find the
+   handle → player-identity linkage (likely in the property log or spawn
+   records, same as phase-2 weapon-entity attribution).
+2. The 42-byte tail on stub (len-4) player records — layout unknown
+   (14-byte tail: `[frame ctr u32][10 more bytes]`, also not fully mapped).
+3. Rappel state marker: mode is currently inferred from record-len/tag
+   profile; is there an explicit state flag (like ADS `3801/3806`)?
+4. Lean-right (still unexplained), crouch marker, `3001`-skip condition.
+5. What `3d7e00f0`'s six-xyz `400a` payloads describe (rope segments?).
+6. The `62 73 85 fe` FC-UPDATE variant and prep-phase `c01f` static-entity
+   position records spotted in slack samples — uncatalogued.
+
+## Session 4 (2026-07-19) — 2-player attribution CRACKED (first multiplayer recording)
+
+First non-solo recording: `MatchReplay\Match-2026-07-19_17-09-26-5760\`
+(match `95cdc894-…`, Border, 1v1 PC+Xbox cross-play custom, 2 rounds,
+backed up). R01: Xbox=Thermite (attack), PC recorder=Lesion (defense).
+R02: roles swapped, PC=Osa (attack), Xbox=Mira (defense). Scripted
+asymmetric-movement protocol (only one player moves at a time, both
+directions, plus simultaneous-movement, proximity-cross, alternating
+reload/fire, gadgets, and a round-ending kill). Ground truth: written
+action log + phase-1 kill feed + phase-2 hit/ammo events.
+
+### Attribution result
+
+Both rounds resolve cleanly. Each player has a **pawn movement handle +
+container handle pair**; asymmetric windows assign them unambiguously in
+both directions (e.g. R01 "only Thermite moves" 29:35: pawn A 0 m /
+pawn B 4.5 m; "only Lesion moves" 29:54: 5.1 m / 0 m), and the spatial
+envelopes corroborate (defender confined to the site box, attacker roams
+from spawn). Cross-validated against exact-ms property events:
+the Gu-mine damage tick (28:29.916, hpAfter 107) matches the logged
+mine step-on at 28:29, and the round-ending kill (27:42.797) lands 0.2 s
+after the victim pawn's **last position keyframe** (27:42.571 — movement
+records stop at death; both pawns' streams tear down ~3 s later at round
+end).
+
+### Multiplayer structure deltas vs solo
+
+- **Handles are dynamic per round** — even round 1 vs round 2 of the same
+  match differ; solo's `127000f0` was never a fixed id. Handle third byte
+  also varies (`xx xx 06 f0` here vs `xx xx 00 f0` solo) — the walker
+  header check is now `[3] == 0xF0` only.
+- **One tick tail per tick group, not per pawn record.** Group layout:
+  two 21-byte `4004` aux records, both pawns' `3001` containers, both
+  pawns' movement records, then the single 14-byte tail with the frame
+  counter (+5/tick as before). The solo-era per-record tail read only
+  worked because one pawn was always last. Recorder's pawn is *usually*
+  (92%) last in the group but not always — ordering is not an identifier.
+- **Clock-reset hazard**: after the round-deciding kill the clock
+  property resets to 0; those pairs must be excluded from the seq→ms
+  regression (they silently skewed the slope to a bogus 94 Hz before
+  filtering; with the filter the slope is 143.98/143.99 Hz — the same
+  sequence space as rec3 after all).
+
+### Handle → identity linkage (SOLVED, both players)
+
+Binding records near the stream start hold
+`[u64 player-id][few flag bytes][pawn handle]` for **every** player:
+
+- recorder, R01: `…1269…483… 39 04 00 01 01 bc4a06f0` (@112)
+- recorder, R02: `…1269…483… 01 04 a3d206f0` (@34198)
+- remote, R01: `…1013…543… 21 04 ff 824406f0` (@35510)
+- remote, R02: `…1013…543… 39 04 04 00 ff e8d806f0` (@32768)
+
+The catch that hid this for a while: **players have multiple u64 ids and
+the parsed roster rotates which one it lists per round.** The remote
+player's binding id `10138221201673936543` (`9f de 1b e4 77 32 b2 8c`
+LE) is not R01's roster id for them (`6366…496`) — but it IS their
+roster id in R02. (It was briefly dismissed as a "common constant"
+because it also appears near the recorder's binding — the binding
+records sit adjacent in one region.) A parser must therefore match
+binding ids against the union of each player's ids across the match —
+or fall back to spawn-position matching (per-player `spawn` field from
+phase 1). Related r6-dissect-style quirk to watch: R02's roster listed
+`recordingPlayerID` = an id that matches *no* roster player that round.
+
+### Instruments
+
+`tools/research/scratch_2p_handles.py` (per-round: handle census,
+tick-group counter bridge, per-pawn windows vs the action log) and
+`tools/research/scratch_viz_2p.py` (two-player blueprint trace viz —
+position dot + gaze cone + trail per player; gaze = held b802 samples;
+a movement-heading fallback was tried and rejected because gaze and
+heading are weakly coupled while strafing/backpedaling).
+
+### Open questions after session 4
+
+1. Scale test: a real 10-player match — 10 pawn pairs + 10 binding
+   records expected; verify the walker, tick-group model, and id-union
+   matching hold at that record volume.
+2. Continuous facing-while-moving (b802 only fires while turning,
+   mostly stationary; per-tick orientation likely lives in the unmapped
+   bone composite).
+3. The tick tail's second u32 (decreases irregularly mid-round — remote
+   latency/interp related?), the 42-byte stub-tail layout, and the
+   session-3 leftovers (rappel flag, lean-right, crouch, `3001`-skip,
+   `62 73 85 fe` variant).
+
+## Session 5 (2026-07-19) — 10-player ranked scale test PASSED
+
+Real ranked round, no controlled protocol:
+`MatchReplay\Match-2026-07-18_17-08-15-30520\…-R01.rec` (ConsulateY10,
+Ranked, 10 players, 47 MB decompressed stream — ~9× the 2-player
+recording). Ground truth: phase-1 kill feed (7 kills) + roster spawns.
+
+### Results
+
+- **Walker + tick-group model hold at scale**: 10 pawn handles + their
+  containers identified generically (pawn = high record count with
+  `b0xx`-family payload tags; container = `30xx`-family), tick counters
+  still advance +5.
+- **Attribution: 10/10.** Nine via binding records (id-gap between the
+  u64 id and the pawn handle is 2–5 bytes; an early 14-byte "match" was
+  a false positive — the scan now requires ≤8). The tenth player's
+  binding id was not any id in that round's roster (the session-4
+  multi-id quirk, now seen in the wild) — resolved by elimination.
+- **Kill-feed validation: 7/7 victims' position keyframes stop within
+  ±0.6 s of their (whole-second-quantized) death times** — deltas
+  −0.10/+0.56/+0.06/−0.27/+0.02/+0.53/+0.34 s. Spawn clusters match the
+  roster's per-player spawn fields (5 defenders at site, attackers at
+  their chosen zones).
+
+### The important fix: interpolate the bridge, never regress
+
+Ranked frame rate varies through the round (~126 Hz average here); the
+linear seq→ms fit drifted up to **33 s** by round end. The property
+frames are a dense (seq, ms) table in the same sequence space as the
+movement tick counters — **piecewise-linear interpolation through that
+table** is the correct bridge and absorbs any fps variation. (Solo/2P
+recordings only worked linearly because the client was locked at 144.)
+This is the bridge design `recparser/positions.py` must use.
+
+### Instrument
+
+`tools/research/scratch_10p_scale.py` (generic pawn detection, binding
+scan with elimination fallback, interpolated bridge, kill-feed
+validation).
+
+### Where phase-3 research stands
+
+Every gating question is answered on real ranked data: record framing,
+time bridge, per-player attribution, death semantics. Remaining open
+items (facing-while-moving, state-marker leftovers, tail layouts) are
+enhancements, not blockers. Next: brainstorm → spec → plan →
+subagent-TDD productionization of `recparser/positions.py`.
