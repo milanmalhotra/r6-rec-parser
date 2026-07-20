@@ -56,3 +56,58 @@ def build_bridge(stream: bytes, clock: ClockTable) -> TimeBridge:
         if ms is not None and ms > CLOCK_RESET_FLOOR_MS:
             pairs.append((fr.seq, ms))
     return TimeBridge(pairs)
+
+
+BINDING_SCAN_END = 300_000   # binding records sit near stream start (s4/s5)
+BINDING_WINDOW = 16          # bytes searched before the handle for a u64 id
+BINDING_MAX_GAP = 8          # id-end..handle gap was 2-5 B; a 14 B "match"
+                             # was a session-5 false positive, so cap at 8
+
+
+def attribute_pawns(stream: bytes, header, pawns: list[bytes],
+                    strict: bool, errors: list[dict]) -> dict[bytes, tuple[int, str]]:
+    """pawn handle -> (player index, "binding" | "elimination").
+
+    Binding records ([u64 id][flag bytes][pawn handle], findings s4) are
+    matched against the u64 ids this round's roster lists. Players carry
+    MULTIPLE u64 ids and rosters rotate which one they list (s4), so a
+    binding id may legitimately match nobody this round - if exactly one
+    pawn and one player remain, elimination resolves it (seen in the wild in
+    the s5 ranked round). Anything still unresolved is an error, never a
+    guess; duplicate attributions invalidate every pawn involved."""
+    id_needles = {struct.pack("<Q", p.id): i
+                  for i, p in enumerate(header.players) if p.id}
+    result: dict[bytes, tuple[int, str]] = {}
+    for h in pawns:
+        found: int | None = None
+        i = stream.find(h, 0, BINDING_SCAN_END)
+        while i != -1 and found is None:
+            window = stream[max(0, i - BINDING_WINDOW):i]
+            for needle, idx in id_needles.items():
+                j = window.find(needle)
+                if j != -1 and (len(window) - j - 8) <= BINDING_MAX_GAP:
+                    found = idx
+                    break
+            i = stream.find(h, i + 1, BINDING_SCAN_END)
+        if found is not None:
+            result[h] = (found, "binding")
+    # Duplicates: two pawns can't share a player; drop every pawn involved.
+    idx_counts: dict[int, int] = {}
+    for idx, _ in result.values():
+        idx_counts[idx] = idx_counts.get(idx, 0) + 1
+    dup_idx = {idx for idx, c in idx_counts.items() if c > 1}
+    for h in [h for h, (idx, _) in result.items() if idx in dup_idx]:
+        del result[h]
+    # Elimination: only when exactly one pawn and one player remain.
+    taken = {idx for idx, _ in result.values()}
+    left_pawns = [h for h in pawns if h not in result]
+    left_players = [i for i in range(len(header.players)) if i not in taken]
+    if len(left_pawns) == 1 and len(left_players) == 1:
+        result[left_pawns[0]] = (left_players[0], "elimination")
+        left_pawns = []
+    for h in left_pawns:
+        err = StreamError(f"pawn {h.hex()} could not be attributed to a player")
+        if strict:
+            raise err
+        errors.append({"listener": "positions", "offset": None, "error": str(err)})
+    return result
