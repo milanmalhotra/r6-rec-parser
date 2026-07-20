@@ -101,6 +101,42 @@ class ClockTable:
         return self._table[lo - 1][1] if lo else None
 
 
+@dataclass
+class PacketFrame:
+    """One live-region framed packet. Framing (phase-2 findings, session 10):
+    [seq u32 LE][len u32 LE][00 00 00 00 04][innerlen u32 == len - 0x11][payload].
+    The seq counter shares sequence space with the movement section's tick
+    frame counters (phase-3 findings, session 3) - that shared space is what
+    makes the positions time bridge possible."""
+    offset: int
+    seq: int
+    payload_start: int
+    payload_len: int
+
+
+def iter_packet_frames(stream: bytes, start: int, end: int):
+    """Yield each framed packet in [start, end). Validation: the 5 marker
+    bytes, the innerlen relationship, and (unlike the research instrument,
+    where bytes-slicing silently clipped) that the payload lies fully within
+    the stream - a truncated final frame is skipped, not fabricated."""
+    i = max(start, 0)
+    while i < end - 17:
+        if stream[i + 8:i + 13] == b"\x00\x00\x00\x00\x04":
+            length = int.from_bytes(stream[i + 4:i + 8], "little")
+            innerlen = int.from_bytes(stream[i + 13:i + 17], "little")
+            if length - innerlen == 0x11 and 0 < innerlen < 100000 \
+                    and i + 17 + innerlen <= end:
+                yield PacketFrame(
+                    offset=i,
+                    seq=int.from_bytes(stream[i:i + 4], "little"),
+                    payload_start=i + 17,
+                    payload_len=innerlen,
+                )
+                i += 17 + innerlen
+                continue
+        i += 1
+
+
 KILL_PROP = bytes.fromhex("1cd2b19d")
 AMMO_PROP = bytes.fromhex("77ca96de")
 SHOOTER_NAME_PROP = bytes.fromhex("d9133cba")
