@@ -27,6 +27,16 @@ PATTERNS = [
 ]
 
 
+def read_header_only(path: str | Path):
+    """Read just a .rec file's header (magic + header props); no stream
+    decompression. Used by parse_match to build the cross-round id union
+    (issue #12.2) without paying for a full round parse."""
+    data = Path(path).read_bytes()
+    r = ByteReader(data)
+    read_header_magic(r)
+    return read_header(r)
+
+
 def derive_round_outcome(st: RoundState) -> None:
     # time.go:46 roundEnd, Y9S4+ path only. Won comes from starting scores;
     # winCondition is only ever set by defuser events on these versions.
@@ -68,7 +78,9 @@ def derive_loadout_attribution(st: RoundState) -> None:
 
 
 def parse_round(path: str | Path, strict: bool = True,
-                sample_hz: float | None = None) -> dict:
+                sample_hz: float | None = None,
+                extra_ids_by_username: dict[str, set[int]] | None = None,
+                ) -> dict:
     data = Path(path).read_bytes()
     r = ByteReader(data)
     read_header_magic(r)
@@ -112,7 +124,8 @@ def parse_round(path: str | Path, strict: bool = True,
         st.combat.shots = []
     try:
         st.positions = read_positions(
-            stream, st.header, st.match_feedback, strict, errors, sample_hz)
+            stream, st.header, st.match_feedback, strict, errors, sample_hz,
+            extra_ids_by_username=extra_ids_by_username)
     except StreamError as e:
         # Same unconditional-hard-failure shape as read_hits/read_shots above:
         # no clock, no (seq, ms) table, or no pawns is a whole-decoder failure,

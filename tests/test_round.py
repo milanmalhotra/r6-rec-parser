@@ -1,4 +1,5 @@
 import os
+import struct
 from collections import Counter
 from pathlib import Path
 
@@ -222,6 +223,50 @@ def _write_synthetic_rec(tmp_path: Path, raw_stream: bytes) -> Path:
     path = tmp_path / "synthetic.rec"
     path.write_bytes(data)
     return path
+
+
+def test_read_header_only_reads_just_the_header(tmp_path):
+    player_keys = [
+        ("playerid", "9999"), ("playername", "eve"), ("team", "0"),
+        ("heroname", "0"), ("alliance", "0"), ("roleimage", "0"),
+        ("rolename", "X"), ("roleportrait", "0"),
+        ("playerid", "1"), ("playername", "filler"), ("team", "1"),
+    ]
+    header = _props(*_HEADER_BASE, *player_keys,
+                    ("startingteamscore0", "0"), ("startingteamscore1", "1"),
+                    ("teamscore0", "1"), ("teamscore1", "1"))
+    path = tmp_path / "header_only.rec"
+    path.write_bytes(_magic_blob() + header + _compress(b""))
+
+    from recparser.round import read_header_only
+    h = read_header_only(path)
+    assert [p.username for p in h.players] == ["eve"]
+    assert h.players[0].id == 9999
+
+
+def test_parse_round_threads_extra_ids_by_username(tmp_path, monkeypatch):
+    # eve's roster id this round is PLACEHOLDER (no binding record for it),
+    # but her stream ALSO has a binding record for REAL_ID; parse_round must
+    # forward extra_ids_by_username all the way to read_positions/
+    # attribute_pawns to resolve her via binding.
+    PLACEHOLDER = 0x5859B42200000000
+    REAL_ID = 4321
+    binding = struct.pack("<Q", REAL_ID) + b"\x39\x04\x00" + _STUB_PAWN
+    raw_stream = _ROSTER_SIG + binding + _CLOCK_STUB + _positions_stub()
+    path = _write_synthetic_rec(tmp_path, raw_stream)
+
+    def _eve_roster(r, st):
+        st.header.players = [HeaderPlayer(id=PLACEHOLDER, username="eve")]
+        st.combat.loadouts.append(Loadout())
+
+    monkeypatch.setattr(round_module, "PATTERNS",
+                        [("roster", _ROSTER_SIG, _eve_roster)])
+    d = parse_round(path, strict=True,
+                    extra_ids_by_username={"eve": {REAL_ID}})
+
+    pos_players = d["positions"]["players"]
+    assert len(pos_players) == 1
+    assert pos_players[0]["attribution"] == "binding"
 
 
 def test_parse_round_records_stream_error_lenient_and_raises_strict(tmp_path, monkeypatch):
