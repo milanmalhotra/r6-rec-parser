@@ -196,6 +196,63 @@ def test_hit_with_different_shooter_does_not_cross_link():
     assert s.hit is None
 
 
+def test_multiple_shots_in_tolerance_of_one_hit_closest_wins():
+    # Three ammo readings -> two shot events at ms=99800 (dist 30 from the
+    # hit) and ms=99750 (dist 20, closer). Both are within KILL_MS_TOLERANCE
+    # (100ms) of the hit, so pre-fix both would cross-link to it (issue #9);
+    # the fix must give the hit to only the closer shot.
+    stream = (
+        # anchor ms must both be the stream's max ms (ClockTable.region_start
+        # is defined by the first occurrence of the max ms - a lower anchor
+        # ms would sit before region_start and never resolve via ms_at) and
+        # close enough to bracket the burst (a 100000 anchor, as elsewhere in
+        # this file, is >100ms from this tighter burst and never maps
+        # ALICE_WEAPON to alice at all)
+        _kill_anchor("alice", "someone_else", 99900)
+        + _clock(ANY_TRACKER, 99850)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(ANY_TRACKER, 99800)
+        + _ammo_event_record(ALICE_WEAPON, 29)   # shot at ms=99800
+        + _clock(ANY_TRACKER, 99750)
+        + _ammo_event_record(ALICE_WEAPON, 28)   # shot at ms=99750
+    )
+    hits = [Hit(
+        victim="bob", time="1:39", time_in_seconds=99.77,
+        hp_before=100.0, hp_after=76.0, max_hp=100.0, damage=24.0,
+        headshot=False, is_kill=False, shooter="alice", shooter_unknown_reason=None,
+    )]
+    shots = read_shots(stream, hits, strict=True, errors=[])
+    by_ms = {round(s.time_in_seconds, 3): s for s in shots}
+    assert by_ms[99.8].hit is None
+    assert by_ms[99.75].hit is not None
+    assert by_ms[99.75].hit.victim == "bob"
+
+
+def test_one_shot_claims_at_most_one_hit_closest_wins():
+    # A single shot at ms=99800 sits within tolerance of two hits (99.75s and
+    # 99.85s, both 50ms away) - it must link to only the closer one (here a
+    # tie, so the first-encountered hit by construction), never both/neither.
+    stream = (
+        _kill_anchor("alice", "someone_else", 100000)
+        + _clock(ANY_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(ANY_TRACKER, 99800)
+        + _ammo_event_record(ALICE_WEAPON, 29)   # single shot at ms=99800
+    )
+    hits = [
+        Hit(victim="bob", time="1:40", time_in_seconds=99.85,
+            hp_before=100.0, hp_after=76.0, max_hp=100.0, damage=24.0,
+            headshot=False, is_kill=False, shooter="alice", shooter_unknown_reason=None),
+        Hit(victim="carol", time="1:39", time_in_seconds=99.75,
+            hp_before=100.0, hp_after=50.0, max_hp=100.0, damage=26.0,
+            headshot=False, is_kill=False, shooter="alice", shooter_unknown_reason=None),
+    ]
+    shots = read_shots(stream, hits, strict=True, errors=[])
+    (s,) = shots
+    assert s.hit is not None
+    assert s.hit.victim in ("bob", "carol")
+
+
 def test_truncated_ammo_record_lenient_records_error_and_continues():
     stream = (
         _kill_anchor("alice", "someone_else", 100000)
@@ -271,14 +328,11 @@ def test_calypso_r01_clean_shooter_shot_count_and_hit_cross_link():
         if s["shooter"] == "ItzzSpencee" and s["hit"] is not None
         and s["hit"]["victim"] == "alvaggs." and abs(s["timeSecs"] - 77.967) < 0.15
     ]
-    # _find_cross_linked_hit is first-match, not closest-match, with no
-    # consumption tracking (flagged as a Minor finding during Task 2 review) -
-    # multiple shots within tolerance of the same hit can all link to it.
     # ItzzSpencee genuinely fired 3 shots within 150ms of this hit
-    # (77.967/78.002/78.037s), so >=1 (not ==1) is the honest assertion: it
-    # confirms cross-linking works, without asserting a uniqueness guarantee
-    # the current design doesn't provide.
-    assert len(matching) >= 1
+    # (77.967/78.002/78.037s) - before the closest-ms-wins fix (issue #9),
+    # all 3 independently cross-linked to the single real hit. Now exactly
+    # one (the closest, at the hit's own timestamp) claims it.
+    assert len(matching) == 1
 
 
 @pytest.mark.skipif(not BORDER.exists(), reason="Border real sample not present")

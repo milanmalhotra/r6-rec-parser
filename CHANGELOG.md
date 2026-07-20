@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### shots[] cross-link fix: issue #9 (2026-07-20)
+
+- `read_shots` (`recparser/shots.py`) previously cross-linked a shot to a
+  hit via first-match with no consumption tracking: any shot within
+  `KILL_MS_TOLERANCE` of a hit's timestamp linked to it, so multiple shots
+  could all claim the same hit (confirmed in real data - Calypso R01's
+  ItzzSpencee fired 3 shots within 150ms of one real hit; all 3 linked to
+  it). Replaced with `_resolve_cross_links`: each hit is matched against
+  every candidate shot event by the same shooter (across all their weapon
+  entities) within tolerance, closest-ms-wins, and a claimed shot is removed
+  from the pool so it can't also be claimed by a different hit - mirroring
+  `proplog.attribute_shooter`'s own closest-candidate ranking. Two new
+  synthetic regression tests plus a tightened real-data assertion (the
+  Calypso case above now asserts exactly 1 cross-link, was `>=1`).
+
 ### Phase-3 review cleanup batch: issues #13-16 (2026-07-20)
 
 Four small, well-scoped items flagged during the phase-3 final review, no

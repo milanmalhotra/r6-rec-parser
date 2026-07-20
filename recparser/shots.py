@@ -54,15 +54,33 @@ def _extract_shot_events(bursts: list[list[AmmoEvent]]) -> list[AmmoEvent]:
     return [cur for prev, cur in zip(events, events[1:]) if 1 <= prev.mag - cur.mag <= 10]
 
 
-def _find_cross_linked_hit(
-    shooter: str, ms: int | None, hits_by_shooter: dict[str, list[Hit]],
-) -> ShotHit | None:
-    if ms is None:
-        return None
-    for h in hits_by_shooter.get(shooter, []):
-        if abs(h.time_in_seconds * 1000 - ms) <= KILL_MS_TOLERANCE:
-            return ShotHit(victim=h.victim, damage=h.damage, is_kill=h.is_kill)
-    return None
+def _resolve_cross_links(
+    events_by_shooter: dict[str, list[AmmoEvent]], hits_by_shooter: dict[str, list[Hit]],
+) -> dict[int, ShotHit]:
+    """id(shot event) -> its cross-linked ShotHit, closest-ms-wins (issue #9).
+    Each hit is resolved against every candidate shot event by the SAME
+    shooter (across all of that shooter's weapon entities, not just one
+    burst) within KILL_MS_TOLERANCE; the closest wins and is removed from
+    the pool so it can't also be claimed by a different hit. Hits are
+    processed in chronological order for determinism - same tie-break spirit
+    as proplog.attribute_shooter's own closest-candidate ranking."""
+    claims: dict[int, ShotHit] = {}
+    claimed: set[int] = set()
+    for shooter, hit_list in hits_by_shooter.items():
+        candidates = events_by_shooter.get(shooter, [])
+        for h in sorted(hit_list, key=lambda h: h.time_in_seconds):
+            target_ms = h.time_in_seconds * 1000
+            best, best_dist = None, None
+            for ev in candidates:
+                if ev.ms is None or id(ev) in claimed:
+                    continue
+                dist = abs(ev.ms - target_ms)
+                if dist <= KILL_MS_TOLERANCE and (best is None or dist < best_dist):
+                    best, best_dist = ev, dist
+            if best is not None:
+                claimed.add(id(best))
+                claims[id(best)] = ShotHit(victim=h.victim, damage=h.damage, is_kill=h.is_kill)
+    return claims
 
 
 def read_shots(
@@ -78,16 +96,24 @@ def read_shots(
         if h.shooter is not None:
             hits_by_shooter.setdefault(h.shooter, []).append(h)
 
+    events_by_entity = {entity: _extract_shot_events(bursts)
+                        for entity, bursts in bursts_by_entity.items()}
+    events_by_shooter: dict[str, list[AmmoEvent]] = {}
+    for entity, events in events_by_entity.items():
+        shooter = weapon_to_shooter.get(entity)
+        if shooter is not None:
+            events_by_shooter.setdefault(shooter, []).extend(events)
+    claims = _resolve_cross_links(events_by_shooter, hits_by_shooter)
+
     shots: list[Shot] = []
-    for entity, bursts in bursts_by_entity.items():
+    for entity, events in events_by_entity.items():
         shooter = weapon_to_shooter.get(entity)
         reason = None if shooter is not None else NO_KILL_ANCHOR
-        for ev in _extract_shot_events(bursts):
-            hit = _find_cross_linked_hit(shooter, ev.ms, hits_by_shooter) if shooter else None
+        for ev in events:
             shots.append(Shot(
                 shooter=shooter, shooter_unknown_reason=reason,
                 time=format_time(ev.ms),
                 time_in_seconds=(ev.ms / 1000) if ev.ms is not None else 0.0,
-                hit=hit,
+                hit=claims.get(id(ev)),
             ))
     return shots
