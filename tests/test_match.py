@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
+import recparser.round as round_module
 from recparser.match import parse_match
+from test_positions import _clock_record, _frame, _pos_payload, _rec, _tail
+from test_round import (
+    _CLOCK_STUB, _ROSTER_SIG, _STUB_PAWN, _compress, _HEADER_BASE,
+    _magic_blob, _props, _positions_stub, _write_synthetic_rec,
+)
 
 FOLDER = Path(os.environ.get(
     "REC_SAMPLE_DIR",
@@ -22,6 +28,51 @@ def test_missing_folder_raises():
 def test_empty_folder_raises(tmp_path):
     with pytest.raises(ValueError, match="no .rec files"):
         parse_match(tmp_path)
+
+
+def test_parse_match_unions_roster_ids_across_rounds(tmp_path, monkeypatch):
+    # Round 1: eve's roster id is the anonymized PLACEHOLDER (no binding
+    # record for it anywhere), but her stream's binding record uses her
+    # REAL id instead (the id round 2's header declares for her).
+    # Round 2: header-only file declaring eve's REAL id (its own stream
+    # content is irrelevant to this test - it's never asserted on).
+    import struct as struct_mod
+    from recparser.header import HeaderPlayer
+    from recparser.combat import Loadout
+
+    PLACEHOLDER = 0x5859B42200000000
+    REAL_ID = 8765
+
+    binding = struct_mod.pack("<Q", REAL_ID) + b"\x39\x04\x00" + _STUB_PAWN
+    raw_stream = _ROSTER_SIG + binding + _CLOCK_STUB + _positions_stub()
+    _write_synthetic_rec(tmp_path, raw_stream)
+    (tmp_path / "synthetic.rec").rename(tmp_path / "R01.rec")
+
+    player_keys = [
+        ("playerid", str(REAL_ID)), ("playername", "eve"), ("team", "0"),
+        ("heroname", "0"), ("alliance", "0"), ("roleimage", "0"),
+        ("rolename", "X"), ("roleportrait", "0"),
+        ("playerid", "1"), ("playername", "filler"), ("team", "1"),
+    ]
+    header2 = _props(*_HEADER_BASE, *player_keys,
+                     ("startingteamscore0", "0"), ("startingteamscore1", "1"),
+                     ("teamscore0", "1"), ("teamscore1", "1"))
+    (tmp_path / "R02.rec").write_bytes(_magic_blob() + header2 + _compress(b""))
+
+    def _eve_roster(r, st):
+        st.header.players = [HeaderPlayer(id=PLACEHOLDER, username="eve")]
+        st.combat.loadouts.append(Loadout())
+
+    monkeypatch.setattr(round_module, "PATTERNS",
+                        [("roster", _ROSTER_SIG, _eve_roster)])
+    match = parse_match(tmp_path, strict=False)
+
+    assert len(match["rounds"]) == 2
+    r1 = match["rounds"][0]
+    assert "error" not in r1, r1.get("error")
+    pos_players = r1["positions"]["players"]
+    assert len(pos_players) == 1
+    assert pos_players[0]["attribution"] == "binding"
 
 
 @pytest.mark.skipif(not FOLDER.exists(), reason="real sample match not present")
