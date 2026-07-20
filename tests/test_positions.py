@@ -62,6 +62,11 @@ def test_build_bridge_filters_clock_reset_pairs():
     assert bridge.ms_at_frame(130) == pytest.approx(178000.0)
 
 
+def test_bridge_exposes_end_ms():
+    b = TimeBridge([(100, 5000), (200, 4000), (400, 3900)])
+    assert b.end_ms == pytest.approx(3900.0)
+
+
 from recparser.header import Header, HeaderPlayer
 from recparser.positions import attribute_pawns
 
@@ -465,6 +470,47 @@ def test_death_time_then_elimination():
                           errors=errors, death_s_by_player=death,
                           trace_end_s=ends)
     assert out == {PAWN_A: (0, "death-time"), PAWN_B: (1, "elimination")}
+    assert errors == []
+
+
+def test_death_time_gate_rejects_round_end_coincidence():
+    # Reproduces issue #11's false-positive shape: alice's TRUE pawn (PAWN_A)
+    # stopped early (stationary before death, 4 s short - outside tolerance
+    # either way), so she is legitimately unmatched on her own pawn. An
+    # unrelated SURVIVING player's pawn (PAWN_B, frank) naturally stops
+    # tracking near round end (51.9 s) - which, without the gate, coincidentally
+    # falls within DEATH_TOLERANCE_S of alice's much-earlier death (50.0 s) and
+    # gets accepted as a confident but wrong "death-time" match. The gate must
+    # reject it: PAWN_B's trace-end is near round_end_s (53.0, from bridge_end_s)
+    # while alice's own death (50.0) is not.
+    stream = b"\x00" * 200   # no binding records anywhere
+    h = _header((1111, "alice"), (2222, "frank"))
+    death = {0: 50.0}   # only alice died; frank survives (never in this dict)
+    ends = {PAWN_A: 46.0, PAWN_B: 51.9}
+    errors: list[dict] = []
+    out = attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=False,
+                          errors=errors, death_s_by_player=death,
+                          trace_end_s=ends, bridge_end_s=53.0)
+    # Neither pawn is attributed: PAWN_B's edge is gated out (round-end
+    # coincidence), PAWN_A never matched (outside tolerance either way), and
+    # elimination cannot resolve 2 leftover pawns against 2 leftover players.
+    assert out == {}
+    assert len(errors) == 2
+
+
+def test_death_time_gate_allows_genuine_round_ending_death():
+    # Regression guard: when the death itself genuinely IS near round end
+    # (alice is the round-deciding kill, her own pawn's trace naturally stops
+    # right there too), the gate must NOT reject the match.
+    stream = b"\x00" * 200
+    h = _header((1111, "alice"),)
+    death = {0: 170.0}
+    ends = {PAWN_A: 170.05}
+    errors: list[dict] = []
+    out = attribute_pawns(stream, h, [PAWN_A], strict=True, errors=errors,
+                          death_s_by_player=death, trace_end_s=ends,
+                          bridge_end_s=170.1)
+    assert out == {PAWN_A: (0, "death-time")}
     assert errors == []
 
 

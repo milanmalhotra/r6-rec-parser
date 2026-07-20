@@ -29,6 +29,7 @@ class TimeBridge:
             raise StreamError("no usable (seq, ms) table for the time bridge")
         self._seqs = sorted(by_seq)
         self._ms = [by_seq[s] for s in self._seqs]
+        self.end_ms = self._ms[-1]
 
     def ms_at_frame(self, counter: int) -> float:
         i = bisect_right(self._seqs, counter)
@@ -68,6 +69,7 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
                     strict: bool, errors: list[dict], *,
                     death_s_by_player: dict[int, float] | None = None,
                     trace_end_s: dict[bytes, float] | None = None,
+                    bridge_end_s: float | None = None,
                     ) -> dict[bytes, tuple[int, str]]:
     """pawn handle -> (player index, "binding" | "death-time" | "elimination").
 
@@ -94,6 +96,17 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
     still before dying can end >2 s before the kill (Border R01 5th player:
     trace ends 66.73s vs kill 70.0); such pawns are deliberately NOT matched
     and fall through to elimination or honest errors.
+
+    Round-end-proximity gate (issue #11): bidirectional uniqueness alone only
+    protects an edge when the TRUE victim's pawn is still in the leftover
+    set. If it isn't (stationary-before-death or an overrun), a different
+    leftover pawn whose trace naturally stops near round end can coincide
+    with an unrelated, earlier death by chance and get accepted as a
+    confident wrong answer. An edge is additionally rejected when the
+    pawn's trace-end is near `round_end_s` (the later of every death this
+    round, or `bridge_end_s` if given) while the player's own death is not -
+    i.e. the pawn's trace ended because the round ended, not because this
+    player died here.
 
     If exactly one pawn and one player then remain, elimination resolves it
     (seen in the wild in the s5 ranked round). Anything still unresolved is
@@ -127,14 +140,23 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
     # accepted round can shrink another edge set to uniqueness).
     death_s_by_player = death_s_by_player or {}
     trace_end_s = trace_end_s or {}
+    round_end_candidates = list(death_s_by_player.values())
+    if bridge_end_s is not None:
+        round_end_candidates.append(bridge_end_s)
+    round_end_s = max(round_end_candidates) if round_end_candidates else None
+
+    def _near_round_end(t: float) -> bool:
+        return round_end_s is not None and abs(t - round_end_s) <= DEATH_TOLERANCE_S
+
     while death_s_by_player and trace_end_s:
         taken = {idx for idx, _ in result.values()}
         left_pawns = [h for h in pawns if h not in result and h in trace_end_s]
         left_players = [i for i in range(len(header.players))
                         if i not in taken and i in death_s_by_player]
         edges = {h: [i for i in left_players
-                     if abs(trace_end_s[h] - death_s_by_player[i])
-                     <= DEATH_TOLERANCE_S]
+                     if abs(trace_end_s[h] - death_s_by_player[i]) <= DEATH_TOLERANCE_S
+                     and not (_near_round_end(trace_end_s[h])
+                              and not _near_round_end(death_s_by_player[i]))]
                  for h in left_pawns}
         accepted = [(h, cand[0]) for h, cand in edges.items()
                     if len(cand) == 1
