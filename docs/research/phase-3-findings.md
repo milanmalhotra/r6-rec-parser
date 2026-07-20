@@ -579,3 +579,19 @@ Known limit: multiple *surviving* anonymized players are indistinguishable
 (Border R03: two survivor pawns / two anon survivors → honest per-pawn
 errors, 8/10 attributed). Candidate follow-up: `recording_player_id` as
 an extra binding needle; spawn-side/team inference.
+
+## Session 7 (2026-07-20) — issue #11/#12 hardening shipped
+
+Implemented from the session-6 findings' own "Known limit" and fix-direction
+notes: a round-end-proximity plausibility gate on death-time edges (#11),
+plus `recording_player_id` and cross-round roster-id-union binding needles
+(#12.1/#12.2). All three validated pre-implementation against the full
+local corpus via `tools/research/scratch_issue11_12_diag.py` (0/496 gate
+regressions, +1 and +53 recovered bindings respectively) before being
+coded — see `docs/specs/2026-07-20-issue-11-12-positions-hardening-design.md`
+for the full design and evidence.
+
+Remaining open from #11/#12, not attempted this session: #11's 20-50s
+trace-overrun-after-kill / DBNO semantics question (needs footage or a new
+controlled recording), and #12's survivor-ambiguity case (needs a new
+spawn-side/team-inference signal).

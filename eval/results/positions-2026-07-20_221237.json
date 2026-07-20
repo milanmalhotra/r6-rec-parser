@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-07-20_221237",
+  "attributionPct": 89.1,
+  "deathAlignPct": 77.46,
+  "spawnCoherencePct": 93.04,
+  "counts": {
+    "roster": 1871,
+    "attributed": 1667,
+    "kills": 1238,
+    "deaths_aligned": 959,
+    "spawn_total": 1451,
+    "spawn_ok": 1350
+  },
+  "roundErrors": []
+}

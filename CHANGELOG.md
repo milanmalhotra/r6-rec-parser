@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Positions attribution hardening: issues #11/#12 (2026-07-20)
+
+- `attribute_pawns` gained a round-end-proximity plausibility gate on
+  death-time edges (#11): an edge is now also rejected when the candidate
+  pawn's trace-end is near round end while the target player's own death is
+  not - closing the single-leftover false-positive window where bidirectional
+  uniqueness alone could accept a confident but wrong match. Validated
+  against the full local corpus: 0/496 currently-accepted death-time edges
+  were affected.
+- Two new binding-needle sources (#12.1, #12.2): the recording player's own
+  id (`header.recording_player_id`, matched via `profile_id`) and the union
+  of roster ids a player carries across every round of the same match
+  (rosters rotate which id they list per round - findings s4/s6). Diagnostic
+  sweep (49 local matches): +1 and +53 additional clean bindings
+  respectively.
+- Eval (eval/run_eval_positions.py): attribution 89.1% (1667/1871, up from
+  84.39% at 1579/1871 — +88 attributed, exceeding the diagnostic's predicted
+  +54 direct bindings, consistent with new bindings also unlocking
+  downstream elimination/death-time attributions); death alignment 77.46%
+  (959/1238; was 78.12% at 925/1184 — aligned count rose +34, but the
+  newly-attributed pawns enlarge the checkable denominator by +54); spawn
+  coherence 93.04% (1350/1451; was 93.1% at 1269/1363 — flat, denominator
+  likewise grew).
+- Design: `docs/specs/2026-07-20-issue-11-12-positions-hardening-design.md`.
+  Diagnostic: `tools/research/scratch_issue11_12_diag.py`.
+
 ### Phase 3 shipped: player position traces, yaw, and death positions (2026-07-20)
 
 - `recparser` now emits `positions` per round: per-player world-position
