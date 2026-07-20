@@ -220,10 +220,11 @@ PAWN_V = b"\x12\x70\x00\xf0"   # victim pawn
 PAWN_S = b"\x34\x70\x00\xf0"   # survivor pawn
 
 
-def _build_round_stream() -> bytes:
+def _build_round_stream(extra_per_tick: bytes = b"") -> bytes:
     """Synthetic full stream: binding region, 600-tick movement section
     (victim's keyframes stop at tick 400 = the death), then a property
-    region of framed clock packets sharing the counters' sequence space."""
+    region of framed clock packets sharing the counters' sequence space.
+    `extra_per_tick` is appended inside every tick group (Task 9a phantoms)."""
     parts = [
         struct.pack("<Q", 1111) + b"\x39\x04\x00" + PAWN_V,
         struct.pack("<Q", 2222) + b"\x01\x04" + PAWN_S,
@@ -236,6 +237,7 @@ def _build_round_stream() -> bytes:
             parts.append(_rec(PAWN_V, FC_UPDATE + b"\x30\x06" + b"\x00" * 4))
         parts.append(_rec(PAWN_S, _pos_payload(b"\xb0\x01",
                                                50.0, 30.0 + 0.01 * i, -0.2)))
+        parts.append(extra_per_tick)
         parts.append(_tail(100 + 5 * i))
     # property region: seq 99 carries max ms (defines region_start), then a
     # dense (seq, ms) table over the same 100..3100 sequence range:
@@ -353,3 +355,132 @@ def test_read_positions_sample_hz_wired():
     assert len(bob.trace) < 40
     dts = [round(a[0] - b[0], 3) for a, b in zip(bob.trace, bob.trace[1:])]
     assert all(dt == pytest.approx(1.0) for dt in dts)
+
+
+# --- Task 9a: phantom-pawn filter + death-time attribution ------------------
+
+PAWN_PHANTOM = b"\x56\x70\x00\xf0"
+# Observed anonymized placeholder id (2026-07-20 diagnostic: shared by 4 of 5
+# Border-R01 enemy players; low 32 bits zeroed).
+DUP_ID = 0x5859B42200000000
+PAWN_D1 = b"\x9a\x70\x00\xf0"
+PAWN_D2 = b"\xbc\x70\x00\xf0"
+
+
+def test_phantom_pawns_filtered():
+    # A handle with b-family tags but ZERO valid xyz keyframes is a
+    # non-player trackable (2026-07-20 Border/Calypso diagnostic). It must
+    # vanish silently - no output entry, no error, no attribution damage.
+    stream = _build_round_stream(
+        extra_per_tick=_rec(PAWN_PHANTOM, FC_UPDATE + b"\xb0\x01"))
+    errors: list[dict] = []
+    out = read_positions(stream, _round_header(), _kill_feed(),
+                         strict=True, errors=errors)
+    assert errors == []
+    by_name = {pp.username: pp for pp in out}
+    assert set(by_name) == {"alice", "bob"}
+    assert by_name["alice"].attribution == "binding"
+    assert by_name["bob"].attribution == "binding"
+
+
+def _build_dup_id_stream() -> bytes:
+    """Anonymized-roster shape: BOTH binding records carry the same
+    placeholder id, so binding attribution collapses to a duplicate and
+    both pawns are invalidated. D1's keyframes stop at tick 400 (last at
+    160.05 s), D2's at tick 200 (last at 170.05 s)."""
+    parts = [
+        struct.pack("<Q", DUP_ID) + b"\x39\x04\x00" + PAWN_D1,
+        struct.pack("<Q", DUP_ID) + b"\x01\x04" + PAWN_D2,
+    ]
+    for i in range(600):
+        if i < 400:
+            parts.append(_rec(PAWN_D1, _pos_payload(b"\xb0\x01",
+                                                    90.0 + 0.01 * i, -60.0, 4.2)))
+        else:
+            parts.append(_rec(PAWN_D1, FC_UPDATE + b"\x30\x06" + b"\x00" * 4))
+        if i < 200:
+            parts.append(_rec(PAWN_D2, _pos_payload(b"\xb0\x01",
+                                                    50.0, 30.0 + 0.01 * i, -0.2)))
+        else:
+            parts.append(_rec(PAWN_D2, FC_UPDATE + b"\x30\x06" + b"\x00" * 4))
+        parts.append(_tail(100 + 5 * i))
+    parts.append(_frame(99, _clock_record(180010)))
+    for seq in range(100, 3101, 10):
+        parts.append(_frame(seq, _clock_record(180000 - (seq - 100) * 10)))
+    return b"".join(parts)
+
+
+def test_death_time_attribution_unique_match():
+    # End-to-end: dup-id roster (binding impossible), two pawns whose traces
+    # end near two DISTINCT kill-feed times -> both resolve via death-time.
+    stream = _build_dup_id_stream()
+    header = _header((DUP_ID, "carol"), (DUP_ID, "dave"))
+    feed = [MatchUpdate(type="Kill", username="x", target="carol",
+                        time_in_seconds=160.0),
+            MatchUpdate(type="Kill", username="x", target="dave",
+                        time_in_seconds=170.0)]
+    errors: list[dict] = []
+    out = read_positions(stream, header, feed, strict=True, errors=errors)
+    assert errors == []
+    by_name = {pp.username: pp for pp in out}
+    assert set(by_name) == {"carol", "dave"}
+    assert by_name["carol"].attribution == "death-time"
+    assert by_name["dave"].attribution == "death-time"
+    assert len(by_name["carol"].trace) == 400
+    assert len(by_name["dave"].trace) == 200
+    assert by_name["carol"].death is not None
+    assert by_name["carol"].death["timeSecs"] == pytest.approx(160.0)
+    assert by_name["dave"].death is not None
+    assert by_name["dave"].death["timeSecs"] == pytest.approx(170.0)
+
+
+def test_death_time_ambiguous_not_guessed():
+    # Both kill times are within tolerance of BOTH trace ends: no
+    # bidirectionally-unique edge exists, so nothing may be matched.
+    stream = b"\x00" * 200   # no binding records anywhere
+    h = _header((DUP_ID, "carol"), (DUP_ID, "dave"))
+    death = {0: 150.0, 1: 150.5}
+    ends = {PAWN_A: 150.1, PAWN_B: 150.4}
+    errors: list[dict] = []
+    out = attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=False,
+                          errors=errors, death_s_by_player=death,
+                          trace_end_s=ends)
+    assert out == {}
+    assert len(errors) == 2
+    with pytest.raises(StreamError):
+        attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=True, errors=[],
+                        death_s_by_player=death, trace_end_s=ends)
+
+
+def test_death_time_then_elimination():
+    # Stationary-victim shape (Border R01 5th player): D2's trace ends 3.3 s
+    # before the kill -> deliberately NOT death-time matched; after D1
+    # resolves uniquely, single-remainder elimination picks D2 up.
+    stream = b"\x00" * 200
+    h = _header((DUP_ID, "carol"), (DUP_ID, "dave"))
+    death = {0: 150.0, 1: 70.0}
+    ends = {PAWN_A: 150.1, PAWN_B: 66.7}
+    errors: list[dict] = []
+    out = attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=True,
+                          errors=errors, death_s_by_player=death,
+                          trace_end_s=ends)
+    assert out == {PAWN_A: (0, "death-time"), PAWN_B: (1, "elimination")}
+    assert errors == []
+
+
+def test_attribute_pawns_defaults_unchanged():
+    # Guard: calling WITHOUT the new kwargs behaves exactly like Task 5.
+    stream = (b"\x00" * 40
+              + _binding(1111, b"\x39\x04\x00", PAWN_A)
+              + b"\x00" * 20
+              + _binding(2222, b"\x01\x04", PAWN_B)
+              + b"\x00" * 200)
+    h = _header((1111, "alice"), (2222, "bob"))
+    out = attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=True, errors=[])
+    assert out == {PAWN_A: (0, "binding"), PAWN_B: (1, "binding")}
+    # No bindings + two leftovers each side: no elimination, honest errors.
+    errors: list[dict] = []
+    out = attribute_pawns(b"\x00" * 200, h, [PAWN_A, PAWN_B],
+                          strict=False, errors=errors)
+    assert out == {}
+    assert len(errors) == 2

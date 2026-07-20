@@ -65,16 +65,40 @@ BINDING_MAX_GAP = 8          # id-end..handle gap was 2-5 B; a 14 B "match"
 
 
 def attribute_pawns(stream: bytes, header, pawns: list[bytes],
-                    strict: bool, errors: list[dict]) -> dict[bytes, tuple[int, str]]:
-    """pawn handle -> (player index, "binding" | "elimination").
+                    strict: bool, errors: list[dict], *,
+                    death_s_by_player: dict[int, float] | None = None,
+                    trace_end_s: dict[bytes, float] | None = None,
+                    ) -> dict[bytes, tuple[int, str]]:
+    """pawn handle -> (player index, "binding" | "death-time" | "elimination").
 
     Binding records ([u64 id][flag bytes][pawn handle], findings s4) are
     matched against the u64 ids this round's roster lists. Players carry
     MULTIPLE u64 ids and rosters rotate which one they list (s4), so a
-    binding id may legitimately match nobody this round - if exactly one
-    pawn and one player remain, elimination resolves it (seen in the wild in
-    the s5 ranked round). Anything still unresolved is an error, never a
-    guess; duplicate attributions invalidate every pawn involved."""
+    binding id may legitimately match nobody this round. Real rosters can
+    also list duplicate anonymized placeholder ids (2026-07-20 diagnostic:
+    0x5859B42200000000 shared by 4 of 5 Border-R01 enemy players), which
+    makes binding impossible even though those pawns' traces decode fully.
+
+    Death-time pass (after duplicate invalidation, before elimination): a
+    dead player's pawn trace ends within DEATH_TOLERANCE_S of the kill-feed
+    death time. `death_s_by_player` maps player index -> countdown seconds
+    of that player's latest (min-countdown) death; `trace_end_s` maps pawn
+    handle -> countdown seconds of its last keyframe. Evidence (2026-07-20
+    diagnostic, Border R01): 12.31s<->12.0, 47.08<->47.0, 94.49<->94.0,
+    134.16<->134.0, all unique within tolerance; cross-validated on Calypso
+    'Konqcr' (attributed independently by elimination) - died 157.0, trace
+    ends 157.01s. An edge is accepted ONLY under bidirectional uniqueness -
+    exactly one candidate player for the pawn AND exactly one candidate pawn
+    for the player - iterated to fixpoint, never a guess among alternatives.
+    Caveat: keyframes go silent while stationary, so a victim who stood
+    still before dying can end >2 s before the kill (Border R01 5th player:
+    trace ends 66.73s vs kill 70.0); such pawns are deliberately NOT matched
+    and fall through to elimination or honest errors.
+
+    If exactly one pawn and one player then remain, elimination resolves it
+    (seen in the wild in the s5 ranked round). Anything still unresolved is
+    an error, never a guess; duplicate attributions invalidate every pawn
+    involved."""
     id_needles = {struct.pack("<Q", p.id): i
                   for i, p in enumerate(header.players) if p.id}
     result: dict[bytes, tuple[int, str]] = {}
@@ -98,6 +122,27 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
     dup_idx = {idx for idx, c in idx_counts.items() if c > 1}
     for h in [h for h, (idx, _) in result.items() if idx in dup_idx]:
         del result[h]
+    # Death-time: leftover pawn <-> leftover player edges within tolerance,
+    # accepted only when bidirectionally unique, iterated to fixpoint (an
+    # accepted round can shrink another edge set to uniqueness).
+    death_s_by_player = death_s_by_player or {}
+    trace_end_s = trace_end_s or {}
+    while death_s_by_player and trace_end_s:
+        taken = {idx for idx, _ in result.values()}
+        left_pawns = [h for h in pawns if h not in result and h in trace_end_s]
+        left_players = [i for i in range(len(header.players))
+                        if i not in taken and i in death_s_by_player]
+        edges = {h: [i for i in left_players
+                     if abs(trace_end_s[h] - death_s_by_player[i])
+                     <= DEATH_TOLERANCE_S]
+                 for h in left_pawns}
+        accepted = [(h, cand[0]) for h, cand in edges.items()
+                    if len(cand) == 1
+                    and sum(cand[0] in c for c in edges.values()) == 1]
+        if not accepted:
+            break
+        for h, i in accepted:
+            result[h] = (i, "death-time")
     # Elimination: only when exactly one pawn and one player remain.
     taken = {idx for idx, _ in result.values()}
     left_pawns = [h for h in pawns if h not in result]
@@ -163,7 +208,7 @@ DEATH_TOLERANCE_S = 2.0   # research measured trace-stop-vs-kill within 0.6 s
 @dataclass
 class PlayerPositions:
     username: str
-    attribution: str      # "binding" | "elimination"
+    attribution: str      # "binding" | "death-time" | "elimination"
     trace: list           # [(t, x, y, z)] countdown seconds, cm-rounded
     yaw: list             # [(t, deg)] sparse - fires only while turning
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
@@ -201,8 +246,18 @@ def read_positions(stream: bytes, header, match_feedback,
     census = classify_handles(stream, groups)
     if not census.pawns:
         raise StreamError("no pawn handles found in movement section")
-    attribution = attribute_pawns(stream, header, census.pawns, strict, errors)
     pos, yaw = extract_traces(stream, groups, census.pawns, bridge)
+    # Phantom filter: a handle can carry thousands of records and pass
+    # b-family classification yet yield ZERO valid xyz keyframes - a
+    # non-player trackable (2026-07-20 Border/Calypso diagnostic: 2-4 per
+    # round; Calypso R01 classified 12 pawns, only 10 had keyframes, and the
+    # 2 phantoms emitted spurious unattributed-pawn errors and blocked the
+    # elimination fallback). Census territory: dropped silently like unknown
+    # record types, NOT an error.
+    real_pawns = [h for h in census.pawns if pos[h]]
+    if not real_pawns:
+        raise StreamError(
+            "no pawn handles with position data found in movement section")
     # latest (chronologically) Kill per victim = smallest countdown time
     kill_s_by_victim: dict[str, float] = {}
     for u in match_feedback:
@@ -210,8 +265,15 @@ def read_positions(stream: bytes, header, match_feedback,
             prev = kill_s_by_victim.get(u.target)
             kill_s_by_victim[u.target] = (u.time_in_seconds if prev is None
                                           else min(prev, u.time_in_seconds))
+    death_s_by_player = {idx: kill_s_by_victim[p.username]
+                         for idx, p in enumerate(header.players)
+                         if p.username in kill_s_by_victim}
+    trace_end_s = {h: pos[h][-1][0] / 1000.0 for h in real_pawns}
+    attribution = attribute_pawns(stream, header, real_pawns, strict, errors,
+                                  death_s_by_player=death_s_by_player,
+                                  trace_end_s=trace_end_s)
     out: list[PlayerPositions] = []
-    for h in census.pawns:
+    for h in real_pawns:
         if h not in attribution:
             continue
         idx, how = attribution[h]
