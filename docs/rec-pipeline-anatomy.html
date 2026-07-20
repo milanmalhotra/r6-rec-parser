@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anatomy of a .rec Replay File</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #1a1f2b;
+    font-size: 10.5pt;
+    line-height: 1.55;
+  }
+  header { margin-bottom: 18px; border-bottom: 3px solid #1a1f2b; padding-bottom: 12px; }
+  header h1 { font-size: 21pt; font-weight: 700; letter-spacing: -0.5px; }
+  header p.sub {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 9pt; color: #5a6272; margin-top: 4px;
+  }
+  .pipeline {
+    font-family: 'Consolas', monospace; font-size: 8pt; color: #3b4252;
+    background: #f4f5f7; border: 1px solid #d8dbe2; border-radius: 6px;
+    padding: 8px 12px; margin: 14px 0 4px; white-space: pre; line-height: 1.7;
+  }
+  section { margin-top: 20px; page-break-inside: avoid; }
+  h2 {
+    font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5pt;
+    font-weight: 700; margin-bottom: 6px;
+  }
+  h2 .stage {
+    display: inline-block; background: #1a1f2b; color: #fff;
+    font-size: 8pt; font-weight: 600; letter-spacing: 1px;
+    border-radius: 3px; padding: 2px 7px; vertical-align: 2px; margin-right: 8px;
+  }
+  h2 .meta { font-weight: 400; font-size: 9pt; color: #5a6272; margin-left: 6px; }
+  p { margin: 6px 0; }
+  code {
+    font-family: 'Consolas', monospace; font-size: 9pt;
+    background: #eef0f3; border-radius: 3px; padding: 0 3px;
+  }
+  .hex {
+    font-family: 'Consolas', monospace; font-size: 8pt; line-height: 1.65;
+    background: #14171f; color: #aeb6c6; border-radius: 6px;
+    padding: 10px 14px; margin: 8px 0; white-space: pre; overflow: hidden;
+  }
+  .hex .off { color: #566076; }
+  .hex .asc { color: #7d8598; }
+  .hl-magic  { background: #7c3aed; color: #fff; border-radius: 2px; }
+  .hl-len    { background: #b45309; color: #fff; border-radius: 2px; }
+  .hl-sep    { background: #334155; color: #cbd5e1; border-radius: 2px; }
+  .hl-str    { background: #166534; color: #fff; border-radius: 2px; }
+  .hl-zstd   { background: #be123c; color: #fff; border-radius: 2px; }
+  .hl-sig    { background: #0e7490; color: #fff; border-radius: 2px; }
+  .legend {
+    font-family: 'Segoe UI', Arial, sans-serif; font-size: 8pt;
+    color: #3b4252; margin: 2px 0 6px;
+  }
+  .legend span.chip {
+    display: inline-block; border-radius: 3px; padding: 1px 6px;
+    margin-right: 8px; color: #fff; font-family: 'Consolas', monospace;
+  }
+  table {
+    border-collapse: collapse; margin: 8px 0;
+    font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt;
+  }
+  th, td { border: 1px solid #d8dbe2; padding: 4px 12px; text-align: left; }
+  th { background: #f4f5f7; font-weight: 600; }
+  td code { background: none; padding: 0; }
+  .json {
+    font-family: 'Consolas', monospace; font-size: 8.5pt; line-height: 1.5;
+    background: #f4f5f7; border: 1px solid #d8dbe2; border-radius: 6px;
+    padding: 10px 14px; margin: 8px 0; white-space: pre;
+  }
+  .json .k { color: #7c3aed; } .json .s { color: #166534; } .json .n { color: #b45309; }
+  .takeaway {
+    background: #fdf6e3; border-left: 4px solid #b45309; border-radius: 0 6px 6px 0;
+    padding: 10px 14px; margin-top: 22px; page-break-inside: avoid;
+  }
+  .takeaway h3 { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; margin-bottom: 4px; }
+  footer {
+    margin-top: 22px; padding-top: 8px; border-top: 1px solid #d8dbe2;
+    font-family: 'Segoe UI', Arial, sans-serif; font-size: 8pt; color: #8a91a0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Anatomy of a <code style="font-size:18pt;background:none;padding:0">.rec</code> Replay File</h1>
+  <p class="sub">Rainbow Six Siege match replay &nbsp;·&nbsp; every byte below is real, taken from
+  <b>Match-2026-07-11 · Border · Round 1</b> &nbsp;·&nbsp; r6-rec-parser pipeline, stage by stage</p>
+</header>
+
+<div class="pipeline">raw .rec (7.0 MB)
+  └─ "dissect" magic ─→ skip version bytes ─→ key/value header (uncompressed)
+       └─ 125 × zstd frames ──decompress──→ event stream (59.7 MB, opaque binary)
+            └─ signature scan ─→ per-record listeners ─→ round state ─→ JSON</div>
+
+<section>
+<h2><span class="stage">STAGE 1</span>Raw file &amp; magic bytes <span class="meta">7,065,989 bytes on disk</span></h2>
+<p>The file opens with Ubisoft's own plaintext magic string — the literal word
+<code>dissect</code> (which is where the r6-dissect project got its name). After it comes a
+version block nobody has fully decoded.</p>
+<p class="legend"><span class="chip hl-magic">purple</span>"dissect" magic</p>
+<div class="hex"><span class="off">00000000</span>  <span class="hl-magic">64 69 73 73 65 63 74</span> 00 08 00 00 00 07 00 00 00  <span class="asc">|<span class="hl-magic">dissect</span>.........|</span>
+<span class="off">00000010</span>  00 00 00 00 55 4e 4b 4e 4f 57 4e 00 00 00 00 88  <span class="asc">|....UNKNOWN.....|</span>
+<span class="off">00000020</span>  77 00 00 50 00 00 00 00 00 00 00 13 00 00 00 00  <span class="asc">|w..P............|</span></div>
+<p>Because the version scheme is unknown, the parser doesn't decode it — it scans forward
+until it has passed <b>two runs of seven consecutive <code>0x00</code> bytes</b>, landing at offset
+<code>0x2b</code>. That heuristic is copied faithfully from r6-dissect.</p>
+</section>
+
+<section>
+<h2><span class="stage">STAGE 2</span>Header — uncompressed key/value strings <span class="meta">offsets 0x2b &ndash; 0xb9e</span></h2>
+<p>Still uncompressed, the header is a flat list of length-prefixed strings alternating
+<i>key, value, key, value…</i> The encoding is
+<code>[1-byte length]&thinsp;[7 × 0x00 separator]&thinsp;[UTF-8 bytes]</code>:</p>
+<p class="legend">
+  <span class="chip hl-len">orange</span>length byte
+  <span class="chip hl-sep" style="color:#cbd5e1">grey</span>7-byte separator
+  <span class="chip hl-str">green</span>string bytes
+</p>
+<div class="hex"><span class="off">00000033</span>  <span class="hl-str">6c 6f 61 64 69 6e 67 56 61 72 69 61 74 69 6f 6e</span>  <span class="asc">|<span class="hl-str">loadingVariation</span>|</span>
+<span class="off">00000043</span>  <span class="hl-str">54 61 67</span> <span class="hl-len">0c</span> <span class="hl-sep">00 00 00 00 00 00 00</span> <span class="hl-str">34 31 35 39 38</span>  <span class="asc">|<span class="hl-str">Tag</span><span class="hl-len">.</span><span class="hl-sep">.......</span><span class="hl-str">41598</span>|</span>
+<span class="off">00000053</span>  <span class="hl-str">38 37 33 35 39 37 31</span> <span class="hl-len">08</span> <span class="hl-sep">00 00 00 00 00 00 00</span> <span class="hl-str">70</span>  <span class="asc">|<span class="hl-str">8735971</span><span class="hl-len">.</span><span class="hl-sep">.......</span><span class="hl-str">p</span>|</span>
+<span class="off">00000063</span>  <span class="hl-str">6c 61 79 65 72 69 64</span> <span class="hl-len">13</span> <span class="hl-sep">00 00 00 00 00 00 00</span> <span class="hl-str">39</span>  <span class="asc">|<span class="hl-str">layerid</span><span class="hl-len">.</span><span class="hl-sep">.......</span><span class="hl-str">9</span>|</span>
+<span class="off">00000073</span>  <span class="hl-str">37 39 32 38 32 31 39 34 34 35 32 31 38 36 31 34</span>  <span class="asc">|<span class="hl-str">7928219445218614</span>|</span></div>
+<p>Reading it: key <code>loadingVariationTag</code> → <code>0c</code> (length 12) → value
+<code>415988735971</code> → <code>08</code> → key <code>playerid</code> → … There is no count or
+terminator; the loop simply stops at the key <code>teamscore1</code>, and every
+<code>playerid</code> key starts a new player block. This region alone yields:</p>
+<table>
+  <tr><th>game version</th><td><code>Y11S2_Alpha04</code> &nbsp;(code 9769907)</td></tr>
+  <tr><th>players (10)</th><td>marshmei / ARUNI, &nbsp;Xquiset / ASH, &nbsp;refrag.. / LION, &nbsp;Effectss. / RAM, &nbsp;…</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="stage">STAGE 3</span>Finding the zstd frames <span class="meta">first frame at 0x5a8a0</span></h2>
+<p>The event data is stored as many independent <b>zstd</b> frames, each found by scanning for
+the zstd magic <code>28 b5 2f fd</code>. Note the game's own <code>VRPMC</code> chunk tag sitting
+just before the frame:</p>
+<p class="legend"><span class="chip hl-zstd">red</span>zstd frame magic</p>
+<div class="hex"><span class="off">0005a890</span>  32 30 30 56 52 50 4d 43 d3 02 00 00 30 01 00 00  <span class="asc">|200VRPMC....0...|</span>
+<span class="off">0005a8a0</span>  <span class="hl-zstd">28 b5 2f fd</span> 60 d3 01 35 09 00 14 0b cb 02 00 97  <span class="asc">|<span class="hl-zstd">(./.</span>`..5........|</span>
+<span class="off">0005a8b0</span>  00 04 00 48 68 1d f0 00 ea 55 1d f0 81 00 7f 0f  <span class="asc">|...Hh....U......|</span></div>
+<p>This round has <b>125 frames</b>; each is decompressed and the outputs concatenated. The
+subtle part: after decompressing a frame, the search resumes <i>after the bytes that frame
+consumed</i>, so magic-like sequences occurring by chance inside compressed data can't cause
+false splits.</p>
+</section>
+
+<section>
+<h2><span class="stage">STAGE 4</span>The decompressed event stream <span class="meta">59,690,835 bytes — 8.4× expansion</span></h2>
+<p>This is where it stops being friendly. The stream is dense binary with no self-describing
+structure — no record headers, no lengths, no type table:</p>
+<div class="hex"><span class="off">00000000</span>  cb 02 00 00 00 00 00 00 97 00 04 00 48 68 1d f0  <span class="asc">|............Hh..|</span>
+<span class="off">00000010</span>  00 00 00 00 00 00 00 00 ea 55 1d f0 00 00 00 00  <span class="asc">|.........U......|</span>
+<span class="off">00000020</span>  ea 55 1d f0 00 00 00 00 00 00 00 00 00 00 00 00  <span class="asc">|.U..............|</span></div>
+<p>It cannot be parsed front-to-back because most record types are undocumented. This is
+exactly why Phase&nbsp;3 (positions) is novel research — the known record types are islands
+in 59&nbsp;MB of unknown.</p>
+</section>
+
+<section>
+<h2><span class="stage">STAGE 5</span>Signature scanning <span class="meta">known byte patterns → listeners</span></h2>
+<p>Instead of sequential parsing, the parser scans the whole stream for known 4–5 byte
+signatures and dispatches a decoder ("listener") at each hit. In this round:</p>
+<table>
+  <tr><th>signature</th><th>record type</th><th>hits</th></tr>
+  <tr><td><code>af 98 99 ca</code></td><td>spawn</td><td>739</td></tr>
+  <tr><td><code>61 73 85 fe</code></td><td>loadout_spawn</td><td>399</td></tr>
+  <tr><td><code>1f 07 ef c9</code></td><td>time</td><td>215</td></tr>
+  <tr><td><code>22 a9 c8 58 d9</code></td><td>defuser_timer</td><td>30</td></tr>
+  <tr><td><code>59 34 e5 8b 04</code></td><td>match_feedback (kill feed)</td><td>19</td></tr>
+  <tr><td><code>22 07 94 9b dc</code> / <code>22 a9 26 0b e4</code></td><td>player / atk_op_swap</td><td>11 / 11</td></tr>
+</table>
+<p>A real kill-feed record — the signature (visible as <code>Y4</code> in ASCII) marks the
+start, and the listener decodes the fixed-layout fields that follow (entity IDs, event type,
+round-time):</p>
+<p class="legend"><span class="chip hl-sig">teal</span>match_feedback signature</p>
+<div class="hex"><span class="off">03850df0</span>  00 00 00 <span class="hl-sig">59 34 e5 8b 04</span> 00 00 00 00 22 e3 09 00  <span class="asc">|...<span class="hl-sig">Y4...</span>......".|</span>
+<span class="off">03850e00</span>  79 08 dc 02 06 00 00 00 00 65 26 e3 09 00 79 01  <span class="asc">|y........e&amp;...y.|</span>
+<span class="off">03850e10</span>  00 00 00 01 00 22 d9 13 3c ba 00 22 c1 98 de 70  <span class="asc">|....."..&lt;.."...p|</span></div>
+</section>
+
+<section>
+<h2><span class="stage">STAGE 6</span>Final JSON <span class="meta">parse_round() output</span></h2>
+<p>Each listener writes into shared round state; outcome and attribution logic run at the
+end, and everything serializes to versioned JSON. The record above becomes:</p>
+<div class="json">{
+  <span class="k">"type"</span>: { <span class="k">"name"</span>: <span class="s">"Kill"</span>, <span class="k">"id"</span>: <span class="n">0</span> },
+  <span class="k">"username"</span>: <span class="s">"BallCradler"</span>,
+  <span class="k">"target"</span>: <span class="s">"Xquiset"</span>,
+  <span class="k">"headshot"</span>: <span class="n">true</span>,
+  <span class="k">"time"</span>: <span class="s">"2:32"</span>,
+  <span class="k">"timeInSeconds"</span>: <span class="n">152.0</span>
+}</div>
+</section>
+
+<div class="takeaway">
+<h3>The one-line summary</h3>
+<p>Plaintext magic → skip unknown version bytes → read uncompressed key/value header →
+concatenate 125 zstd frames into a 59.7 MB opaque stream → signature-scan for known record
+types → decode each hit → JSON. The stream is never "understood" as a whole — only the
+islands with known signatures are, which is why the census of unknown record types matters
+so much for Phase&nbsp;3.</p>
+</div>
+
+<footer>r6-rec-parser · generated 2026-07-19 · format knowledge credit: r6-dissect (redraskal, MIT), pinned commit e6c2ca8</footer>
+
+</body>
+</html>
