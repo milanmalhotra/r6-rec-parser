@@ -7,6 +7,7 @@ from .shots import Shot
 from .events import MatchUpdate, RoundState
 from .header import HeaderPlayer
 from .ids import gamemode_name, map_name, matchtype_name, operator_name
+from .positions import PlayerPositions
 
 MATCH_UPDATE_TYPE_IDS = {
     "Kill": 0, "Death": 1, "DefuserPlantStart": 2, "DefuserPlantComplete": 3,
@@ -92,6 +93,16 @@ def _loadout_to_dict(lo: Loadout) -> dict:
     }
 
 
+def _player_positions_to_dict(pp: PlayerPositions) -> dict:
+    return {
+        "username": pp.username,
+        "attribution": pp.attribution,
+        "trace": [list(e) for e in pp.trace],
+        "yaw": [list(e) for e in pp.yaw],
+        "death": pp.death,
+    }
+
+
 def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     h = st.header
     teams = []
@@ -131,6 +142,8 @@ def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     d["hits"] = [_hit_to_dict(h) for h in st.combat.hits] if st.combat else []
     d["shots"] = [_shot_to_dict(s) for s in st.combat.shots] if st.combat else []
     d["loadouts"] = [_loadout_to_dict(lo) for lo in st.combat.loadouts] if st.combat else []
+    d["positions"] = {
+        "players": [_player_positions_to_dict(pp) for pp in st.positions]}
     d["_census"] = census_d
     d["_errors"] = errors
     return d

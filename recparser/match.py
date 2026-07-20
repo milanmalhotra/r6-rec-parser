@@ -4,7 +4,8 @@ from . import PARSER_VERSION
 from .round import parse_round
 
 
-def parse_match(folder: str | Path, strict: bool = True) -> dict:
+def parse_match(folder: str | Path, strict: bool = True,
+                sample_hz: float | None = None) -> dict:
     folder = Path(folder)
     if not folder.is_dir():
         raise FileNotFoundError(f"not a match folder: {folder}")
@@ -14,7 +15,7 @@ def parse_match(folder: str | Path, strict: bool = True) -> dict:
     rounds: list[dict] = []
     for f in rec_files:
         try:
-            rounds.append(parse_round(f, strict=strict))
+            rounds.append(parse_round(f, strict=strict, sample_hz=sample_hz))
         except Exception as e:
             if strict:
                 raise

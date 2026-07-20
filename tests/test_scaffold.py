@@ -3,7 +3,7 @@ from recparser.errors import EndOfStream, StreamError, RecParserError
 
 
 def test_version_string():
-    assert PARSER_VERSION == "0.1.0"
+    assert PARSER_VERSION == "0.2.0"
 
 
 def test_exception_hierarchy():

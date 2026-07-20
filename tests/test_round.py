@@ -1,4 +1,5 @@
 import os
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -136,6 +137,48 @@ _SEP = b"\x00" * 7
 # the test is actually exercising.
 _CLOCK_STUB = b"\x22" + bytes.fromhex("1837466c") + b"\x04" + (1000).to_bytes(4, "little")
 
+# Positions stub (phase 3): read_positions also runs unconditionally on every
+# parse_round call, and it needs far more than one clock entry - a walkable
+# movement section (>=50% byte coverage before the clock region) with one
+# classifiable pawn (>=500 records carrying b0xx position keyframes), plus
+# framed clock packets giving build_bridge a (seq, ms) table that shares the
+# movement tails' counter sequence space. The byte builders are shared with
+# the sibling positions test module instead of being re-derived here.
+from test_positions import _clock_record, _frame, _pos_payload, _rec, _tail
+
+_STUB_PAWN = b"\x12\x70\x00\xf0"
+
+# Attribution mechanism (deterministic by construction): the stub carries NO
+# binding records, and _roster_listener registers exactly ONE player whose id
+# is 0 (id 0 is "absent", so binding can never match). With exactly one pawn
+# and one player left over, attribute_pawns' single-remainder elimination
+# resolves the pair - never a guess among alternatives.
+_ROSTER_SIG = b"\xde\xad\xbe\xef"   # synthetic signature for the patched PATTERNS
+
+
+def _roster_listener(r, st):
+    st.header.players = [HeaderPlayer(username="stub")]
+    # one loadout to pair with the one player, or derive_loadout_attribution
+    # would report a count mismatch of its own
+    st.combat.loadouts.append(Loadout())
+
+
+def _positions_stub() -> bytes:
+    parts = []
+    # movement section: one pawn, 520 keyframe records (>= the 500-record
+    # classification floor), one 14-byte tick tail per group, counter +5/tick
+    for i in range(520):
+        parts.append(_rec(_STUB_PAWN,
+                          _pos_payload(b"\xb0\x01", 90.0 + 0.01 * i, -60.0, 4.2)))
+        parts.append(_tail(100 + 5 * i))
+    # property region: seq 99 carries the max ms (defines ClockTable's
+    # region_start), then a dense (seq, ms) table spanning the movement
+    # counters' 100..2695 range, all above the 1000 ms reset floor
+    parts.append(_frame(99, _clock_record(180010)))
+    for seq in range(100, 2701, 10):
+        parts.append(_frame(seq, _clock_record(180000 - (seq - 100) * 10)))
+    return b"".join(parts)
+
 
 def _compress(payload: bytes) -> bytes:
     try:
@@ -183,13 +226,19 @@ def _write_synthetic_rec(tmp_path: Path, raw_stream: bytes) -> Path:
 
 def test_parse_round_records_stream_error_lenient_and_raises_strict(tmp_path, monkeypatch):
     sig = bytes.fromhex("2207949bdc")  # "player" signature, content unused: listener is patched
-    raw_stream = sig + b"\x00" * 8 + _CLOCK_STUB
+    # sig stays at offset 0 (expected_offset below depends on it); the roster
+    # signature + positions stub follow so read_positions decodes cleanly and
+    # this test's exact _errors expectation stays about the patched listener.
+    raw_stream = sig + b"\x00" * 8 + _ROSTER_SIG + _CLOCK_STUB + _positions_stub()
     path = _write_synthetic_rec(tmp_path, raw_stream)
 
     def bad_listener(r, st):
         raise StreamError("boom", offset=1)
 
-    monkeypatch.setattr(round_module, "PATTERNS", [("player", sig, bad_listener)])
+    monkeypatch.setattr(round_module, "PATTERNS", [
+        ("player", sig, bad_listener),
+        ("roster", _ROSTER_SIG, _roster_listener),
+    ])
 
     expected_offset = len(sig)  # scan hit offset = index right after the signature
     expected_message = str(StreamError("boom", offset=1))
@@ -217,6 +266,8 @@ def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_stric
     assert d["shots"] == []
     # read_shots's ClockTable hard-fails the same way on a clock-less stream,
     # so lenient mode records one boundary error per decoder.
+    # read_positions joined hits/shots in this same boundary contract when
+    # phase 3 shipped (it shares their ClockTable hard-failure shape).
     assert d["_errors"] == [
         {
             "listener": "hits", "offset": None,
@@ -224,6 +275,10 @@ def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_stric
         },
         {
             "listener": "shots", "offset": None,
+            "error": "no round-clock entries found in stream (offset=0)",
+        },
+        {
+            "listener": "positions", "offset": None,
             "error": "no round-clock entries found in stream (offset=0)",
         },
     ]
@@ -235,7 +290,11 @@ def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_stric
 def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch):
     sig1 = bytes.fromhex("2207949bdc")  # "player"
     sig2 = bytes.fromhex("1f07efc9")    # "time" - must appear AFTER sig1 in the stream
-    raw_stream = sig1 + b"\x00" * 4 + sig2 + b"\x00" * 4 + _CLOCK_STUB
+    # roster sig sits BEFORE sig1 so _roster_listener runs before the
+    # EndOfStream break; the positions stub then lets read_positions decode
+    # cleanly (strict mode included), keeping _errors == [] about the break.
+    raw_stream = (_ROSTER_SIG + sig1 + b"\x00" * 4 + sig2 + b"\x00" * 4
+                  + _CLOCK_STUB + _positions_stub())
     path = _write_synthetic_rec(tmp_path, raw_stream)
 
     calls: list[str] = []
@@ -248,7 +307,8 @@ def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch
 
     monkeypatch.setattr(
         round_module, "PATTERNS",
-        [("player", sig1, eos_listener), ("time", sig2, spy_listener)],
+        [("roster", _ROSTER_SIG, _roster_listener),
+         ("player", sig1, eos_listener), ("time", sig2, spy_listener)],
     )
 
     for strict in (True, False):
@@ -310,6 +370,11 @@ def test_parse_round_real_file():
     # Yuusha_440 (a fabricated second "death"); now it correctly surfaces as
     # an unresolved-tracker error instead of a wrong answer, exactly per this
     # project's "never guess silently" contract.
+    # Positions (phase 3) contributes a second designed error: xXnice_NinjaXx
+    # stood still before dying (keyframes go silent while stationary, findings
+    # s1), so his last keyframe (66.73s) precedes the kill (70.0s) beyond
+    # DEATH_TOLERANCE_S - the decoder records the honest miss and leaves his
+    # death null instead of guessing a stale position.
     d = parse_round(SAMPLE, strict=False)
     assert d["matchID"] == "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c"
     assert d["map"]["name"] == "BorderY10"
@@ -318,9 +383,19 @@ def test_parse_round_real_file():
     assert kills, "expected at least one kill in round 1"
     assert all(isinstance(k["headshot"], bool) for k in kills)
     assert d["_census"]["signatureHits"]["player"] >= 10
-    assert len(d["_errors"]) == 1
-    assert d["_errors"][0]["listener"] == "hits"
-    assert "did not resolve to a known player" in d["_errors"][0]["error"]
+    assert len(d["_errors"]) == 2
+    by_listener = {e["listener"]: e for e in d["_errors"]}
+    assert set(by_listener) == {"hits", "positions"}
+    assert "did not resolve to a known player" in by_listener["hits"]["error"]
+    assert "death position for xXnice_NinjaXx" in by_listener["positions"]["error"]
+    assert "tolerance" in by_listener["positions"]["error"]
+    # positions keystone: all 10 rostered players attribute, by the exact
+    # mechanism mix measured on this round (5 binding + 4 death-time via the
+    # dup-placeholder-id roster + 1 elimination)
+    pos_players = d["positions"]["players"]
+    assert len(pos_players) == 10
+    assert Counter(p["attribution"] for p in pos_players) == {
+        "binding": 5, "death-time": 4, "elimination": 1}
     assert d["teams"][0]["won"] != d["teams"][1]["won"]
 
 

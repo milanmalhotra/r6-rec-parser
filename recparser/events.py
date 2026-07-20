@@ -38,6 +38,7 @@ class RoundState:
     players_read: int = 0
     match_feedback: list[MatchUpdate] = field(default_factory=list)
     combat: "CombatState | None" = None
+    positions: list = field(default_factory=list)
 
 
 def read_time(r: ByteReader, st: RoundState) -> None:

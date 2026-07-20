@@ -10,6 +10,7 @@ from .events import (
 )
 from .header import player_index_by_username, read_header
 from .hits import read_hits
+from .positions import read_positions
 from .shots import read_shots
 from .scan import census, scan
 from .serialize import round_to_dict
@@ -66,7 +67,8 @@ def derive_loadout_attribution(st: RoundState) -> None:
         lo.operator = p.operator
 
 
-def parse_round(path: str | Path, strict: bool = True) -> dict:
+def parse_round(path: str | Path, strict: bool = True,
+                sample_hz: float | None = None) -> dict:
     data = Path(path).read_bytes()
     r = ByteReader(data)
     read_header_magic(r)
@@ -108,6 +110,18 @@ def parse_round(path: str | Path, strict: bool = True) -> dict:
             raise
         errors.append({"listener": "shots", "offset": None, "error": str(e)})
         st.combat.shots = []
+    try:
+        st.positions = read_positions(
+            stream, st.header, st.match_feedback, strict, errors, sample_hz)
+    except StreamError as e:
+        # Same unconditional-hard-failure shape as read_hits/read_shots above:
+        # no clock, no (seq, ms) table, or no pawns is a whole-decoder failure,
+        # but parse_round's lenient contract still degrades it to an _errors
+        # entry rather than crashing the round.
+        if strict:
+            raise
+        errors.append({"listener": "positions", "offset": None, "error": str(e)})
+        st.positions = []
     derive_round_outcome(st)
     try:
         derive_loadout_attribution(st)
