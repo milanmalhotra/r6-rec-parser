@@ -70,6 +70,7 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
                     death_s_by_player: dict[int, float] | None = None,
                     trace_end_s: dict[bytes, float] | None = None,
                     bridge_end_s: float | None = None,
+                    extra_ids_by_idx: dict[int, set[int]] | None = None,
                     ) -> dict[bytes, tuple[int, str]]:
     """pawn handle -> (player index, "binding" | "death-time" | "elimination").
 
@@ -86,6 +87,12 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
     can resolve a binding even when that player's own listed roster id is
     the anonymized placeholder (2026-07-20 diagnostic: 1 additional clean
     binding recovered across 49 candidate rounds in the local corpus).
+    `extra_ids_by_idx` (issue #12.2) adds needles sourced from OTHER rounds
+    of the same match - rosters rotate which u64 id they list per round
+    (findings s4/s6), so a player's id from round 2 can bind their pawn in
+    round 1 even though round 1's own roster declares a different (possibly
+    anonymized) id for them. Both new sources use `setdefault`: a real
+    roster-id needle already occupying that key always wins.
 
     Death-time pass (after duplicate invalidation, before elimination): a
     dead player's pawn trace ends within DEATH_TOLERANCE_S of the kill-feed
@@ -126,6 +133,9 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
         if rec_idx is not None:
             id_needles.setdefault(
                 struct.pack("<Q", header.recording_player_id), rec_idx)
+    for i, alt_ids in (extra_ids_by_idx or {}).items():
+        for alt_id in alt_ids:
+            id_needles.setdefault(struct.pack("<Q", alt_id), i)
     result: dict[bytes, tuple[int, str]] = {}
     for h in pawns:
         found: int | None = None

@@ -128,6 +128,28 @@ def test_recording_player_id_noop_when_profile_not_set():
     assert len(errors) == 2
 
 
+def test_extra_ids_by_idx_binds_fresh_pawn():
+    PLACEHOLDER = 0x5859B42200000000
+    ALT_ID = 7777
+    stream = _binding(ALT_ID, b"\x39\x04\x00", PAWN_A) + b"\x00" * 200
+    h = _header((PLACEHOLDER, "alice"))
+    out = attribute_pawns(stream, h, [PAWN_A], strict=True, errors=[],
+                          extra_ids_by_idx={0: {ALT_ID}})
+    assert out == {PAWN_A: (0, "binding")}
+
+
+def test_extra_ids_by_idx_never_overrides_roster_id():
+    # ALT_ID collides with bob's OWN roster id. The roster-built id_needles
+    # entry must win (setdefault) - the extra-ids pass must not steal bob's
+    # needle and hand it to alice.
+    ALT_ID = 2222   # == bob's roster id below
+    stream = _binding(ALT_ID, b"\x01\x04", PAWN_B) + b"\x00" * 200
+    h = _header((1111, "alice"), (2222, "bob"))
+    out = attribute_pawns(stream, h, [PAWN_B], strict=True, errors=[],
+                          extra_ids_by_idx={0: {ALT_ID}})
+    assert out == {PAWN_B: (1, "binding")}   # bob, not alice
+
+
 def test_gap_beyond_cap_rejected_then_elimination_resolves():
     # id sits 14 bytes before the handle: the session-5 false-positive shape.
     stream = (_binding(1111, b"\x39\x04\x00", PAWN_A)
