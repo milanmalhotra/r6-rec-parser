@@ -85,3 +85,55 @@ def test_low_coverage_raises_strict_records_lenient():
     assert [g.frame for g in groups] == [100]
     assert len(errors) == 1
     assert "coverage" in errors[0]["error"]
+
+
+from recparser.movement import HandleCensus, classify_handles
+
+CONTAINER = b"\xf9\x7f\x00\xf0"
+POS_PAYLOAD = FC_UPDATE + b"\xb0\x01" + b"\x00" * 12
+TICK_PAYLOAD = FC_UPDATE + b"\x30\x01" + b"\x00" * 4
+
+
+def _bulk_groups(n: int) -> tuple[bytes, int]:
+    """n ticks of [container record][pawn record][tail]. Returns (stream, n)."""
+    parts = []
+    for i in range(n):
+        parts.append(_rec(CONTAINER, TICK_PAYLOAD))
+        parts.append(_rec(PAWN, POS_PAYLOAD))
+        parts.append(_tail(100 + 5 * i))
+    return b"".join(parts), n
+
+
+def test_classifies_pawn_and_container():
+    stream, _ = _bulk_groups(600)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    census = classify_handles(stream, groups)
+    assert census.pawns == [PAWN]
+    assert census.containers == [CONTAINER]
+    assert census.counts[PAWN] == 600
+
+
+def test_low_count_handles_ignored():
+    stream, _ = _bulk_groups(600)
+    rare = _rec(b"\xaa\xbb\x00\xf0", POS_PAYLOAD) + _tail(100 + 5 * 600)
+    stream += rare
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    census = classify_handles(stream, groups)
+    assert b"\xaa\xbb\x00\xf0" not in census.pawns
+    assert b"\xaa\xbb\x00\xf0" not in census.containers
+
+
+def test_pawns_sorted_by_count_desc():
+    parts = []
+    p2 = b"\x34\x56\x06\xf0"
+    ctr = 100
+    for i in range(600):
+        parts.append(_rec(PAWN, POS_PAYLOAD))
+        if i < 550:
+            parts.append(_rec(p2, POS_PAYLOAD))
+        parts.append(_tail(ctr))
+        ctr += 5
+    stream = b"".join(parts)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    census = classify_handles(stream, groups)
+    assert census.pawns == [PAWN, p2]

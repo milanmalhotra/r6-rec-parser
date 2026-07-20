@@ -109,3 +109,42 @@ def walk_movement(stream: bytes, start: int, end: int,
             errors.append({"listener": "positions", "offset": start,
                            "error": str(err)})
     return groups
+
+
+MIN_CLASSIFY_RECORDS = 500   # below this a handle is a prop/gadget, not a pawn
+MIN_FAMILY_HITS = 50         # FC-UPDATE tag-family evidence threshold (session 5)
+
+
+@dataclass
+class HandleCensus:
+    """pawns: player movement handles (b0xx position-tag family), sorted by
+    record count descending. containers: the per-pawn 30xx tick containers.
+    Classification is generic by tag family - validated unchanged from solo
+    through 10-player ranked scale (findings, session 5)."""
+    pawns: list[bytes]
+    containers: list[bytes]
+    counts: dict[bytes, int]
+
+
+def classify_handles(stream: bytes, groups: list[TickGroup]) -> HandleCensus:
+    counts: Counter = Counter()
+    fam_b: Counter = Counter()
+    fam_3: Counter = Counter()
+    for g in groups:
+        for rec in g.records:
+            counts[rec.handle] += 1
+            if rec.length >= 6 and \
+                    stream[rec.payload_start:rec.payload_start + 4] == FC_UPDATE:
+                hi = stream[rec.payload_start + 4] >> 4
+                if hi == 0xB:
+                    fam_b[rec.handle] += 1
+                elif hi == 0x3:
+                    fam_3[rec.handle] += 1
+    pawns = [h for h, c in counts.items()
+             if c >= MIN_CLASSIFY_RECORDS and fam_b[h] > MIN_FAMILY_HITS]
+    containers = [h for h, c in counts.items()
+                  if c >= MIN_CLASSIFY_RECORDS and h not in pawns
+                  and fam_3[h] > MIN_FAMILY_HITS]
+    pawns.sort(key=lambda h: -counts[h])
+    containers.sort(key=lambda h: -counts[h])
+    return HandleCensus(pawns=pawns, containers=containers, counts=dict(counts))
