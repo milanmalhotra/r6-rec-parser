@@ -231,5 +231,38 @@ def read_positions(stream: bytes, header, match_feedback,
     return out
 
 
+GAP_HOLD_S = 0.15   # > ~4 ticks with no keyframe = the player stood still
+                    # (keyframes are silent while stationary, findings s1)
+
+
 def resample_trace(trace: list, sample_hz: float) -> list:
-    raise NotImplementedError("implemented in the next task")
+    """Fixed-rate resample of a chronological countdown trace. Linear
+    interpolation WITHIN continuous movement; across a silent gap (or a
+    zero/negative dt) the last position HOLDS - interpolating a gap would
+    invent a glide that never happened."""
+    if len(trace) < 2 or sample_hz <= 0:
+        return list(trace)
+    step = 1.0 / sample_hz
+    t0, t_end = trace[0][0], trace[-1][0]
+    out: list = []
+    i = 0
+    k = 0
+    while True:
+        t = round(t0 - k * step, 3)
+        if t < t_end - 1e-9:
+            break
+        while i + 1 < len(trace) and trace[i + 1][0] >= t:
+            i += 1
+        a = trace[i]
+        b = trace[i + 1] if i + 1 < len(trace) else None
+        dt = (a[0] - b[0]) if b is not None else 0.0
+        if b is None or dt <= 0.0 or dt > GAP_HOLD_S:
+            out.append((t, a[1], a[2], a[3]))
+        else:
+            f = (a[0] - t) / dt
+            out.append((t,
+                        round(a[1] + (b[1] - a[1]) * f, 2),
+                        round(a[2] + (b[2] - a[2]) * f, 2),
+                        round(a[3] + (b[3] - a[3]) * f, 2)))
+        k += 1
+    return out

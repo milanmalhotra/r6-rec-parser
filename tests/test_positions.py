@@ -312,3 +312,44 @@ def test_no_pawns_raises_stream_error():
     stream = b"".join(parts)
     with pytest.raises(StreamError):
         read_positions(stream, _round_header(), [], strict=False, errors=[])
+
+
+# --- Task 8: fixed-rate resampling -----------------------------------------
+
+from recparser.positions import GAP_HOLD_S, resample_trace
+
+
+def test_resample_interpolates_within_movement():
+    trace = [(10.0, 0.0, 0.0, 4.2), (9.9, 1.0, 0.0, 4.2), (9.8, 2.0, 0.0, 4.2)]
+    out = resample_trace(trace, 20.0)   # step 0.05 s
+    t_x = {t: x for t, x, _, _ in out}
+    assert t_x[10.0] == pytest.approx(0.0)
+    assert t_x[9.95] == pytest.approx(0.5, abs=0.01)
+    assert t_x[9.8] == pytest.approx(2.0)
+
+
+def test_resample_holds_across_silent_gaps():
+    # keyframes stop at 9.8 (player stationary) and resume at 5.0:
+    # interpolating would invent a glide; the position must HOLD.
+    trace = [(10.0, 0.0, 0.0, 4.2), (9.8, 2.0, 0.0, 4.2), (5.0, 2.0, 5.0, 4.2)]
+    out = resample_trace(trace, 10.0)
+    t_map = {t: (x, y) for t, x, y, _ in out}
+    assert t_map[7.0] == (pytest.approx(2.0), pytest.approx(0.0))
+    assert t_map[5.1] == (pytest.approx(2.0), pytest.approx(0.0))
+
+
+def test_resample_short_or_disabled_returns_copy():
+    trace = [(10.0, 1.0, 2.0, 3.0)]
+    assert resample_trace(trace, 4.0) == trace
+    assert resample_trace([], 4.0) == []
+
+
+def test_read_positions_sample_hz_wired():
+    stream = _build_round_stream()
+    out = read_positions(stream, _round_header(), [], strict=True, errors=[],
+                         sample_hz=1.0)
+    bob = next(pp for pp in out if pp.username == "bob")
+    # 600 raw keyframes over ~30 s resample down to ~30 points at 1 Hz
+    assert len(bob.trace) < 40
+    dts = [round(a[0] - b[0], 3) for a, b in zip(bob.trace, bob.trace[1:])]
+    assert all(dt == pytest.approx(1.0) for dt in dts)
