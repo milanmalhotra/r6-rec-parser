@@ -293,7 +293,8 @@ def read_positions(stream: bytes, header, match_feedback,
     trace_end_s = {h: pos[h][-1][0] / 1000.0 for h in real_pawns}
     attribution = attribute_pawns(stream, header, real_pawns, strict, errors,
                                   death_s_by_player=death_s_by_player,
-                                  trace_end_s=trace_end_s)
+                                  trace_end_s=trace_end_s,
+                                  bridge_end_s=bridge.end_ms / 1000.0)
     out: list[PlayerPositions] = []
     for h in real_pawns:
         if h not in attribution:

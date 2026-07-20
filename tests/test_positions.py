@@ -288,6 +288,22 @@ def test_read_positions_end_to_end():
     assert bob.death is None
 
 
+def test_read_positions_threads_bridge_end_s(monkeypatch):
+    import recparser.positions as positions_mod
+    captured = {}
+    orig = positions_mod.attribute_pawns
+
+    def spy(*args, **kwargs):
+        captured.update(kwargs)
+        return orig(*args, **kwargs)
+
+    monkeypatch.setattr(positions_mod, "attribute_pawns", spy)
+    stream = _build_round_stream()
+    read_positions(stream, _round_header(), _kill_feed(), strict=True, errors=[])
+    # end of this stream's clock table: seq 3100 -> ms 180000-(3100-100)*10=150000
+    assert captured["bridge_end_s"] == pytest.approx(150.0)
+
+
 def test_death_null_when_no_keyframe_within_tolerance():
     stream = _build_round_stream()
     # kill logged long after alice's trace stopped (160.05 - 150.0 > 2 s)
