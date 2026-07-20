@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Phase 3 shipped: player position traces, yaw, and death positions (2026-07-20)
+
+- `recparser` now emits `positions` per round: per-player world-position
+  traces (raw keyframes or `--sample-hz` resampled), sparse turn-only yaw,
+  and derived death positions - attributed via binding records with an
+  elimination fallback. Novel decode: r6-dissect has no positions and
+  r6data's are 4-12 m wrong; ours validated to centimeter level on four
+  pre-registered controlled recordings (docs/research/phase-3-findings.md).
+- Real-sample testing surfaced anonymized duplicate roster ids (placeholder
+  `0x5859B422...` shared by multiple players in a round's roster), which
+  break unique binding-based attribution; the decoder shipped with a
+  phantom-pawn filter and a death-time attribution fallback (label
+  `"death-time"` alongside `"binding"`/`"elimination"`) — e.g. Border R01
+  attributes 10/10 via 5 binding + 4 death-time + 1 elimination
+  (findings session 6).
+- Eval (eval/run_eval_positions.py, all local matches): attribution 84.39%
+  (1579/1871; an 8-match sampled characterization attributes the gap
+  entirely — 48/48 unattributed players — to rounds whose roster carries
+  the anonymized duplicate-id pattern), death alignment (+/-1 s) 78.12%
+  (925/1184; sampled misses split roughly evenly between traces ending
+  >1 s before vs >1 s after the whole-second kill-feed time — 18 vs 21 of
+  40 — with only 1/40 the known t<=0 clock-reset artifact; findings
+  session 6), spawn coherence 93.1% (1269/1363); ground-truth integration
+  fixtures 3/3 passing.
+- Time bridge interpolates through the property-frame (seq, ms) table
+  (variable ranked fps; a linear fit drifts up to 33 s - findings s5).
+- Deferred (research done, not shipped): movement states (crouch/lean-right
+  markers still unsolved), continuous facing-while-moving, rappel/stair
+  classification.
+- PARSER_VERSION 0.2.0.
+
 ### Shots decoder shipped: bullet-fired count/timing, shooter attribution (2026-07-17)
 
 - `recparser` now emits a `shots[]` array — one entry per real trigger pull

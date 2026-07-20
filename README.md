@@ -3,8 +3,9 @@
 Reverse-engineered parser for Rainbow Six Siege `.rec` match replay files.
 Pure Python, zero runtime dependencies, versioned JSON output.
 
-Status: phase 0–1 (container + known event format) complete. See `docs/specs/`
-for the design and roadmap (shots/hits and player positions are later phases).
+Status: phases 0–3 complete — container + known event format, weapons/loadouts,
+hits/shots, and player position traces. See `docs/specs/` for the design and
+roadmap (next: Siege Coach integration).
 
 ## Usage
 
@@ -15,7 +16,7 @@ python -m recparser <Match-* folder or .rec file> -o out.json
 ```
 
 Pass `--lenient` to record per-record errors instead of failing on the first
-malformed record. Output is versioned JSON (`parserVersion` `0.1.0`).
+malformed record. Output is versioned JSON (`parserVersion` `0.2.0`).
 
 ## Accuracy
 
@@ -26,6 +27,15 @@ Differentially evaluated against a patched
 yourself with `python eval/run_eval.py` (needs a local `eval/roots.local.json`;
 see `eval/roots.example.json`). Scoreboard-derived stats/assists are a
 documented follow-up and are excluded from the eval field set.
+
+- **Player positions (novel)**: per-player world-position traces, yaw, and
+  death positions per round - decoded from the movement section nobody had
+  documented. Validated against pre-registered controlled recordings
+  (centimeter-level) and real ranked rounds (10/10 attribution, kill-feed
+  death alignment within +/-1 s). r6data's equivalent output is 4-12 m wrong.
+  Fleet self-consistency eval (`eval/run_eval_positions.py`, all local
+  matches): attribution 84.39%, death alignment (±1 s) 78.12%, spawn
+  coherence 93.1% (2026-07-20).
 
 ## Attribution
 
