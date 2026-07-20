@@ -279,7 +279,9 @@ def _death_for(trace_ms: list, kill_s: float, username: str,
 
 def read_positions(stream: bytes, header, match_feedback,
                    strict: bool, errors: list[dict],
-                   sample_hz: float | None = None) -> list[PlayerPositions]:
+                   sample_hz: float | None = None,
+                   extra_ids_by_username: dict[str, set[int]] | None = None,
+                   ) -> list[PlayerPositions]:
     """Decode per-player positions for one round. Hard failures (raise
     regardless of `strict`, mirroring read_hits' ClockTable precedent): no
     round clock, no (seq, ms) table, or no pawn handles - nothing here is
@@ -313,10 +315,16 @@ def read_positions(stream: bytes, header, match_feedback,
                          for idx, p in enumerate(header.players)
                          if p.username in kill_s_by_victim}
     trace_end_s = {h: pos[h][-1][0] / 1000.0 for h in real_pawns}
+    extra_ids_by_idx = {
+        i: alt_ids for i, p in enumerate(header.players)
+        if (alt_ids := (extra_ids_by_username or {}).get(p.username, set())
+                        - {p.id})
+    }
     attribution = attribute_pawns(stream, header, real_pawns, strict, errors,
                                   death_s_by_player=death_s_by_player,
                                   trace_end_s=trace_end_s,
-                                  bridge_end_s=bridge.end_ms / 1000.0)
+                                  bridge_end_s=bridge.end_ms / 1000.0,
+                                  extra_ids_by_idx=extra_ids_by_idx)
     out: list[PlayerPositions] = []
     for h in real_pawns:
         if h not in attribution:

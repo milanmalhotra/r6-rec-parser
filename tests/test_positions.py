@@ -511,6 +511,22 @@ def test_death_time_attribution_unique_match():
     assert by_name["dave"].death["timeSecs"] == pytest.approx(170.0)
 
 
+def test_read_positions_extra_ids_by_username_resolves_by_round():
+    # carol's roster id this round is the anonymized DUP_ID (binding
+    # impossible, shared with dave - see _build_dup_id_stream), but her
+    # stream ALSO carries a binding record for her real id from another
+    # round, which extra_ids_by_username surfaces here.
+    REAL_CAROL_ID = 9999
+    stream = (struct.pack("<Q", REAL_CAROL_ID) + b"\x39\x04\x00" + PAWN_D1
+              + _build_dup_id_stream())
+    header = _header((DUP_ID, "carol"), (DUP_ID, "dave"))
+    errors: list[dict] = []
+    out = read_positions(stream, header, [], strict=True, errors=errors,
+                         extra_ids_by_username={"carol": {REAL_CAROL_ID}})
+    by_name = {pp.username: pp for pp in out}
+    assert by_name["carol"].attribution == "binding"
+
+
 def test_death_time_ambiguous_not_guessed():
     # Both kill times are within tolerance of BOTH trace ends: no
     # bidirectionally-unique edge exists, so nothing may be matched.
