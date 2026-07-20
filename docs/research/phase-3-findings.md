@@ -474,3 +474,51 @@ heading are weakly coupled while strafing/backpedaling).
    latency/interp related?), the 42-byte stub-tail layout, and the
    session-3 leftovers (rappel flag, lean-right, crouch, `3001`-skip,
    `62 73 85 fe` variant).
+
+## Session 5 (2026-07-19) — 10-player ranked scale test PASSED
+
+Real ranked round, no controlled protocol:
+`MatchReplay\Match-2026-07-18_17-08-15-30520\…-R01.rec` (ConsulateY10,
+Ranked, 10 players, 47 MB decompressed stream — ~9× the 2-player
+recording). Ground truth: phase-1 kill feed (7 kills) + roster spawns.
+
+### Results
+
+- **Walker + tick-group model hold at scale**: 10 pawn handles + their
+  containers identified generically (pawn = high record count with
+  `b0xx`-family payload tags; container = `30xx`-family), tick counters
+  still advance +5.
+- **Attribution: 10/10.** Nine via binding records (id-gap between the
+  u64 id and the pawn handle is 2–5 bytes; an early 14-byte "match" was
+  a false positive — the scan now requires ≤8). The tenth player's
+  binding id was not any id in that round's roster (the session-4
+  multi-id quirk, now seen in the wild) — resolved by elimination.
+- **Kill-feed validation: 7/7 victims' position keyframes stop within
+  ±0.6 s of their (whole-second-quantized) death times** — deltas
+  −0.10/+0.56/+0.06/−0.27/+0.02/+0.53/+0.34 s. Spawn clusters match the
+  roster's per-player spawn fields (5 defenders at site, attackers at
+  their chosen zones).
+
+### The important fix: interpolate the bridge, never regress
+
+Ranked frame rate varies through the round (~126 Hz average here); the
+linear seq→ms fit drifted up to **33 s** by round end. The property
+frames are a dense (seq, ms) table in the same sequence space as the
+movement tick counters — **piecewise-linear interpolation through that
+table** is the correct bridge and absorbs any fps variation. (Solo/2P
+recordings only worked linearly because the client was locked at 144.)
+This is the bridge design `recparser/positions.py` must use.
+
+### Instrument
+
+`tools/research/scratch_10p_scale.py` (generic pawn detection, binding
+scan with elimination fallback, interpolated bridge, kill-feed
+validation).
+
+### Where phase-3 research stands
+
+Every gating question is answered on real ranked data: record framing,
+time bridge, per-player attribution, death semantics. Remaining open
+items (facing-while-moving, state-marker leftovers, tail layouts) are
+enhancements, not blockers. Next: brainstorm → spec → plan →
+subagent-TDD productionization of `recparser/positions.py`.
