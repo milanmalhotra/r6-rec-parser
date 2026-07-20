@@ -118,7 +118,7 @@ def main() -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
     out = REPO / "eval" / "results" / f"positions-{stamp}.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"timestamp": stamp, **result}, indent=2),
+    out.write_text(json.dumps({"timestamp": stamp, **result}, indent=2) + "\n",
                    encoding="utf-8")
     print(f"wrote {out}")
     return 0

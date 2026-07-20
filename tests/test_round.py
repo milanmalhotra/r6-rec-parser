@@ -6,13 +6,16 @@ from pathlib import Path
 import pytest
 
 import recparser.round as round_module
-from recparser.combat import Loadout
+from _stream_builders import _clock_record, _frame, _pos_payload, _rec, _tail
+from recparser.combat import CombatState, Loadout
 from recparser.container import DISSECT_MAGIC
 from recparser.errors import EndOfStream, StreamError
 from recparser.events import MatchUpdate, RoundState
 from recparser.header import Header, HeaderPlayer, Team
-from recparser.round import derive_round_outcome, parse_round
+from recparser.hits import Hit
+from recparser.round import derive_loadout_attribution, derive_round_outcome, parse_round
 from recparser.serialize import round_to_dict
+from recparser.shots import Shot, ShotHit
 
 SAMPLE = Path(os.environ.get(
     "REC_SAMPLE",
@@ -144,10 +147,8 @@ _CLOCK_STUB = b"\x22" + bytes.fromhex("1837466c") + b"\x04" + (1000).to_bytes(4,
 # movement section (>=50% byte coverage before the clock region) with one
 # classifiable pawn (>=500 records carrying b0xx position keyframes), plus
 # framed clock packets giving build_bridge a (seq, ms) table that shares the
-# movement tails' counter sequence space. The byte builders are shared with
-# the sibling positions test module instead of being re-derived here.
-from test_positions import _clock_record, _frame, _pos_payload, _rec, _tail
-
+# movement tails' counter sequence space. The byte builders come from the
+# shared tests/_stream_builders.py module (issue #15).
 _STUB_PAWN = b"\x12\x70\x00\xf0"
 
 # Attribution mechanism (deterministic by construction): the stub carries NO
@@ -174,11 +175,12 @@ def _positions_stub() -> bytes:
                           _pos_payload(b"\xb0\x01", 90.0 + 0.01 * i, -60.0, 4.2)))
         parts.append(_tail(100 + 5 * i))
     # property region: seq 99 carries the max ms (defines ClockTable's
-    # region_start), then a dense (seq, ms) table spanning the movement
-    # counters' 100..2695 range, all above the 1000 ms reset floor
+    # region_start); build_bridge only needs >=2 (seq, ms) pairs to build a
+    # usable TimeBridge (issue #15) - no test here asserts exact trace times
+    # off this stub, just attribution/error shape, so a second endpoint frame
+    # past the movement counters' range (2695) is enough, no dense table.
     parts.append(_frame(99, _clock_record(180010)))
-    for seq in range(100, 2701, 10):
-        parts.append(_frame(seq, _clock_record(180000 - (seq - 100) * 10)))
+    parts.append(_frame(2700, _clock_record(170000)))
     return b"".join(parts)
 
 
@@ -364,10 +366,6 @@ def test_parse_round_end_of_stream_is_benign_in_both_modes(tmp_path, monkeypatch
         assert calls == []  # the second listener (after the break) was never invoked
 
 
-from recparser.combat import CombatState
-from recparser.hits import Hit
-
-
 def test_round_to_dict_includes_hits():
     st = _state()
     st.combat = CombatState(hits=[
@@ -381,9 +379,6 @@ def test_round_to_dict_includes_hits():
         "hpBefore": 100.0, "hpAfter": 0.0, "maxHp": 100.0, "damage": 100.0,
         "headshot": True, "isKill": True, "shooterUnknownReason": None,
     }]
-
-
-from recparser.shots import Shot, ShotHit
 
 
 def test_round_to_dict_includes_shots():
@@ -495,9 +490,6 @@ def test_loadouts_gadgets_match_known_values_real_file():
         assert op_gadget in gadgets, f"{username} missing operator gadget {op_gadget}"
         assert sec_gadget in gadgets, f"{username} missing secondary gadget {sec_gadget}"
         assert ("REINFORCEMENT" in gadgets) == reinforcement, f"{username} reinforcement"
-
-
-from recparser.round import derive_loadout_attribution
 
 
 def test_derive_loadout_attribution_pairs_by_order():

@@ -44,12 +44,15 @@ class TimeBridge:
 
 def build_bridge(stream: bytes, clock: ClockTable) -> TimeBridge:
     """(seq, ms) pairs from every framed packet whose payload carries a live
-    round clock. Scan starts 17 bytes before region_start (the first clock
-    record sits inside its packet's payload); pairs at or below the reset
-    floor are dropped - they are the post-round-kill clock reset and would
-    silently skew the mapping (findings, session 4)."""
+    round clock. Scan starts 26 bytes before region_start: the packet header
+    is 17 bytes (payload_start = frame offset + 17) and region_start is the
+    CLOCK_PROP hash offset, which sits >=9 bytes into that payload (the
+    23-form record preamble) - so the frame containing the first clock
+    record can start as early as region_start - 17 - 9. Pairs at or below
+    the reset floor are dropped - they are the post-round-kill clock reset
+    and would silently skew the mapping (findings, session 4)."""
     pairs: list[tuple[int, int]] = []
-    for fr in iter_packet_frames(stream, clock.region_start - 17, len(stream)):
+    for fr in iter_packet_frames(stream, max(clock.region_start - 26, 0), len(stream)):
         # Look up at the payload END: the clock record lives inside this
         # frame's payload, so a payload_start lookup would resolve to the
         # previous frame's value and skew every pair by one frame.
@@ -144,6 +147,11 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
             window = stream[max(0, i - BINDING_WINDOW):i]
             for needle, idx in id_needles.items():
                 j = window.find(needle)
+                # Redundant while BINDING_WINDOW - 8 <= BINDING_MAX_GAP: a
+                # needle match requires j + 8 <= len(window) <= BINDING_WINDOW,
+                # so the gap is already in [0, BINDING_WINDOW - 8] before this
+                # check runs. Kept as the documented contract - only becomes
+                # live if BINDING_WINDOW grows past BINDING_MAX_GAP + 8 (#14).
                 if j != -1 and (len(window) - j - 8) <= BINDING_MAX_GAP:
                     found = idx
                     break

@@ -3,6 +3,7 @@ grammar underlying the phase-0/1 known-format signatures and the phase-2
 hits/kills/ammo signals alike. Format authority:
 docs/research/phase-2-findings.md, session 10. Not r6-dissect: this grammar
 was never previously documented by that project."""
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from .errors import StreamError
@@ -114,12 +115,13 @@ class PacketFrame:
     payload_len: int
 
 
-def iter_packet_frames(stream: bytes, start: int, end: int):
+def iter_packet_frames(stream: bytes, start: int, end: int) -> Iterator[PacketFrame]:
     """Yield each framed packet in [start, end). Validation: the 5 marker
     bytes, the innerlen relationship, and (unlike the research instrument,
     where bytes-slicing silently clipped) that the payload lies fully within
     the stream - a truncated final frame is skipped, not fabricated."""
     i = max(start, 0)
+    end = min(end, len(stream))
     while i < end - 17:
         if stream[i + 8:i + 13] == b"\x00\x00\x00\x00\x04":
             length = int.from_bytes(stream[i + 4:i + 8], "little")

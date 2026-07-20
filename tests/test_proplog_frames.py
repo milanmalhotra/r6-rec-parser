@@ -1,8 +1,6 @@
 """Live-region packet framing: [seq u32][len u32][00 00 00 00 04]
 [innerlen u32 == len - 0x11][payload]. Findings: phase-2 session 10 framing,
 promoted to product code for the phase-3 time bridge."""
-import pytest
-
 from recparser.proplog import PacketFrame, iter_packet_frames
 
 
@@ -51,3 +49,14 @@ def test_start_clamped_to_zero():
     stream = _frame(9, b"QQ")
     frames = list(iter_packet_frames(stream, -17, len(stream)))
     assert [f.seq for f in frames] == [9]
+
+
+def test_end_clamped_to_stream_length():
+    # end inflated past the real stream length (issue #16): without clamping
+    # end to len(stream), the bounds check `i + 17 + innerlen <= end` would
+    # pass against the inflated end and yield a frame whose payload actually
+    # runs past real data - bytes-slicing would silently clip it instead of
+    # this ever-fabricate guarantee catching it.
+    stream = _frame(7, b"PPPP")[:-1]   # truncate the last payload byte
+    frames = list(iter_packet_frames(stream, 0, len(stream) + 100))
+    assert frames == []

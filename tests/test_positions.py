@@ -1,27 +1,25 @@
 """Semantics layer: time bridge, attribution, traces, deaths.
 Synthetic fixtures only - real recordings live in the skipif integration
 suite (tests/test_positions_integration.py)."""
+import math
 import struct
 
 import pytest
 
+from _stream_builders import _clock_record, _frame, _pos_payload, _rec, _tail
 from recparser.errors import StreamError
-from recparser.positions import CLOCK_RESET_FLOOR_MS, TimeBridge, build_bridge
+from recparser.events import MatchUpdate
+from recparser.header import Header, HeaderPlayer
+from recparser.movement import FC_UPDATE, walk_movement
+from recparser.positions import (
+    CLOCK_RESET_FLOOR_MS, TimeBridge, attribute_pawns, build_bridge,
+    extract_traces, read_positions, resample_trace,
+)
 from recparser.proplog import ClockTable
 
-CLOCK_PROP = bytes.fromhex("1837466c")
-HANDLE = b"\x11\x22\x33\x44"
-
-
-def _frame(seq: int, payload: bytes) -> bytes:
-    inner = len(payload)
-    return (seq.to_bytes(4, "little") + (inner + 0x11).to_bytes(4, "little")
-            + b"\x00\x00\x00\x00\x04" + inner.to_bytes(4, "little") + payload)
-
-
-def _clock_record(ms: int) -> bytes:
-    return (b"\x23" + HANDLE + b"\x00\x00\x00\x00" + CLOCK_PROP
-            + b"\x04" + ms.to_bytes(4, "little"))
+PAWN = b"\x12\x70\x00\xf0"
+PAWN_A = b"\xbc\x4a\x06\xf0"
+PAWN_B = b"\xe8\xd8\x06\xf0"
 
 
 def test_bridge_interpolates_piecewise():
@@ -62,16 +60,21 @@ def test_build_bridge_filters_clock_reset_pairs():
     assert bridge.ms_at_frame(130) == pytest.approx(178000.0)
 
 
+def test_build_bridge_includes_first_clock_frame():
+    # region_start sits 26 bytes into its own frame (17-byte packet header +
+    # 9-byte record preamble), not 17 (issue #13): a -17 scan start lands
+    # mid-header and misses this frame's marker entirely, silently losing
+    # the first (seq, ms) pair.
+    stream = (_frame(99, _clock_record(180010))
+              + _frame(110, _clock_record(179000)))
+    clock = ClockTable(stream)
+    bridge = build_bridge(stream, clock)
+    assert bridge.ms_at_frame(99) == pytest.approx(180010.0)
+
+
 def test_bridge_exposes_end_ms():
     b = TimeBridge([(100, 5000), (200, 4000), (400, 3900)])
     assert b.end_ms == pytest.approx(3900.0)
-
-
-from recparser.header import Header, HeaderPlayer
-from recparser.positions import attribute_pawns
-
-PAWN_A = b"\xbc\x4a\x06\xf0"
-PAWN_B = b"\xe8\xd8\x06\xf0"
 
 
 def _binding(player_id: int, gap: bytes, handle: bytes) -> bytes:
@@ -157,8 +160,10 @@ def test_gap_beyond_cap_rejected_then_elimination_resolves():
               + b"\x00" * 200)
     h = _header((1111, "alice"), (2222, "bob"))
     out = attribute_pawns(stream, h, [PAWN_A, PAWN_B], strict=True, errors=[])
-    # PAWN_B's "binding" is rejected (gap 14 > 8) but elimination saves it:
-    # one pawn left, one player left.
+    # bob's id (8 B) + 14 B of padding = 22 B before PAWN_B's handle, past
+    # BINDING_WINDOW (16 B), so the id never even enters the search window
+    # (not the BINDING_MAX_GAP check - see #14) and "binding" is rejected;
+    # elimination saves it instead: one pawn left, one player left.
     assert out == {PAWN_A: (0, "binding"), PAWN_B: (1, "elimination")}
 
 
@@ -199,26 +204,6 @@ def test_zero_player_ids_never_match():
     # id 0 is "absent", not a real id; PAWN_A can't bind, and elimination is
     # ambiguous (two players left for one pawn) -> unattributed.
     assert out == {}
-
-
-import math
-
-from recparser.movement import FC_UPDATE, walk_movement
-from recparser.positions import extract_traces
-
-PAWN = b"\x12\x70\x00\xf0"
-
-
-def _rec(handle: bytes, payload: bytes) -> bytes:
-    return handle + b"\x00\x00\x00\x00" + len(payload).to_bytes(4, "little") + payload
-
-
-def _tail(counter: int) -> bytes:
-    return counter.to_bytes(4, "little") + b"\x00" * 10
-
-
-def _pos_payload(tag: bytes, x: float, y: float, z: float) -> bytes:
-    return FC_UPDATE + tag + struct.pack("<fff", x, y, z)
 
 
 def _yaw_payload(deg: float) -> bytes:
@@ -273,9 +258,6 @@ def test_unknown_tags_and_foreign_handles_ignored():
     pos, yaw = extract_traces(stream, groups, [PAWN], bridge)
     assert pos[PAWN] == [] and yaw[PAWN] == []
 
-
-from recparser.events import MatchUpdate
-from recparser.positions import PlayerPositions, read_positions
 
 PAWN_V = b"\x12\x70\x00\xf0"   # victim pawn
 PAWN_S = b"\x34\x70\x00\xf0"   # survivor pawn
@@ -394,8 +376,6 @@ def test_no_pawns_raises_stream_error():
 
 
 # --- Task 8: fixed-rate resampling -----------------------------------------
-
-from recparser.positions import GAP_HOLD_S, resample_trace
 
 
 def test_resample_interpolates_within_movement():

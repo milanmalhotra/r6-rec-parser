@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Phase-3 review cleanup batch: issues #13-16 (2026-07-20)
+
+Four small, well-scoped items flagged during the phase-3 final review, no
+behavior change except #13 (a real correctness fix):
+
+- #13: `build_bridge` (`recparser/positions.py`) scanned for the first
+  clock-carrying frame starting 17 bytes before `region_start`, but
+  `region_start` sits >=26 bytes into that frame (17-byte packet header +
+  >=9-byte record preamble) - the scan silently missed the frame entirely.
+  Harmless today only because `TimeBridge` clamps outside its table; fixed
+  to scan from `region_start - 26`, docstring reworded to match, and a new
+  test (`test_build_bridge_includes_first_clock_frame`) pins the first
+  frame's pair lands in the table (it raises `StreamError` pre-fix).
+- #14: `attribute_pawns`'s `BINDING_MAX_GAP` gap check is provably dead
+  while `BINDING_WINDOW=16` (rejection happens via window truncation, not
+  the gap check) - documented in place instead of left implicit; corrected
+  a test comment that described the never-executed mechanism.
+- #15: moved the synthetic byte-stream builders shared across
+  `test_positions.py`/`test_round.py`/`test_match.py` into
+  `tests/_stream_builders.py` instead of one test module importing another's
+  underscore-private internals (an `importmode=importlib` landmine); hoisted
+  mid-file imports in `test_round.py`/`test_positions.py` to the top; shrank
+  `test_round.py`'s `_positions_stub` clock table from ~260 frames to the 2
+  `build_bridge` actually needs.
+- #16: `iter_packet_frames` (`recparser/proplog.py`) now clamps `end` to
+  `len(stream)` (previously only `start` was clamped to 0) - an inflated
+  `end` could otherwise pass the bounds check and yield a frame whose
+  payload silently runs past real data; added a regression test and an
+  `Iterator[PacketFrame]` return annotation. Also: removed an unused
+  `import pytest` in `tests/test_proplog_frames.py`, and
+  `eval/run_eval_positions.py` now writes its results JSON with a trailing
+  newline.
+
 ### Positions attribution hardening: issues #11/#12 (2026-07-20)
 
 - `attribute_pawns` gained a round-end-proximity plausibility gate on

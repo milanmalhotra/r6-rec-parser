@@ -8,7 +8,6 @@ import pytest
 
 import recparser.round as round_module
 from recparser.match import parse_match
-from test_positions import _clock_record, _frame, _pos_payload, _rec, _tail
 from test_round import (
     _CLOCK_STUB, _ROSTER_SIG, _STUB_PAWN, _compress, _HEADER_BASE,
     _magic_blob, _props, _positions_stub, _write_synthetic_rec,
