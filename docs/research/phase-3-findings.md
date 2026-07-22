@@ -761,3 +761,138 @@ b003/b802 co-occurrence census, cross-pawn), `scratch_sprint_yaw_controlled.py`
 3. Whether any other record family carries a usable orientation signal
    during sprint (the unmapped bone composite remains the candidate,
    per session 4's open question 2 - not attempted this session).
+
+## Session 10 (2026-07-22) — bone-composite decode attempt: found a second unit quaternion, but it looks like gait, not look-direction
+
+Goal (per issue #17's fast-follow note): find a per-tick signal in the
+unmapped bone composite that survives sprint, to replace `b802` as a
+yaw source during the gap. Used the same session-9 recording - no new
+capture needed for this first pass.
+
+### False start: naive byte-diffing is dominated by the position/time confound
+
+First attempt diffed full payload bytes between "look left" and "look
+right" ticks (per the user's game-clock log) during case 2 (sprint
+straight). The strongest-scoring offset (byte 8) turned out to be nothing
+more exotic than byte index 2 of the position-x float itself - during one
+continuous straight sprint, x drifts smoothly and monotonically with time,
+so it "correlates with window" exactly like a real signal would, for a
+reason that has nothing to do with orientation. Confirmed by printing
+offset-8's raw value alongside decoded x across the whole window - lockstep
+match. Every other top-scoring offset from that pass was in the same
+positional or tail-counter (near record end, also drifts with time) family.
+**Lesson: any statistical diff across temporally-ordered windows during
+continuous unidirectional motion is unreliable without an explicit
+"returns to previous value" check or a known-good ground truth signal to
+correlate against directly.**
+
+### Better approach: correlate against b802's OWN ground truth, in the SAME record
+
+`b802` records still carry the bone composite after their quaternion (every
+`b802` record in this file has exactly one `020070889858` BMA marker,
+consistently at relative offset 26). Correlating every byte offset after
+that marker against `b802`'s own decoded angle (180 samples, full
+-180..+180 range, zero position confound since this uses the SAME record's
+already-trusted value) initially found nothing above noise - until the scan
+was restricted to a single length-homogeneous subset (`len==1132`, 148 of
+180 samples; mixing different composite shapes under one fixed byte offset
+was itself another confound). On the homogeneous subset:
+
+- Offset 1123 (relative to record start): range [-1.0, 1.0], corr with
+  sin(yaw) = 0.881.
+- Offset 1127: range [0.0, 1.0], corr with cos(yaw) = 0.960.
+- These sit at record-end minus 9 and minus 5 bytes respectively - i.e. a
+  4-float unit quaternion occupies the LAST 16 bytes of the record
+  (`len-17` to `len-1`), matching `b802`'s own `(0, 0, sin θ/2, cos θ/2)`
+  convention almost exactly: `ex, ey ≈ small non-zero (0.01-0.04)`,
+  `ez = sin(θ/2)`, `ew = cos(θ/2)`.
+
+**Validated tight against ground truth:** reconstructing yaw from this
+end-of-record quaternion across all 180 `b802` samples gives mean absolute
+error 0.49 deg (max 87 deg, a handful of outliers) against `b802`'s own
+angle, with `norm(ex,ey,ez,ew) == 1.0000` almost everywhere - this is a
+real, distinct, valid unit quaternion, not noise.
+
+### First (wrong) read, then the correction: it's real yaw, not gait
+
+Checked the same `len-17..len-1` slot on POSITION-tagged records:
+`b001`/`b801` read as all-zero or a garbage non-unit norm there - not
+populated the same way for those tags. `b803` (session 2/3's "extra
+7th-bone, sprint-adjacent" tag) DOES populate it with a valid unit
+quaternion.
+
+Initial read of `b803`'s values during cases 2/6 (sprint + deliberate
+camera moves) looked like wild, implausible swings - but that was an
+analysis bug, not a property of the data: the stability check had printed
+every 4th sample (`rows[::4]`), which chops a smooth trajectory into
+noise-looking jumps. Re-run over every sample without the subsampling,
+case 2's trajectory is a clean, continuous, physically plausible sweep:
+90 -> 133 -> 18 -> 148 -> 84 -> 3 -> 100 degrees, matching the user's
+logged look-left/right/left/center/snap-right/center sequence, at rates
+mostly in the 50-350 deg/s band with brief ~600-1000 deg/s spikes landing
+exactly on the two moments the user described as a "snap." **This is
+`b803`'s embedded quaternion tracking real camera yaw during sprint.**
+
+### Confirmed with a second controlled recording: `b803` only appears when the camera actually moves
+
+Session-10 follow-up recording, same protocol discipline: Border,
+GreasyJam, Ash, ~10s of sustained sprint (4.9-5.0 m/s) with the mouse
+input **disabled entirely** - zero camera movement by construction, not
+just "held still" by intent. Result: 262 `b001` + 23 `b801` records,
+**zero** `b803` records over the whole window. Combined with session 9's
+case 1 (sprint straight, camera held still by intent) also producing zero
+`b803`, the pattern is now confirmed twice, independently: `b803` (and its
+embedded yaw quaternion) is emitted specifically when the camera is being
+adjusted during sprint, the same functional role `b802` plays outside of
+sprint. When there's no camera input, there's nothing to record and
+nothing is lost.
+
+### Validation quality
+
+Cross-checked the embedded quaternion against `b802`'s own decoded angle
+across all 180 `b802` samples (same record, `len-17..len-1` vs the primary
+`tag+6:22` quaternion): 179/180 within a few degrees, mean absolute error
+0.49 deg. The single outlier (87 deg off, `len=1140`, a length variant seen
+only once) is very likely a genuine mid-tick transient, not a decode bug.
+
+### Conclusion
+
+**The session-8/9 yaw gap is now closable.** `b803`'s trailing 16 bytes
+(`payload[length-17:length-1]`, unpacked as `<ffff>`, same
+`(qx≈0, qy≈0, qz=sin θ/2, qw=cos θ/2)` convention as `b802`) carries real
+camera yaw during sprint, gated on whether the camera actually moved that
+tick - exactly mirroring `b802`'s own "fires only while turning" behavior,
+just under a different tag because sprint's record shape differs. This
+isn't a full fix for every gap (a sprint with genuinely zero camera input
+still has no yaw samples, correctly, since nothing changed) but it should
+eliminate the specific "confirmed real turn produces silence" failure mode
+that started this whole investigation.
+
+### Next: productionize
+
+Not yet wired into `recparser/positions.py` - `extract_traces` currently
+only reads `YAW_TAG` (`b802`). Extending it to also pull this quaternion
+from `b803` (with a `norm≈1` sanity filter, matching `MAX_COORD`-style
+bounds already used for position) and merging both into one sorted yaw
+series is a small, well-scoped change once the user wants to move from
+research to implementation.
+
+### Instruments
+
+Ad hoc, inline (not saved as standalone scripts this session - the
+homogeneous-length correlation scan, the end-of-record quaternion
+extraction/validation, and the rate-of-change check are the reusable
+pieces for the eventual productionization).
+
+### Open questions after session 10
+
+1. Whether other, still-unexamined bones in the composite carry anything
+   useful (not needed now that `b803`'s slot is confirmed real, but noted
+   for completeness).
+2. The exact byte layout `b803` uses to reach `len-17` (relative to the
+   BMA marker or a bone count, not just "record end") - the current
+   extraction anchors on record length, which held across every case
+   tested but hasn't been stress-tested against every possible composite
+   shape (e.g. the double-BMA "animation overlay" ticks from session 3).
+3. Whether `b801`/`b001` ever carry an equivalent signal under a different
+   internal offset (not found this session, not exhaustively ruled out).

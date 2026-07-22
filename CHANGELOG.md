@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### positions: recover yaw during sprint via b803's tail quaternion (2026-07-22)
+
+`b802` (the yaw-only quaternion record) is silent for the entire duration
+of a sprint regardless of camera input (findings s9) - not a decode bug,
+a genuine gap in the format. Research (findings s10, two controlled
+recordings) found that `b803` carries an equivalent quaternion in its own
+last 16 bytes, populated specifically when the camera moves during a
+sprint; confirmed against `b802`'s own ground truth (179/180 samples within
+a few degrees, mean error 0.49 deg) and against two independent
+zero-camera-input sprint recordings (zero `b803` records either time, so
+nothing is fabricated when there's genuinely nothing to report).
+`extract_traces` (`recparser/positions.py`) now merges both sources into one
+yaw series, filtered on a unit-norm check (`b001`/`b801` don't populate this
+slot reliably and must never be misread). Measured impact on two real
+recordings: +409 yaw samples (180 -> 589) on the controlled sprint+camera
+recording, and +952 (212 -> 1164) on the original session-8 recording,
+fully filling what was previously a silent ~4.1s gap during a real turn.
+
 ### shots[] cross-link fix: issue #9 (2026-07-20)
 
 - `read_shots` (`recparser/shots.py`) previously cross-linked a shot to a

@@ -236,6 +236,39 @@ def test_extracts_yaw_degrees():
     assert yaw[PAWN][0][1] == pytest.approx(88.0, abs=0.01)
 
 
+def _sprint_yaw_payload(x: float, y: float, z: float, deg: float,
+                        tail: bytes | None = None) -> bytes:
+    # b803's trailing 16 bytes (payload[len-17:len-1]) carry a second
+    # (0, 0, sin th/2, cos th/2) quaternion, populated only while the camera
+    # moves during a sprint (findings s10) - the only yaw source b802 misses.
+    half = math.radians(deg) / 2.0
+    quat = tail or struct.pack("<ffff", 0.0, 0.0, math.sin(half), math.cos(half))
+    return (FC_UPDATE + b"\xb8\x03" + struct.pack("<fff", x, y, z)
+            + b"\x00" * 50 + quat + b"\x00")
+
+
+def test_extracts_yaw_from_b803_tail_quaternion_during_sprint():
+    stream = _rec(PAWN, _sprint_yaw_payload(10.0, 20.0, 4.2, 45.0)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 5000), (200, 4000)])
+    pos, yaw = extract_traces(stream, groups, [PAWN], bridge)
+    assert len(pos[PAWN]) == 1   # b803 still carries the position triple too
+    assert len(yaw[PAWN]) == 1
+    assert yaw[PAWN][0][1] == pytest.approx(45.0, abs=0.01)
+
+
+def test_b803_tail_quaternion_rejects_non_unit_norm():
+    # b001/b801 don't populate this slot reliably (findings s10); garbage
+    # bytes in an unrelated record must never be misread as yaw.
+    stream = (_rec(PAWN, _sprint_yaw_payload(1.0, 2.0, 3.0, 0.0,
+                                             tail=b"\x01" * 16))
+              + _tail(100))
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 5000), (200, 4000)])
+    _, yaw = extract_traces(stream, groups, [PAWN], bridge)
+    assert yaw[PAWN] == []
+
+
 def test_non_finite_and_absurd_coords_skipped():
     stream = (_rec(PAWN, _pos_payload(b"\xb0\x01", float("nan"), 0.0, 0.0)) + _tail(100)
               + _rec(PAWN, _pos_payload(b"\xb0\x01", 5000.0, 0.0, 0.0)) + _tail(105)

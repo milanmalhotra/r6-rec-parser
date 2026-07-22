@@ -227,7 +227,22 @@ YAW_TAG = b"\xb8\x02"        # yaw-only quaternion (0, 0, sin t/2, cos t/2) (s1)
                              # silent for the ENTIRE duration of a sprint,
                              # regardless of camera input, not just "while
                              # facing is held" - resumes the tick sprint ends.
-                             # Not a decode bug; no richer signal in this tag.
+                             # Not a decode bug; SUPPLEMENTED below by b803's
+                             # tail quaternion during sprint (findings s10).
+SPRINT_YAW_TAG = b"\xb8\x03"  # same tag as one of POSITION_TAGS' members;
+                             # ALSO carries a second (0, 0, sin t/2, cos t/2)
+                             # quaternion in the record's LAST 16 bytes
+                             # (payload[len-17:len-1]) - b802's sprint-time
+                             # counterpart, populated only while the camera
+                             # actually moves that tick (findings s10; two
+                             # independent zero-camera-input recordings both
+                             # produced zero b803 records at all).
+MIN_SPRINT_YAW_LEN = 40     # header (FC_UPDATE+tag+xyz = 18B) + quaternion
+                             # (16B) + margin, well clear of underflowing
+                             # into the position header
+SPRINT_YAW_NORM_TOL = 0.1   # |qx^2+qy^2+qz^2+qw^2 - 1| threshold (findings
+                             # s10: real samples measured ~1.0000; b001/b801
+                             # garbage reads at this same offset measured 22-24)
 MAX_COORD = 2000.0           # world-meter sanity bound
 
 
@@ -235,7 +250,10 @@ def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge
     """Per-pawn position and yaw streams, timestamped through the bridge.
     All records in a tick group share the group's frame counter (s4). Yaw
     zero-axis convention is provisional (open research item): relative
-    sweeps are exact, the absolute offset is not pinned."""
+    sweeps are exact, the absolute offset is not pinned. Yaw merges two
+    sources - b802 (non-sprint) and b803's tail quaternion (sprint, findings
+    s10) - which are mutually exclusive per tick, so the merged list stays
+    in the same chronological order groups are walked in."""
     pos: dict[bytes, list] = {h: [] for h in pawns}
     yaw: dict[bytes, list] = {h: [] for h in pawns}
     for g in groups:
@@ -252,10 +270,20 @@ def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge
                 x, y, z = struct.unpack("<fff", stream[p + 6:p + 18])
                 if all(math.isfinite(v) and abs(v) < MAX_COORD for v in (x, y, z)):
                     pos[h].append((ms, x, y, z))
-            elif tag == YAW_TAG and rec.length >= 22:
+            if tag == YAW_TAG and rec.length >= 22:
                 qx, qy, qz, qw = struct.unpack("<ffff", stream[p + 6:p + 22])
                 if math.isfinite(qz) and math.isfinite(qw) and (qz, qw) != (0.0, 0.0):
                     deg = math.degrees(2.0 * math.atan2(qz, qw))
+                    deg = (deg + 180.0) % 360.0 - 180.0
+                    yaw[h].append((ms, deg))
+            elif tag == SPRINT_YAW_TAG and rec.length >= MIN_SPRINT_YAW_LEN:
+                tail_start = p + rec.length - 17
+                ex, ey, ez, ew = struct.unpack("<ffff", stream[tail_start:tail_start + 16])
+                norm = ex * ex + ey * ey + ez * ez + ew * ew
+                if (math.isfinite(ez) and math.isfinite(ew)
+                        and abs(norm - 1.0) < SPRINT_YAW_NORM_TOL
+                        and (ez, ew) != (0.0, 0.0)):
+                    deg = math.degrees(2.0 * math.atan2(ez, ew))
                     deg = (deg + 180.0) % 360.0 - 180.0
                     yaw[h].append((ms, deg))
     return pos, yaw
@@ -273,9 +301,12 @@ class PlayerPositions:
     username: str
     attribution: str      # "binding" | "death-time" | "elimination"
     trace: list           # [(t, x, y, z)] countdown seconds, cm-rounded
-    yaw: list             # [(t, deg)] sparse - fires only while turning, AND
-                           # never during a sprint regardless of camera input
-                           # (findings s9) - a real gap, hold last value across it
+    yaw: list             # [(t, deg)] sparse - fires only while turning
+                           # (b802, non-sprint) or while the camera moves
+                           # during a sprint (b803's tail quaternion,
+                           # findings s10) - still silent whenever facing is
+                           # genuinely held, sprint or not; hold last value
+                           # across a gap, never interpolate one
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
 
 
