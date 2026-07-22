@@ -653,3 +653,111 @@ or whether this is engine-side event coalescing that can drop an entire
 turn if it starts and reverses within one internal check interval. Needs a
 dedicated controlled recording (scripted quick turn-and-return, various
 stances) to reproduce and isolate.
+
+## Session 9 (2026-07-22) — ROOT CAUSE CONFIRMED: `b802` is silent for the entire duration of a sprint, regardless of camera input
+
+Two-stage investigation. First, re-examined the session-8 gap itself against
+the production decoder (`recparser/movement.py`/`positions.py`, not the POC's
+ad hoc walker): the gap's 117 silent tick groups have a position-only tag mix
+(`b001`/`b801`/`b803`, occasionally `b003`) and a speed profile that ramps
+0 -> 4.5 m/s -> 0 across the window — a textbook sprint accel/decel curve,
+not a stationary turn. Whole-round census for the same pawn: only 2 of 26
+`b003`-tagged ticks have any `b802` within 100 ms anywhere in the round
+(both single-tick sprint-boundary artifacts). Cross-checked against the
+other 9 pawns in that ranked round: the pattern doesn't hold uniformly (two
+pawns show heavy overlap), so this alone was correlational, not proof -
+see `tools/research/scratch_yaw_gap_diag.py` /
+`scratch_yaw_gap_sprint_check.py`.
+
+### The controlled recording that settles it
+
+Second recording, same protocol discipline as sessions 1-3: solo custom
+game, Border, GreasyJam, Vigil (defense). Ground truth: the user's written
+game-clock action log, six back-to-back cases isolating sprint state from
+camera-yaw change from movement-heading change:
+
+1. Sprint straight, camera still (baseline).
+2. Sprint straight, deliberate camera sweep (look left/right/left/center,
+   snap right, back to center) mid-sprint.
+3. Sprint into a curved/strafed path, camera held still.
+4. Sprint, then stop, then four stationary ~90 deg turns.
+5. Regular walk/strafe with camera movement ("i think i'm strafing here" -
+   the user's own lower-confidence note).
+6. Sprint with two deliberate camera snap-turn-and-return events.
+
+Decoded with `recparser`'s production pipeline directly (`tools/research/
+scratch_sprint_yaw_controlled.py`): per-tick tag + speed dump for every
+window.
+
+**Result, case 2** (the sharpest test - camera moved six separate times
+while sprinting in a straight line, so movement heading never changes):
+130 consecutive ticks at a rock-steady 4.5-4.9 m/s, tags rotating purely
+through the position family (`b001`/`b801`/`b803`/`b003`) - **zero** `b802`
+for the entire ~4.5 s of sprint, despite six distinct look changes. The
+instant the player hits the wall and stops (speed drops to 0.92 then
+0.0 m/s), tags switch to the idle family (`3006`/`3007`/`3806`) and the
+*only* `b802` in the whole window fires seconds later, while stationary.
+
+**Result, case 6** (reproduces the original session-8 scenario directly):
+two described camera snap-and-return events, visible in the *speed* trace
+as two dips (4.8 -> 3.8 -> 4.6 m/s, then 4.6 -> 3.2 -> 4.5 m/s - the snap
+input perturbs stride speed) while the tag stream stays pure `b001`/`b803`
+throughout. Zero `b802` anywhere in the window.
+
+**Control, case 4**: sprint -> stop -> four stationary turns. 51 `b802`
+records, all clustered after the stop, none during the initial sprint leg -
+confirms the decoder and the stationary-turn behavior (session 1) both
+still work correctly on this same recording; the silence is specific to
+the sprinting portion, not a decode failure.
+
+**Case 5 - inconclusive, flagged not fixed.** Walking speed here (~3.1 m/s,
+session 2's "regular jog" band) is below the sprint threshold, so it should
+have been a clean camera-movement-while-not-sprinting test. But the only
+two `b802` records in the window land on a fully stationary idle stretch
+(surrounded by `3006` idle ticks, zero position keyframes) rather than
+during the walking segment itself - the walking segment produced zero
+`b802` too. Given the user's own "(i think i'm strafing here)" caveat on
+this case, the simplest reading is the camera wasn't actually swept much
+during the sampled sub-window; it is also possible the gating threshold is
+lower than full sprint and extends into jog speeds. Not resolved - a future
+session should test jog-with-deliberate-turn in isolation, with a sharper
+ground-truth callout of exactly when the camera moves.
+
+### Retired this session
+
+**`b003` as a sprint marker (session 2/6).** Case 1 (unambiguous ~4.3-5.4
+m/s sprint, zero camera input) produced **zero** `b003` records over ~2.5 s
+of continuous sprint. `b003` clearly correlates with sprint but is not a
+reliable per-tick sprint flag; speed itself (>~4 m/s here) is the robust
+discriminator, not any tag.
+
+### Conclusion
+
+The session-8 gap was never a coalescing bug or a lean/vault/ADS
+interaction. `b802` (the per-tick yaw-only quaternion) is not emitted at
+all while the player is at sprint speed, independent of how much or how
+sharply the camera moves during that sprint - and resumes emitting on the
+very next tick after sprint ends. This is a genuine data-availability
+ceiling for phase-3 yaw during sprint, the same category as the
+already-documented "silent while stationary" gap for position, and should
+be called out explicitly wherever `PlayerPositions.yaw` is consumed
+downstream (currently documented only as "sparse - fires only while
+turning" in `recparser/positions.py`, which is technically true but hides
+the sprint case).
+
+### Instruments
+
+`tools/research/scratch_yaw_gap_diag.py` (per-tick tag/length/bone-count
+dump around the original gap), `scratch_yaw_gap_sprint_check.py` (whole-round
+b003/b802 co-occurrence census, cross-pawn), `scratch_sprint_yaw_controlled.py`
+(session-9 controlled-recording six-case breakdown).
+
+### Open questions after session 9
+
+1. Case 5's jog-speed ambiguity (above) - needs a cleaner isolated test.
+2. Whether the sprint gate is a hard speed threshold or a discrete
+   sprint-state flag (indistinguishable with this data - speed and sprint
+   state move together in every case tested).
+3. Whether any other record family carries a usable orientation signal
+   during sprint (the unmapped bone composite remains the candidate,
+   per session 4's open question 2 - not attempted this session).
