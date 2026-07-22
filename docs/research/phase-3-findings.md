@@ -595,3 +595,61 @@ Remaining open from #11/#12, not attempted this session: #11's 20-50s
 trace-overrun-after-kill / DBNO semantics question (needs footage or a new
 controlled recording), and #12's survivor-ambiguity case (needs a new
 spawn-side/team-inference signal).
+
+## Session 8 (2026-07-22) — yaw signal has silent gaps during confirmed real turns, not just held facing
+
+Not a recording session: surfaced while iterating on the 10-player Consulate
+downstream viz (`tools/research/scratch_viz_10p.py` → `viz10_R01.html`,
+session 5's recording, `Match-2026-07-18_17-08-15-30520-R01.rec`). The user
+was scrubbing playback and noticed GreasyJam's gaze cone held one direction
+from ~2:54 to ~2:48, though they recalled turning (north-ish → south-ish →
+northwest-ish) around 2:52 while watching their own footage back.
+
+### Confirmed: a real ~4.1 s gap with zero `b802` records, not a filter artifact
+
+Re-scanned the raw decompressed stream directly for GreasyJam's pawn handle
+(`0abd18f0`) in the bracketing clock window, bypassing the POC script's
+"pure yaw" quaternion filter (`abs(qx)<0.05, abs(qy)<0.05, |qz²+qw²-1|<0.05`)
+entirely. Result: 66 `b802` records in `[166000, 176000]` ms, **all 66 pass
+the filter cleanly (0 rejected)**, and there is a genuine, complete absence
+of any record between ms 169071 (yaw ≈ +49.1°) and ms 173156 (yaw ≈ −13.7°)
+— exactly the window the user says they turned. The gap is in the source
+`.rec` bytes themselves, confirmed at decode time, not introduced by
+extraction-side filtering.
+
+### This is a sharper case than session 4's open question 2
+
+Session 4 already noted "`b802` only fires while turning, mostly stationary"
+and session 2 confirmed it stays silent when facing is *held* fixed during
+movement. This is different: the user asserts facing genuinely changed
+(a real turn-and-partial-return) and the record family still produced
+nothing for ~4 s, versus firing every ~35 ms during the windows immediately
+before/after. Whatever gates `b802` emission on the game/replay-engine side,
+it is not simply "silent only while facing is constant."
+
+### Confirmed at the production-parser level too
+
+`recparser/positions.py::extract_traces` reads the same `YAW_TAG = b"\xb8\x02"`
+with an even weaker filter (only checks `qz`/`qw` are finite and non-zero —
+no `qx`/`qy` purity check at all) and already documents the field as
+`yaw: list # [(t, deg)] sparse - fires only while turning`. So this is not
+a POC-only limitation: any consumer built on `recparser/positions.py`
+output (including a downstream React viewer) inherits the identical gap.
+Frontend interpolation (tested: removing the POC's 300 ms max-gap cutoff in
+`sampleSeries` so it always interpolates) only draws a plausible-looking
+path between the two real endpoints either side of the gap — it cannot
+recover the true mid-gap direction, since that direction was never
+recorded. There is no richer signal to extract differently; this is a
+data-availability ceiling, not a rendering or parsing bug.
+
+### Open question for next session
+
+Why would a confirmed real turn-and-return produce zero `b802` events for
+~4 s when adjacent windows emit one roughly every tick (~35 ms)? Not
+investigated yet: whether the player was leaning/vaulting/ADS during this
+specific window (a state that might suppress the yaw event independently of
+position, the way `3801`/ADS and lean already gate other record families),
+or whether this is engine-side event coalescing that can drop an entire
+turn if it starts and reverses within one internal check interval. Needs a
+dedicated controlled recording (scripted quick turn-and-return, various
+stances) to reproduce and isolate.
