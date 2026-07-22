@@ -20,6 +20,7 @@ Usage: scratch_viz_10p.py <rec-path> [--blueprint <jpg>] [--out name.html]
 """
 import base64
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -53,9 +54,14 @@ def main() -> int:
 
     players = {}
     for pp in rd["positions"]["players"]:
-        # ms-based to match the existing JS (trace/yaw are countdown SECONDS)
+        # ms-based to match the existing JS (trace/yaw are countdown SECONDS).
+        # positions.py's yaw is DEGREES (PlayerPositions.yaw docstring); the
+        # JS interpolation/drawing math (inherited from the old raw-atan2
+        # script) works in RADIANS - feeding degrees straight through here
+        # made every real few-degree turn look like a multi-hundred-degree
+        # spin (root-caused after the user reported "spinning like crazy").
         pos = [[round(t * 1000), x, y, z] for t, x, y, z in pp["trace"]]
-        yaw = [[round(t * 1000), d] for t, d in pp["yaw"]]
+        yaw = [[round(t * 1000), math.radians(d)] for t, d in pp["yaw"]]
         pos.sort(key=lambda e: -e[0])
         yaw.sort(key=lambda e: -e[0])
         role = role_by_username.get(pp["username"], "?")
