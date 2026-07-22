@@ -1,169 +1,75 @@
-"""Scratch: 10-player round visualization POC (session 5 ranked Consulate).
+"""Demo/POC: 10-player round visualization on the production decoder
+(recparser.round.parse_round), Consulate 2F.
 
 All players on one blueprint: position dot + gaze cone + nameplate, colored
 by team (warm = attack, cool = defense). Players outside the configurable
-2F z-band render greyed/transparent but stay visible. World->pixel
-transform starts from a JS auto-fit (data bbox -> image) and is
-slider-tunable like the earlier vizzes; the z-band is tunable too
-(Consulate 2F site sits at z ~7.8, default band 5.5..10).
+2F z-band render greyed/transparent but stay visible. Rewritten (2026-07-22)
+to consume the real `positions` output instead of an ad hoc walker/decoder -
+picks up every production fix automatically, including the session-10 b803
+sprint-yaw merge (findings s10, issue #17): gaze cones now track through
+sprints instead of freezing.
 
-Pipeline pieces are the session-5 ones: record walker, tick-group frame
-counters, INTERPOLATED (seq,ms) bridge, binding-record attribution with
-elimination fallback.
+Blueprint image: extracted from an earlier session's embedded data URI
+(no committed Consulate asset existed) - see
+tools/research/ground_truth/consulate/consulate-2f-blueprint.jpeg.
+World->pixel transform defaults are the user-validated session-5 Consulate
+alignment (scale 6.4, offset (937, 644), rotation 180, mirror, cone offset
+92 + flip), still adjustable via the page's sliders.
 
-Usage: scratch_viz_10p.py <rec-path> --blueprint <jpg> [--out name.html]
+Usage: scratch_viz_10p.py <rec-path> [--blueprint <jpg>] [--out name.html]
 """
 import base64
 import json
-import math
-import struct
 import sys
-from bisect import bisect_right
-from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import argparse
 
-from recparser.container import decompress_stream, read_header_magic  # noqa: E402
-from recparser.header import read_header  # noqa: E402
 from recparser.round import parse_round  # noqa: E402
-from recparser.stream import ByteReader  # noqa: E402
-from recparser.proplog import ClockTable  # noqa: E402
-from tools.research.scratch_rec3_walker2 import walk  # noqa: E402
-from tools.research.scratch_packet_frames import find_packets  # noqa: E402
 
+DEFAULT_BLUEPRINT = (Path(__file__).resolve().parent
+                     / "ground_truth" / "consulate" / "consulate-2f-blueprint.jpeg")
 SCRATCHPAD = Path(
     r"C:\Users\mnm04\AppData\Local\Temp\claude"
-    r"\C--Users-mnm04-Desktop-r6-rec-parser\e8a526e6-2ab8-4865-aa7f-64373830653c"
+    r"\C--Users-mnm04-Desktop-r6-rec-parser\f99be553-844d-4ac1-89dc-9df7cfc7f0be"
     r"\scratchpad"
 )
-POS_TAGS = {"b001", "b801", "b803", "bc01", "b003"}
-YSIG = bytes.fromhex("607385feb802")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("rec")
-    ap.add_argument("--blueprint", required=True)
+    ap.add_argument("--blueprint", default=str(DEFAULT_BLUEPRINT))
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
     rec = Path(args.rec)
-    data = rec.read_bytes()
-    r = ByteReader(data)
-    read_header_magic(r)
-    read_header(r)
-    stream, _ = decompress_stream(data, r.offset)
-    clock = ClockTable(stream)
     rd = parse_round(rec, strict=False)
-    id_to_player = {p["id"]: p for p in rd["players"]}
     team_role = {i: t["role"] for i, t in enumerate(rd["teams"])}
-
-    # interpolated bridge
-    pairs = []
-    for off, seq, length, payload in find_packets(
-            stream, clock.region_start - 17, len(stream)):
-        ms = clock.ms_at(off + 17)
-        if ms is not None and ms > 1000:
-            pairs.append((seq, ms))
-    pairs.sort()
-    seqs = [s for s, _ in pairs]
-    mss = [m for _, m in pairs]
-
-    def ctr_to_ms(c):
-        i = bisect_right(seqs, c)
-        if i <= 0:
-            return mss[0]
-        if i >= len(pairs):
-            return mss[-1]
-        a, bb = i - 1, i
-        f = (c - seqs[a]) / (seqs[bb] - seqs[a])
-        return mss[a] + (mss[bb] - mss[a]) * f
-
-    items = list(walk(stream, 0, clock.region_start))
-    recs = [it for it in items if it[0] == "rec"]
-    tick_offs, tick_ctrs = [], []
-    group_start = 0
-    for it in items:
-        if it[0] == "slack" and 12 <= it[2] <= 50:
-            c = int.from_bytes(stream[it[1]:it[1] + 4], "little")
-            if c < 200_000 and (not tick_ctrs or 0 <= c - tick_ctrs[-1] <= 20000):
-                tick_offs.append(group_start)
-                tick_ctrs.append(c)
-                group_start = it[1] + it[2]
-
-    def ms_at(off):
-        i = bisect_right(tick_offs, off) - 1
-        return ctr_to_ms(tick_ctrs[max(i, 0)])
-
-    # pawn detection
-    hc = Counter(it[2] for it in recs)
-    pawn_handles = []
-    for h, cnt in hc.most_common(40):
-        if cnt < 500:
-            continue
-        btags = 0
-        for it in recs:
-            if it[2] == h and it[3] >= 6 and stream[it[4]:it[4] + 4].hex() == "607385fe":
-                if stream[it[4] + 4:it[4] + 5].hex()[0] == "b":
-                    btags += 1
-        if btags > 50:
-            pawn_handles.append(h)
-
-    # attribution: binding scan (id-gap <= 8B) + elimination
-    id_bytes = {struct.pack("<Q", pid): pid for pid in id_to_player}
-    attribution = {}
-    for h in pawn_handles:
-        needle = bytes.fromhex(h)
-        i = stream.find(needle, 0, 300_000)
-        while i != -1 and h not in attribution:
-            window = stream[max(0, i - 16):i]
-            for nb, pid in id_bytes.items():
-                j = window.find(nb)
-                if j != -1 and (len(window) - j - 8) <= 8:
-                    attribution[h] = id_to_player[pid]
-                    break
-            i = stream.find(needle, i + 1, 300_000)
-    taken = {p["username"] for p in attribution.values()}
-    left_h = [h for h in pawn_handles if h not in attribution]
-    left_p = [p for p in rd["players"] if p["username"] not in taken]
-    if len(left_h) == 1 and len(left_p) == 1:
-        attribution[left_h[0]] = left_p[0]
+    role_by_username = {p["username"]: team_role.get(p["teamIndex"], "?")
+                        for p in rd["players"]}
 
     players = {}
-    for h in pawn_handles:
-        p = attribution.get(h)
-        name = p["username"] if p else h
-        role = team_role.get(p["teamIndex"], "?") if p else "?"
-        pos, yaw = [], []
-        for it in recs:
-            if it[2] != h:
-                continue
-            _, off, _, ln, poff = it
-            t = round(ms_at(off))
-            tag = stream[poff + 4:poff + 6].hex()
-            if stream[poff:poff + 4].hex() == "607385fe" and tag in POS_TAGS:
-                x, y, z = struct.unpack("<fff", stream[poff + 6:poff + 18])
-                if all(math.isfinite(v) and abs(v) < 2000 for v in (x, y, z)):
-                    pos.append([t, round(x, 2), round(y, 2), round(z, 2)])
-            j = stream.find(YSIG, poff, poff + ln)
-            while j != -1:
-                qx, qy, qz, qw = struct.unpack("<ffff", stream[j + 6:j + 22])
-                if abs(qx) < 0.05 and abs(qy) < 0.05 \
-                        and abs(qz * qz + qw * qw - 1.0) < 0.05:
-                    yaw.append([t, round(2.0 * math.atan2(qz, qw), 4)])
-                j = stream.find(YSIG, j + 1, poff + ln)
+    for pp in rd["positions"]["players"]:
+        # ms-based to match the existing JS (trace/yaw are countdown SECONDS)
+        pos = [[round(t * 1000), x, y, z] for t, x, y, z in pp["trace"]]
+        yaw = [[round(t * 1000), d] for t, d in pp["yaw"]]
         pos.sort(key=lambda e: -e[0])
         yaw.sort(key=lambda e: -e[0])
-        players[name] = {"role": role, "pos": pos, "yaw": yaw}
-        print(f"{name:22s} {role:8s} kf={len(pos):5d} yaw={len(yaw):4d}")
+        role = role_by_username.get(pp["username"], "?")
+        players[pp["username"]] = {"role": role, "pos": pos, "yaw": yaw}
+        print(f"{pp['username']:22s} {role:8s} attrib={pp['attribution']:11s} "
+              f"kf={len(pos):5d} yaw={len(yaw):4d}")
 
-    img_b64 = base64.b64encode(Path(args.blueprint).read_bytes()).decode()
+    img_path = Path(args.blueprint)
+    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+    ext = img_path.suffix.lstrip(".") or "jpeg"
     html = (HTML_TEMPLATE
             .replace("__PLAYERS__", json.dumps(players))
             .replace("__TITLE__", f"{rd['map']['name']} {rec.stem[-3:]} - 10 players")
+            .replace("__IMG_EXT__", ext)
             .replace("__IMG_B64__", img_b64))
     out = SCRATCHPAD / (args.out or f"viz10_{rec.stem[-3:]}.html")
     out.write_text(html, encoding="utf-8")
@@ -224,7 +130,7 @@ const PLAYERS = __PLAYERS__;  // {name: {role, pos:[[ms,x,y,z]...], yaw:[[ms,yaw
 const ATT = ["#ff9a3c","#ff5c5c","#ffd23c","#ff7ab8","#ff6a1f"];
 const DEF = ["#4da6ff","#39d0c2","#7a8cff","#4dd07a","#b07aff"];
 const img = new Image();
-img.src = "data:image/jpeg;base64,__IMG_B64__";
+img.src = "data:image/__IMG_EXT__;base64,__IMG_B64__";
 
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const names = Object.keys(PLAYERS);
