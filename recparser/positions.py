@@ -217,11 +217,17 @@ def attribute_pawns(stream: bytes, header, pawns: list[bytes],
 
 # Position keyframe subtype tags, all carrying <x:f32><y:f32><z:f32> right
 # after the 2-byte tag (findings s1). What distinguishes them is unsolved;
-# they are treated as equivalent xyz sources. b003 is the sprint-window
-# variant (s2) - included since the session-5 instrument validated it at
-# ranked scale.
+# they are treated as equivalent xyz sources. b003 appears near sprint but
+# is NOT a reliable per-tick sprint flag - a 2.5s unambiguous sprint window
+# produced zero b003 records (findings s9); included anyway since the
+# session-5 instrument validated it as a valid xyz source at ranked scale.
 POSITION_TAGS = {b"\xb0\x01", b"\xb8\x01", b"\xb8\x03", b"\xbc\x01", b"\xb0\x03"}
-YAW_TAG = b"\xb8\x02"        # yaw-only quaternion (0, 0, sin t/2, cos t/2) (s1)
+YAW_TAG = b"\xb8\x02"        # yaw-only quaternion (0, 0, sin t/2, cos t/2) (s1).
+                             # CEILING (findings s9, controlled + reproduced):
+                             # silent for the ENTIRE duration of a sprint,
+                             # regardless of camera input, not just "while
+                             # facing is held" - resumes the tick sprint ends.
+                             # Not a decode bug; no richer signal in this tag.
 MAX_COORD = 2000.0           # world-meter sanity bound
 
 
@@ -267,7 +273,9 @@ class PlayerPositions:
     username: str
     attribution: str      # "binding" | "death-time" | "elimination"
     trace: list           # [(t, x, y, z)] countdown seconds, cm-rounded
-    yaw: list             # [(t, deg)] sparse - fires only while turning
+    yaw: list             # [(t, deg)] sparse - fires only while turning, AND
+                           # never during a sprint regardless of camera input
+                           # (findings s9) - a real gap, hold last value across it
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
 
 
