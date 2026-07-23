@@ -896,3 +896,131 @@ pieces for the eventual productionization).
    shape (e.g. the double-BMA "animation overlay" ticks from session 3).
 3. Whether `b801`/`b001` ever carry an equivalent signal under a different
    internal offset (not found this session, not exhaustively ruled out).
+
+## Session 11 (2026-07-22) — pitch hunt: every cheap hypothesis falsified
+
+Goal (per `docs/specs/2026-07-22-phase-3-pitch-research-kickoff.md`): find a
+per-tick pitch (look up/down) signal, since `b802`/`b803` are yaw-only by
+construction. New controlled recording, Border, Zofia (solo), match
+`e41cee04-41c6-4de6-8e86-145857922fa2`
+(`Match-2026-07-22_20-16-17-33372-R01.rec`), scripted level/up-clamp/
+down-clamp windows across stationary, walking, sprinting, and ADS.
+
+### Ground-truth correction made mid-session: ramp vs hold
+
+The original window design (kickoff doc) conflated "start looking up" ->
+"reach the top" as if it were a held state. It's the RAMP. The genuine held
+state is the interval AFTER "reach the top/bottom" until the next logged
+action. Re-derived clean windows before drawing any conclusion: `level`,
+`ramp-up`, `HOLD-top`, `ramp-down`, `HOLD-bottom`, repeated for ADS. This
+matters because a field that's flat through a mislabeled "clamp window"
+that's actually a ramp looks like weak evidence either way; a field that's
+flat through a genuine HOLD at two different real angles is a clean
+falsification. `tools/research/scratch_pitch_hunt.py` carries the corrected
+windows with this note inline.
+
+### Falsified: `BMA` (head bone) and `BMB` (chest bone) local quaternions
+
+The literature-claimed layout (kickoff doc: 6B/5B magic + `[xyz f32][1.0]
+[quat xyzw][1.0]`, quaternion at `marker+len(magic)+16 : +32`) decodes a
+genuine, valid unit quaternion (norm 1.0000 across ~1900 samples per bone) -
+so the byte offset itself is right. But correlated against the corrected
+hold windows, both bones are **frozen essentially identical** across
+`level`, `HOLD-top`, and `HOLD-bottom` (hip-fire and ADS alike, to 3-4
+decimal places) - genuinely different real look angles produce the same
+quaternion. The one window that DID show large variance (`level(2)`,
+29:48-29:47, the brief "look back to level" snap) suggests these bones
+track something like recent-motion/animation-blend, not a continuous aim
+value. Cross-validates against each other (BMA and BMB show the identical
+pattern) but not against ground truth. **The literature's "aim pitch lives
+in BMA/BMB via quaternion composition" claim is falsified for this byte
+offset** - right about record existence and validity, wrong about field
+semantics, same trap as the health-hash and `0x41B24805` dead ends.
+
+### Falsified: blind byte scan of the full per-tick record
+
+Scanned every 4-byte-aligned offset in the dominant common record (`3006`
+idle-tick tag, 1081 bytes) across `level`/`HOLD-top`/`HOLD-bottom`, as
+float32, then again as int16/int32 (in case pitch is quantized/fixed-point
+rather than float). One weak candidate survived the filter (offset ~756):
+separation of ~0.07 as float, or a near-saturated int16 value (~96% of
+range) implying <2 deg of spread if read as an angle - not plausible as a
+pitch field carrying a real clamp-to-clamp range. No other offset in
+either record survived a "flat within each hold, distinct between holds,
+correctly ordered" filter.
+
+### Falsified: `b802`'s own primary quaternion has zero pitch component
+
+Re-checked `b802`'s already-shipped quaternion (`tag+6:22`) directly against
+this recording's dedicated up/down-only windows (zero body yaw the whole
+time) - `qx` and `qy` are exactly `0.0000` throughout, including `HOLD-top`
+and `HOLD-bottom`. Confirms the "yaw-only by construction" characterization
+holds even under a test built specifically to break it (every prior
+recording that established this used turning/sprint, never a dedicated
+vertical-look script).
+
+### Checked and ruled out: the post-clock property-log region
+
+`recparser/proplog.py`'s live-tick region (post `ClockTable.region_start`)
+carries no per-tick player orientation data at all. Its single dominant
+handle (`302502f0`, ~1900 hits) turned out to carry only the round clock
+(`1837466c`) and the already-known `time` property (`1f07efc9`, used
+elsewhere for kill-feed/match-feedback timing) - nowhere near the density
+needed for a continuous per-tick camera signal, consistent with the
+original phase-3 kickoff doc's own finding that FC-UPDATE/BMA/BMB have zero
+occurrences after `region_start`. Cheap to check, cheap to rule out.
+
+### Parked, not falsified: composite sub-records 3-6 are a different record shape
+
+Assumed (per the "count: 6/7 bone sub-records" characterization from
+earlier sessions) that entries 3+ in the per-tick bone chain would be more
+42-byte bone quaternions at a constant stride. Measured the real layout
+instead: `BMA` is a 42-byte entry (6B magic + 36B payload), `BMB`
+immediately follows as a 41-byte entry (5B magic + 36B payload) - so the
+"magic" bytes are really `[flags][4-byte property hash]`, since `BMB`'s
+5-byte magic is `00` + the same 4-byte hash pattern convention as `BMA`'s
+`0200`+hash. Entry #3 breaks the fixed-stride assumption entirely: it's a
+visibly different shape (`[flags][hash][4-byte entity handle][payload]
+[1.0 pad] x2`), and the "hash" fields inside entries 3+ are literally the
+**same** `70889858`/`2c36149b` values from `BMA`/`BMB`'s own magics,
+re-appearing with a different flag-byte prefix (`0b` instead of `02 00`)
+next to a repeated entity handle. Reads as a generic property-style
+entity-reference record that points back at the bone hashes, not four more
+independent skeletal bones - matches the open, never-resolved question from
+session 3 ("what the composite's trailing property-style sub-records...
+reference"). Not decoded this session - would require reverse-engineering a
+new generic record grammar, a bigger task than anything else tried today.
+Left open for a future session; user chose to stop here rather than commit
+to it now.
+
+### Outcome: failure, per the kickoff doc's accepted outcome
+
+No pitch signal found. Every hypothesis cheap enough to test in one session
+was tested and falsified: both named bones, a blind scan (float and
+fixed-point) of the entire per-tick record, `b802`'s own quaternion, and the
+post-clock property-log region. Per the kickoff doc's done-gate, this is
+the accepted "failure" outcome, not a blocker for anything already shipped.
+Roadmap phase 3 stays as-is. The one remaining, unexhausted lead is the
+composite's sub-records 3-6 (generic property-style format, not yet
+reverse-engineered) - a real option for a future session, not a dead end,
+just not pursued today.
+
+### Instruments
+
+`tools/research/scratch_pitch_hunt.py` (committed - `BMA`/`BMB` decode and
+window correlation, with the ramp-vs-hold note inline). The blind byte
+scans (float/int16/int32 offset sweep) and the sub-record-3-6 layout
+measurement were ad hoc, inline this session - not saved as standalone
+scripts.
+
+### Open questions after session 11
+
+1. The composite's sub-records 3-6 generic format (`[flags][hash][entity
+   handle][payload][1.0 pad] x2`) - undeciphered; unknown whether any
+   instance of it carries a usable orientation value.
+2. Whether pitch is simply not recorded in this replay format at all (a
+   real possibility some multiplayer games don't network-replicate vertical
+   aim, only replicating it client-side for local rendering) - not proven,
+   but consistent with every result this session.
+3. `LEVEL2`'s (29:48-29:47) large bone-quaternion variance, unexplained -
+   parked as a side-observation, not investigated further.
