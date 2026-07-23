@@ -1,6 +1,8 @@
 # Phase 3 — Survivor Ambiguity (#12.3): Research Kickoff
 
 **Date:** 2026-07-23
+**Branch:** `phase-3-survivor-ambiguity-kickoff` (pushed to origin, not
+merged, no PR open) — not on `master`.
 **Status:** Byte-hunt run same day — outcome: **failure** for the
 weapon-owner cross-link lead specifically (direct equality, 16-byte
 proximity, and byte[1]-clustering all falsified against ground truth).
