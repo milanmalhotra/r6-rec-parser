@@ -24,6 +24,7 @@ class Loadout:
     primary_weapon: str | None = None
     secondary_weapon: str | None = None
     operator_gadget: str | None = None
+    operator_gadget_gid: int | None = None
     secondary_gadget: str | None = None
     has_reinforcement: bool = False
 
@@ -69,6 +70,7 @@ def read_loadout_spawn(r: ByteReader, st: RoundState) -> None:
             lo.secondary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
         elif aux == OPERATOR_GADGET_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
+            lo.operator_gadget_gid = gid
             lo.operator_gadget = GAMEID_TO_GADGET_NAME.get(gid)
         elif aux == SECONDARY_GADGET_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")

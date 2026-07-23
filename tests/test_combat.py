@@ -170,6 +170,37 @@ def test_read_loadout_spawn_unresolved_gadget_gameid_is_none_not_guessed():
     assert lo.operator_gadget is None
 
 
+def test_loadout_gadget_gid_field_default_unset():
+    lo = Loadout()
+    assert lo.operator_gadget_gid is None
+
+
+def test_read_loadout_spawn_extracts_operator_gadget_gid():
+    block = (_slot(0x37802D170A, OPERATOR_GADGET_AUX)
+             + _slot(0x62BFAA4825, MELEE_AUX))  # terminates the scan
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.operator_gadget_gid == 0x37802D170A
+
+
+def test_read_loadout_spawn_gid_set_even_when_name_unresolved():
+    # The raw GID must survive even for a GameID not yet in
+    # gadget_names.py's static table - the attribution match in Task 3
+    # needs it regardless of whether the name resolved.
+    block = (_slot(0xDEADBEEF00, OPERATOR_GADGET_AUX)
+             + _slot(0x62BFAA4825, MELEE_AUX))
+    data = _spawn_record(494, block)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.operator_gadget is None          # name still unresolved
+    assert lo.operator_gadget_gid == 0xDEADBEEF00  # but raw gid is kept
+
+
 def test_read_loadout_spawn_never_captures_melee_off_zero():
     # Regression guard for the "melee descoped entirely" decision (see
     # design spec) - a MeleeWeapon slot at off==0 (this player's own melee slot,
