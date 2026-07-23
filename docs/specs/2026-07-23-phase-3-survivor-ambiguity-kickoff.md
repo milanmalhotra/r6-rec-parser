@@ -1,7 +1,11 @@
 # Phase 3 — Survivor Ambiguity (#12.3): Research Kickoff
 
 **Date:** 2026-07-23
-**Status:** Approved (research protocol), ground truth partially in hand
+**Status:** Byte-hunt run same day — outcome: **failure** for the
+weapon-owner cross-link lead specifically (direct equality, 16-byte
+proximity, and byte[1]-clustering all falsified against ground truth).
+#12.3 stays open. Full writeup: `docs/research/phase-3-findings.md` session
+12. Team-side needle (10/60, no new RE) remains available separately.
 
 ## What this doc is
 

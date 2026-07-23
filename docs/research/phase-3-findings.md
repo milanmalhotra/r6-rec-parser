@@ -1024,3 +1024,113 @@ scripts.
    but consistent with every result this session.
 3. `LEVEL2`'s (29:48-29:47) large bone-quaternion variance, unexplained -
    parked as a side-observation, not investigated further.
+
+## Session 12 (2026-07-23) — survivor-ambiguity byte-hunt: three handle families confirmed independent, no link found
+
+Goal (per
+`docs/specs/2026-07-23-phase-3-survivor-ambiguity-kickoff.md`): find a
+weapon-owner-entity to movement-pawn-entity cross-link to resolve issue
+#12.3 (multiple surviving anonymized players indistinguishable).
+
+### Corpus sized before any byte-hunt (per this project's usual discipline)
+
+`tools/research/scratch_issue12_3_diag.py` (corpus-wide, monkeypatches
+`attribute_pawns`, 49-folder local corpus, 183 rounds): **60 rounds have >=2
+unbound roster entries.** `header.players[i].team_index` (already decoded,
+no new RE) fully resolves only **10 of the 60** - the other **50 have >=2
+unbound survivors on the same team**, where side alone can't discriminate.
+Team-side stays available as a small, separate, already-quantified fallback,
+not pursued further this session.
+
+### Ground truth located and confirmed
+
+`docs/border-multiplayer-match-breakdown.md`'s match is
+`MatchReplay\Match-2026-07-19_17-09-26-5760\` (both `-R01.rec`/`-R02.rec`
+present) - NOT `...-11364` as the kickoff doc originally guessed from file
+mtimes (corrected in the doc). Parsed roster matches the doc exactly: R01
+`GreasyJam`/Lesion vs. `YabaDabaDoo4663`/Thermite; R02
+`YabaDabaDoo4663`/Mira vs. `GreasyJam`/Osa. 1v1 custom match - no ambiguity
+condition of its own, but a clean, fully-known 2-player case to test any
+candidate link against.
+
+### Three independent entity-handle families, confirmed NOT to overlap
+
+`tools/research/scratch_weapon_owner_hunt.py` (corpus-wide) and
+`scratch_owner_handle_hunt.py` (known match, byte-level detail) mapped out
+what's actually in the shipped decoder:
+
+1. **Movement pawn handles** (`movement.py` `classify_handles`, the `b0xx`/
+   F0-tagged family `positions.py` attributes to a roster index).
+2. **Hit-tracker / per-player state-entity handles** (`hits.py`
+   `_build_identity_chain`: a `uuid`-record "owner" handle, resolved to a
+   username via proximity to that player's own `PLAYER_SIG` record). This
+   family is the SAME handle already decoded, separately, as
+   `header.players[i].dissect_id` (`events.py` `read_player`, used today for
+   defuser-timer attribution) - confirmed identical by direct comparison in
+   the known match (`f1c207f0`/`0cc207f0` appear as both the uuid-chain
+   owner and the header's `dissect_id` for the same two players). This
+   family **already names 100% of the roster**, corpus-wide: of 306 total
+   currently-unbound player-rounds across the 60 ambiguous rounds, all 306
+   have a `tracker_to_username` entry (`scratch_weapon_owner_hunt.py`'s
+   `tracker_covers_unbound` count). Not new - `hits.py`/`dissect_id` were
+   already shipped - but confirms this identity path has full coverage, not
+   just kill/hit-scorers.
+3. **Weapon entity handles** (`proplog.py` `build_weapon_shooter_map`,
+   resolved to a shooter username but ONLY for weapons that scored a kill
+   this round - 119/306 unbound player-rounds covered, corpus-wide).
+
+**Direct handle equality: zero, corpus-wide, for both candidate links**
+(`tracker_direct` and `weapon_direct` both 0 across all 183 rounds) - no
+tracker/state handle or weapon handle is ever the literal same 4-byte value
+as a movement pawn handle. **16-byte proximity search** (same
+`BINDING_WINDOW`/`BINDING_MAX_GAP` rule `positions.py`'s own binding needles
+use) between state-entity handles and pawn handles, run against the known
+match: also zero.
+
+### Falsified: "handles created for the same player cluster by byte[1]"
+
+All three families' handles share byte[2]=`0x06`, byte[3]=`0xf0` within a
+single round-file (e.g. R01: pawns `bc4a06f0`/`824406f0`, containers
+`204a06f0`/`eb4406f0`, weapons `624306f0`/`f24506f0`) - consistent with a
+single global incrementing entity-id counter, batch-tagged by byte[1].
+Pawn/container pairs cleanly share byte[1] (`82••`/`eb••` both `44`;
+`bc••`/`20••` both `4a`) - i.e. **containers do pair with their own pawn
+this way**, already implicitly relied on by the existing pawn/container
+census. Weapons do NOT: tested directly against the known match's ground
+truth, GreasyJam's own weapon handle (`f24506f0`, byte[1]=`0x45`) sits
+**closer** (diff 1) to the OTHER player's pawn (`824406f0`, byte[1]=`0x44`)
+than to GreasyJam's own attributed pawn (`bc4a06f0`, byte[1]=`0x4a`, diff
+5) - and the same false-direction pattern repeats in R02. A nearest-byte[1]
+match would bind the wrong player. Cleanly falsified, not just weak
+evidence either way.
+
+### Outcome: failure, per the kickoff doc's accepted outcome
+
+No link found between the weapon/state-entity handle families and movement
+pawn handles - direct equality, 16-byte proximity, and byte[1]-clustering
+are each ruled out. Per the kickoff doc's done-gate, this is the accepted
+"failure" outcome for the weapon-owner cross-link lead specifically. #12.3
+stays open. The team-side needle (10/60, already quantified, no new RE)
+remains available as a separate, smaller follow-up regardless. A genuinely
+new idea is needed for the same-team-collision majority (50/60) - simple
+proximity/arithmetic relationships between the three handle families are
+exhausted, not just untried.
+
+### Instruments
+
+`tools/research/scratch_issue12_3_diag.py` (corpus ambiguity/team-split
+sizing), `tools/research/scratch_weapon_owner_hunt.py` (corpus-wide direct-
+equality check across all three handle families), `tools/research/
+scratch_owner_handle_hunt.py` (known-match byte-level detail, proximity
+check) - all committed.
+
+### Open questions after session 12
+
+1. Is there a link at all, via a record type not yet inspected (e.g. an
+   explicit possess/equip event near round init, rather than an arithmetic
+   relationship between handle values)? Not ruled out - only the cheap
+   arithmetic/proximity hypotheses were.
+2. Would extending `hits.py`'s existing `dissect_id`-based identity (which
+   already names 100% of the roster) into `positions.py` via some entirely
+   different signal - not a handle link at all - close the gap instead?
+   Unexplored this session.
