@@ -71,15 +71,18 @@ partial/failed result — same accepted-outcomes framing as prior phase-3 kickof
   they exist).
 - **`docs/border-multiplayer-match-breakdown.md`** — round-by-round ground
   truth for a real multiplayer match with two known real usernames
-  (`YabaDabaDoo`, `GreasyJam`), operators, and timestamped in-round actions
-  (weapon fire windows, gadget use). Only R01's `.rec` has been located so far
-  (`MatchReplay\Match-2026-07-20_19-51-05-11364\...-R01.rec`); R02's
-  recording (Mira vs. Osa, per the doc) has not been found in the live
-  `MatchReplay` folder — **locate or re-record it before using this match for
-  validation**, since the doc describes both rounds. This match is useful
-  specifically because both named players' operators, sides, and rough action
-  timing are known independent of the parser's own output, giving an
-  external check on any weapon-owner-derived binding.
+  (`YabaDabaDoo4663`, `GreasyJam`), operators, and timestamped in-round
+  actions (weapon fire windows, gadget use). Located and confirmed against
+  the doc: `MatchReplay\Match-2026-07-19_17-09-26-5760\`, both rounds present
+  (`-R01.rec`, `-R02.rec`). Parsed roster matches the doc exactly — R01:
+  `GreasyJam`/Lesion (team 1) vs. `YabaDabaDoo4663`/Thermite; R02:
+  `YabaDabaDoo4663`/Mira vs. `GreasyJam`/Osa (team 1). **This is a 1v1 custom
+  match — only 2 players in the roster, no survivor-ambiguity condition of
+  its own** (both players are already known/named, nothing to disambiguate).
+  It's useful for step 4 (confirming a derived weapon-owner binding is
+  *correct* on a fully-known case), not for measuring ambiguity-resolution
+  yield — that measurement stays scoped to the anonymized 49-folder corpus
+  (step 3).
 
 ## Research methodology (order of operations)
 
