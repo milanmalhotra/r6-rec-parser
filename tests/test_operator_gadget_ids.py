@@ -1,0 +1,34 @@
+from recparser.operator_gadget_ids import (
+    DEFENDER_GENERIC_GADGETS, OPERATOR_GADGET_IDS, SENTRY_ID, STRIKER_ID,
+)
+
+
+def test_table_has_no_duplicate_gadget_ids():
+    gids = list(OPERATOR_GADGET_IDS.values())
+    assert len(gids) == len(set(gids))
+
+
+def test_table_is_reasonably_populated():
+    # Corpus-derived (docs/specs/2026-07-23-issue-18-loadout-attribution-fix-design.md):
+    # 56 operators at derivation time. Floor, not an exact count - the table
+    # is expected to grow as more replay data is added.
+    assert len(OPERATOR_GADGET_IDS) >= 50
+
+
+def test_sentry_striker_excluded_from_table():
+    # Confirmed no unique gadget exists for either - must never be guessed.
+    assert SENTRY_ID not in OPERATOR_GADGET_IDS
+    assert STRIKER_ID not in OPERATOR_GADGET_IDS
+
+
+def test_known_operator_maps_to_known_gadget():
+    from recparser.ids import OPERATORS
+    aruni_id = next(oid for oid, name in OPERATORS.items() if name == "Aruni")
+    from recparser.gadget_names import GAMEID_TO_GADGET_NAME
+    assert GAMEID_TO_GADGET_NAME[OPERATOR_GADGET_IDS[aruni_id]] == "SURYA GATE"
+
+
+def test_defender_generic_gadgets_set():
+    assert "BARBED WIRE" in DEFENDER_GENERIC_GADGETS
+    assert "BULLETPROOF CAMERA" in DEFENDER_GENERIC_GADGETS
+    assert "BREACHING ROUND" not in DEFENDER_GENERIC_GADGETS  # attacker-only, sanity check
