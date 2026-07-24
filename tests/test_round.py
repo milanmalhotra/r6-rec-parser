@@ -492,64 +492,149 @@ def test_loadouts_gadgets_match_known_values_real_file():
         assert ("REINFORCEMENT" in gadgets) == reinforcement, f"{username} reinforcement"
 
 
-def test_derive_loadout_attribution_pairs_by_order():
+def test_derive_loadout_attribution_matches_by_gadget_gid_not_position():
+    # Reproduces the actual bug shape (issue #18): st.combat.loadouts is in
+    # a DIFFERENT order than st.header.players. The old positional zip()
+    # would swap alice/bob; gid-based matching must not.
+    from recparser.operator_gadget_ids import OPERATOR_GADGET_IDS
+    from recparser.ids import OPERATORS
+    aruni_id = next(oid for oid, name in OPERATORS.items() if name == "Aruni")
+    ash_id = next(oid for oid, name in OPERATORS.items() if name == "Ash")
+    aruni_gid = OPERATOR_GADGET_IDS[aruni_id]
+    ash_gid = OPERATOR_GADGET_IDS[ash_id]
+
     st = _state()
     st.header.players = [
-        HeaderPlayer(username="alice", operator=10),
-        HeaderPlayer(username="bob", operator=20),
+        HeaderPlayer(username="alice", operator=aruni_id),
+        HeaderPlayer(username="bob", operator=ash_id),
+    ]
+    # Deliberately OUT OF ORDER vs. header.players - bob's (Ash's) block
+    # appears first in stream order.
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="R4-C", operator_gadget_gid=ash_gid),
+        Loadout(primary_weapon="Mk 14 EBR", operator_gadget_gid=aruni_gid),
+    ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=True, errors=errors)
+    by_username = {lo.username: lo for lo in st.combat.loadouts}
+    assert by_username["alice"].primary_weapon == "Mk 14 EBR"
+    assert by_username["bob"].primary_weapon == "R4-C"
+    assert errors == []
+
+
+def test_derive_loadout_attribution_single_leftover_elimination():
+    # carol's operator isn't in OPERATOR_GADGET_IDS (use an id guaranteed
+    # absent) - but she's the only unresolved player against the only
+    # unresolved block, so elimination safely assigns her.
+    from recparser.operator_gadget_ids import OPERATOR_GADGET_IDS
+    UNKNOWN_OP_ID = max(OPERATOR_GADGET_IDS) + 999  # guaranteed not in the table
+    st = _state()
+    st.header.players = [HeaderPlayer(username="carol", operator=UNKNOWN_OP_ID)]
+    st.combat = CombatState(loadouts=[Loadout(primary_weapon="MP7")])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=True, errors=errors)
+    assert st.combat.loadouts[0].username == "carol"
+    assert errors == []
+
+
+def test_derive_loadout_attribution_sentry_striker_by_generic_gadget():
+    from recparser.operator_gadget_ids import SENTRY_ID, STRIKER_ID
+    st = _state()
+    st.header.teams[1].role = "Defense"
+    st.header.teams[0].role = "Attack"
+    st.header.players = [
+        HeaderPlayer(username="dave", operator=SENTRY_ID, team_index=1),
+        HeaderPlayer(username="erin", operator=STRIKER_ID, team_index=0),
     ]
     st.combat = CombatState(loadouts=[
-        Loadout(primary_weapon="FMG-9"),
-        Loadout(primary_weapon="R4-C"),
+        Loadout(primary_weapon="P90", secondary_gadget="FRAG GRENADE"),   # attacker pool -> erin/Striker
+        Loadout(primary_weapon="AUG A3", secondary_gadget="BARBED WIRE"),  # defender pool -> dave/Sentry
     ])
-    derive_loadout_attribution(st)
-    assert [(lo.username, lo.operator) for lo in st.combat.loadouts] == [
-        ("alice", 10), ("bob", 20),
-    ]
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=True, errors=errors)
+    by_username = {lo.username: lo for lo in st.combat.loadouts}
+    assert by_username["dave"].primary_weapon == "AUG A3"
+    assert by_username["erin"].primary_weapon == "P90"
+    assert errors == []
 
 
-def test_derive_loadout_attribution_raises_on_count_mismatch():
+def test_derive_loadout_attribution_sentry_striker_team_role_mismatch_fails_loud():
+    # Gadget content clearly disambiguates, but the players' actual team
+    # roles contradict Sentry-must-be-Defense/Striker-must-be-Attack - the
+    # cross-check must reject this rather than trust the gadget signal alone.
+    from recparser.operator_gadget_ids import SENTRY_ID, STRIKER_ID
     st = _state()
-    st.header.players = [HeaderPlayer(username="alice"), HeaderPlayer(username="bob")]
-    st.combat = CombatState(loadouts=[Loadout()])  # only 1, but 2 players
-    try:
-        derive_loadout_attribution(st)
-        assert False, "expected StreamError"
-    except StreamError:
-        pass
-
-
-def _patch_mismatched_loadout_patterns(monkeypatch):
-    # A single fake listener always appends exactly one loadout regardless
-    # of player count, and a fake player-count listener sets 2 players -
-    # guarantees a 1-vs-2 mismatch deterministically, without needing a
-    # real multi-listener byte stream. parse_round still needs a real
-    # container/header, hence the skipif on SAMPLE below.
-    def one_loadout(r, st):
-        st.combat.loadouts.append(Loadout())
-
-    def two_players(r, st):
-        st.header.players = [HeaderPlayer(username="alice"), HeaderPlayer(username="bob")]
-
-    monkeypatch.setattr(round_module, "PATTERNS", [
-        ("setup", bytes.fromhex("2207949bdc"), two_players),
-        ("loadout_spawn", bytes.fromhex("617385fe"), one_loadout),
+    st.header.teams[1].role = "Attack"   # wrong: Sentry's team must be Defense
+    st.header.teams[0].role = "Defense"  # wrong: Striker's team must be Attack
+    st.header.players = [
+        HeaderPlayer(username="dave", operator=SENTRY_ID, team_index=1),
+        HeaderPlayer(username="erin", operator=STRIKER_ID, team_index=0),
+    ]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="P90", secondary_gadget="FRAG GRENADE"),
+        Loadout(primary_weapon="AUG A3", secondary_gadget="BARBED WIRE"),
     ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=False, errors=errors)
+    assert st.combat.loadouts == []
+    assert len(errors) == 2
 
 
-@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
-def test_parse_round_lenient_records_error_and_empties_loadouts_on_mismatch(monkeypatch):
-    _patch_mismatched_loadout_patterns(monkeypatch)
-    d = parse_round(SAMPLE, strict=False)
-    assert d["loadouts"] == []
-    assert any(e["listener"] == "loadout_attribution" for e in d["_errors"])
+def test_derive_loadout_attribution_sentry_striker_signal_conflict_fails_loud():
+    # Both leftover blocks show a defender-generic gadget (or neither does)
+    # - team-role and gadget-content signals can't agree, so this must fail
+    # loud rather than guess.
+    from recparser.operator_gadget_ids import SENTRY_ID, STRIKER_ID
+    st = _state()
+    st.header.teams[1].role = "Defense"
+    st.header.teams[0].role = "Attack"
+    st.header.players = [
+        HeaderPlayer(username="dave", operator=SENTRY_ID, team_index=1),
+        HeaderPlayer(username="erin", operator=STRIKER_ID, team_index=0),
+    ]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="P90", secondary_gadget="BARBED WIRE"),
+        Loadout(primary_weapon="AUG A3", secondary_gadget="BARBED WIRE"),
+    ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=False, errors=errors)
+    assert st.combat.loadouts == []  # neither resolved
+    assert len(errors) == 2
 
 
-@pytest.mark.skipif(not SAMPLE.exists(), reason="real sample replay not present")
-def test_parse_round_strict_raises_on_loadout_count_mismatch(monkeypatch):
-    _patch_mismatched_loadout_patterns(monkeypatch)
+def test_derive_loadout_attribution_lenient_drops_unresolved_keeps_resolved():
+    from recparser.operator_gadget_ids import OPERATOR_GADGET_IDS
+    from recparser.ids import OPERATORS
+    aruni_id = next(oid for oid, name in OPERATORS.items() if name == "Aruni")
+    UNKNOWN_OP_ID = max(OPERATOR_GADGET_IDS) + 999
+    st = _state()
+    st.header.players = [
+        HeaderPlayer(username="alice", operator=aruni_id),
+        HeaderPlayer(username="bob", operator=UNKNOWN_OP_ID),
+        HeaderPlayer(username="carol", operator=UNKNOWN_OP_ID + 1),
+    ]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="Mk 14 EBR",
+                operator_gadget_gid=OPERATOR_GADGET_IDS[aruni_id]),
+        Loadout(primary_weapon="unresolvable-1"),
+        Loadout(primary_weapon="unresolvable-2"),
+    ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=False, errors=errors)
+    assert [lo.username for lo in st.combat.loadouts] == ["alice"]
+    assert len(errors) == 2
+    assert all(e["listener"] == "loadout_attribution" for e in errors)
+
+
+def test_derive_loadout_attribution_strict_raises_on_any_unresolved():
+    from recparser.operator_gadget_ids import OPERATOR_GADGET_IDS
+    UNKNOWN_OP_ID = max(OPERATOR_GADGET_IDS) + 999
+    st = _state()
+    st.header.players = [HeaderPlayer(username="carol", operator=UNKNOWN_OP_ID),
+                         HeaderPlayer(username="dan", operator=UNKNOWN_OP_ID + 1)]
+    st.combat = CombatState(loadouts=[Loadout(), Loadout()])
     try:
-        parse_round(SAMPLE, strict=True)
+        derive_loadout_attribution(st, strict=True, errors=[])
         assert False, "expected StreamError"
     except StreamError:
         pass

@@ -10,6 +10,9 @@ from .events import (
 )
 from .header import player_index_by_username, read_header
 from .hits import read_hits
+from .operator_gadget_ids import (
+    DEFENDER_GENERIC_GADGETS, OPERATOR_GADGET_IDS, SENTRY_ID, STRIKER_ID,
+)
 from .positions import read_positions
 from .shots import read_shots
 from .scan import census, scan
@@ -64,17 +67,87 @@ def derive_round_outcome(st: RoundState) -> None:
         st.header.teams[ti].win_condition = "DefusedBomb"
 
 
-def derive_loadout_attribution(st: RoundState) -> None:
-    loadouts = st.combat.loadouts
+def _try_resolve_sentry_striker(players, teams, unmatched_player_idxs,
+                                unmatched_loadouts) -> bool:
+    """Exactly-two-leftover case (issue #18): Sentry/Striker have no unique
+    gadget, so disambiguate by generic secondary-gadget content cross-checked
+    against team role. Returns True if resolved (mutates the loadouts
+    in-place), False if the signals don't agree - caller must not guess."""
+    ops = {players[i].operator for i in unmatched_player_idxs}
+    if ops != {SENTRY_ID, STRIKER_ID}:
+        return False
+    sentry_idx = next(i for i in unmatched_player_idxs
+                      if players[i].operator == SENTRY_ID)
+    striker_idx = next(i for i in unmatched_player_idxs
+                       if players[i].operator == STRIKER_ID)
+    if teams[players[sentry_idx].team_index].role != "Defense":
+        return False
+    if teams[players[striker_idx].team_index].role != "Attack":
+        return False
+    defender_blocks = [lo for lo in unmatched_loadouts
+                       if lo.secondary_gadget in DEFENDER_GENERIC_GADGETS]
+    attacker_blocks = [lo for lo in unmatched_loadouts if lo not in defender_blocks]
+    if len(defender_blocks) != 1 or len(attacker_blocks) != 1:
+        return False  # both/neither show the signal - can't disambiguate
+    defender_blocks[0].username = players[sentry_idx].username
+    defender_blocks[0].operator = SENTRY_ID
+    attacker_blocks[0].username = players[striker_idx].username
+    attacker_blocks[0].operator = STRIKER_ID
+    return True
+
+
+def derive_loadout_attribution(st: RoundState, strict: bool,
+                               errors: list[dict]) -> None:
+    """Pairs each raw loadout block (recorded in spawn-event stream order,
+    unrelated to st.header.players' order - see issue #18 /
+    docs/research/phase-2-findings.md session 12) with the correct
+    username, using each block's operator-exclusive operator_gadget_gid
+    against the corpus-derived OPERATOR_GADGET_IDS table rather than
+    positional order. A single remaining leftover pair is safely resolved
+    by elimination (mathematically forced, not a guess); an exactly-two
+    leftover Sentry/Striker pair is resolved via generic-gadget content
+    (issue #18). Anything else unresolved is an honest per-player error -
+    strict mode raises on the first one found, lenient mode records one
+    entry per unresolved player and drops that player from the output."""
     players = st.header.players
-    if len(loadouts) != len(players):
-        raise StreamError(
-            f"loadout count mismatch: {len(loadouts)} loadout spawn "
-            f"records for {len(players)} players"
-        )
-    for lo, p in zip(loadouts, players):
-        lo.username = p.username
-        lo.operator = p.operator
+    unmatched_loadouts = list(st.combat.loadouts)
+    unmatched_idxs = list(range(len(players)))
+    resolved: list = []
+
+    for i in list(unmatched_idxs):
+        expected_gid = OPERATOR_GADGET_IDS.get(players[i].operator)
+        if expected_gid is None:
+            continue
+        matches = [lo for lo in unmatched_loadouts
+                  if lo.operator_gadget_gid == expected_gid]
+        if len(matches) != 1:
+            continue  # 0 or >1 candidates - do not guess
+        lo = matches[0]
+        lo.username, lo.operator = players[i].username, players[i].operator
+        resolved.append(lo)
+        unmatched_loadouts.remove(lo)
+        unmatched_idxs.remove(i)
+
+    if len(unmatched_idxs) == 1 and len(unmatched_loadouts) == 1:
+        i, lo = unmatched_idxs[0], unmatched_loadouts[0]
+        lo.username, lo.operator = players[i].username, players[i].operator
+        resolved.append(lo)
+        unmatched_loadouts.clear()
+        unmatched_idxs.clear()
+    elif len(unmatched_idxs) == 2 and len(unmatched_loadouts) == 2:
+        if _try_resolve_sentry_striker(players, st.header.teams, unmatched_idxs, unmatched_loadouts):
+            resolved.extend(unmatched_loadouts)
+            unmatched_loadouts.clear()
+            unmatched_idxs.clear()
+
+    for i in unmatched_idxs:
+        msg = f"could not attribute loadout for {players[i].username!r}"
+        if strict:
+            raise StreamError(msg)
+        errors.append({"listener": "loadout_attribution", "offset": None,
+                       "error": msg})
+
+    st.combat.loadouts = resolved
 
 
 def parse_round(path: str | Path, strict: bool = True,
@@ -136,12 +209,6 @@ def parse_round(path: str | Path, strict: bool = True,
         errors.append({"listener": "positions", "offset": None, "error": str(e)})
         st.positions = []
     derive_round_outcome(st)
-    try:
-        derive_loadout_attribution(st)
-    except StreamError as e:
-        if strict:
-            raise
-        errors.append({"listener": "loadout_attribution", "offset": None, "error": str(e)})
-        st.combat.loadouts = []
+    derive_loadout_attribution(st, strict, errors)
     names = [n for n, _, _ in PATTERNS]
     return round_to_dict(st, census(hits, names, len(stream), sections), errors)
