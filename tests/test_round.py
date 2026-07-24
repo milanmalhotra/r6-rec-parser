@@ -445,16 +445,16 @@ def test_loadouts_match_known_weapons_real_file():
     d = parse_round(SAMPLE, strict=False)  # see test_parse_round_real_file
     by_username = {lo["username"]: lo for lo in d["loadouts"]}
     expected = {
-        "marshmei": ("T-5 SMG", "Q-929"),
-        "Xquiset": ("FMG-9", "Glaive-12"),
-        "refrag..": ("MP7", "5.7 USG"),
-        "Effectss.": ("M590A1", "SMG-12"),
-        "GreasyJam": ("Mk 14 EBR", "PRB92"),
-        "Yuusha_440": ("R4-C", "M45 MEUSOC"),
-        "wiseIdea": ("417", "P9"),
-        "xXnice_NinjaXx": ("R4-C", "MK1 9mm"),
-        "BallCradler": ("PDW9", "PMM"),
-        "WonderWaffles16": ("SC3000K", "5.7 USG"),
+        "marshmei": ("Mk 14 EBR", "PRB92"),
+        "Xquiset": ("R4-C", "M45 MEUSOC"),
+        "refrag..": ("417", "P9"),
+        "Effectss.": ("R4-C", "MK1 9mm"),
+        "GreasyJam": ("PDW9", "PMM"),
+        "Yuusha_440": ("SC3000K", "5.7 USG"),
+        "wiseIdea": ("T-5 SMG", "Q-929"),
+        "xXnice_NinjaXx": ("M590A1", "SMG-12"),
+        "BallCradler": ("MP7", "5.7 USG"),
+        "WonderWaffles16": ("FMG-9", "Glaive-12"),
     }
     assert len(d["loadouts"]) == 10
     for username, (primary, secondary) in expected.items():
@@ -468,20 +468,24 @@ def test_loadouts_match_known_weapons_real_file():
 def test_loadouts_gadgets_match_known_values_real_file():
     d = parse_round(SAMPLE, strict=False)  # see test_parse_round_real_file
     by_username = {lo["username"]: lo for lo in d["loadouts"]}
-    # (operator gadget, secondary gadget, has reinforcement) per r6data's
-    # own gadgets field for this match/round - defenders (first 5) carry
-    # Reinforcement, attackers (last 5) don't.
+    # (operator gadget, secondary gadget, has reinforcement) per the
+    # gadget-identity-verified mapping from
+    # docs/research/phase-2-findings.md session 12 (Border R01). Note the
+    # internal consistency: exactly the 5 DEFENSE-team usernames carry
+    # Reinforcement, the 5 ATTACK-team usernames don't (only defenders can
+    # place reinforcements). r6data's own reference for this round has the
+    # scrambled (pre-issue-#18) attribution and disagrees on purpose.
     expected = {
-        "marshmei": ("GU MINE", "BULLETPROOF CAMERA", True),
-        "Xquiset": ("VIPERSTRIKE MINE (DENARI)", "DEPLOYABLE SHIELD", True),
-        "refrag..": ("F-NATT DREAD MINE", "BULLETPROOF CAMERA", True),
-        "Effectss.": ("GLANCE SMART GLASSES", "NITRO CELL (WARDEN)", True),
-        "GreasyJam": ("SURYA GATE", "BARBED WIRE", True),
-        "Yuusha_440": ("BREACHING ROUND", "SHEET CHARGE", False),
-        "wiseIdea": ("EE-ONE-D", "FRAG GRENADE", False),
-        "xXnice_NinjaXx": ("RAM BU-GI AUTOBREACHER", "SMOKE GRENADE", False),
-        "BallCradler": ("TALON-8 CLEAR SHIELD", "FRAG GRENADE", False),
-        "WonderWaffles16": ("ARGUS LAUNCHER", "HARD BREACH CHARGE", False),
+        "marshmei": ("SURYA GATE", "BARBED WIRE", True),
+        "Xquiset": ("BREACHING ROUND", "SHEET CHARGE", False),
+        "refrag..": ("EE-ONE-D", "FRAG GRENADE", False),
+        "Effectss.": ("RAM BU-GI AUTOBREACHER", "SMOKE GRENADE", False),
+        "GreasyJam": ("TALON-8 CLEAR SHIELD", "FRAG GRENADE", False),
+        "Yuusha_440": ("ARGUS LAUNCHER", "HARD BREACH CHARGE", False),
+        "wiseIdea": ("GU MINE", "BULLETPROOF CAMERA", True),
+        "xXnice_NinjaXx": ("GLANCE SMART GLASSES", "NITRO CELL (WARDEN)", True),
+        "BallCradler": ("F-NATT DREAD MINE", "BULLETPROOF CAMERA", True),
+        "WonderWaffles16": ("VIPERSTRIKE MINE (DENARI)", "DEPLOYABLE SHIELD", True),
     }
     assert len(d["loadouts"]) == 10
     for username, (op_gadget, sec_gadget, reinforcement) in expected.items():

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Loadout attribution fix (issue #18, 2026-07-23)
+
+- `derive_loadout_attribution` no longer pairs loadout blocks to usernames
+  by stream position (`zip(combat.loadouts, header.players)`) - that
+  assumed both lists shared one ordering, which they don't (confirmed
+  scrambled on the majority of the local corpus, and shared with r6data's
+  own reference data - see `docs/research/phase-2-findings.md` session 12).
+  Now matches each block's operator-exclusive `operator_gadget` GameID
+  against a corpus-derived table (`recparser/operator_gadget_ids.py`, 55
+  operators). Sentry/Striker (no unique gadget) resolved via generic-gadget
+  + team-role signal. Anything that doesn't cleanly resolve is an honest
+  per-player error, never a silent guess.
+- Design: `docs/specs/2026-07-23-issue-18-loadout-attribution-fix-design.md`.
+
 ### positions: recover yaw during sprint via b803's tail quaternion (2026-07-22)
 
 `b802` (the yaw-only quaternion record) is silent for the entire duration

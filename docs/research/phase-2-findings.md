@@ -1705,6 +1705,118 @@ Task 4 — see `.superpowers/sdd/task-4-investigation-report.md` through
   mid-round respawn). Fixed by trusting only the first occurrence per owner
   that actually resolves to a preceding player.
 
+### 2026-07-23 — session 12: loadout attribution REOPENED — session 7's "SOLVED" claim disproven, shared bug confirmed in r6data's own reference
+
+User spotted a wrong loadout while eyeballing sample output for Border R01
+(`Match-2026-07-11_19-40-20-14148`): the record labeled `marshmei`/`Aruni`
+showed T-5 SMG/Q-929/GU MINE/BULLETPROOF CAMERA — that's Lesion's real gear,
+not Aruni's. And Aruni's real gear (Mk 14 EBR/PRB92/**SURYA GATE**, Aruni's
+unique gadget) was sitting under `GreasyJam`, labeled `Osa`.
+
+**Root cause, confirmed by instrumenting `parse_round` up to the
+attribution step.** `derive_loadout_attribution()` (`round.py:67-77`) zips
+`st.combat.loadouts` (stream-chronological order of `counter==494`
+loadout-spawn records) against `st.header.players` positionally, assuming
+the two lists share one ordering. They don't: `st.header.players` is two
+different sources concatenated — players already present in the file's
+header block (pre-populated before any stream scan) followed by players
+`read_player` first encounters live during the scan, appended in encounter
+order. `st.combat.loadouts` has no relationship to that split; it's purely
+spawn-event chronological order, which itself clusters into two widely
+separated regions (defenders' prep-phase spawns, then attackers' spawns
+much later after breach).
+
+**Exact permutation for R01**, verified via each operator's real-world
+unique gadget name (unambiguous 1:1 facts, not guesses) cross-referenced
+against `ids.py`'s operator-id table:
+
+| raw loadout index | true operator (by unique gadget) | true header index |
+|---|---|---|
+| 0 | Lesion (`GU MINE`) | 6 |
+| 1 | Denari (`VIPERSTRIKE MINE`) | 9 |
+| 2 | Fenrir (`F-NATT DREAD MINE`) | 8 |
+| 3 | Warden (`GLANCE SMART GLASSES`) | 7 |
+| 4 | Aruni (`SURYA GATE`) | 0 |
+| 5 | Ash (`BREACHING ROUND`) | 1 |
+| 6 | Lion (`EE-ONE-D`) | 2 |
+| 7 | Ram (`RAM BU-GI AUTOBREACHER`) | 3 |
+| 8 | Osa (`TALON-8 CLEAR SHIELD`) | 4 |
+| 9 | Zero (`ARGUS LAUNCHER`) | 5 |
+
+The attack-side half (raw 5-9 → header 1-5) is a trivial constant -4 offset
+— exactly the sub-range that was pre-populated from the header block, whose
+internal order happens to already match spawn order. The defense-side half
+(raw 0-4 → header 6,9,8,7,0) is **not** a formula — no rotation or reversal
+produces it. Whatever orders the header block's array has no reliable
+relationship to real spawn chronology. Re-checked for a robust per-record
+key near each loadout block (`ui_id`/`dissect_id` bytes reused within a
+700-byte window, the same idea session 7 tried and falsified for
+`dissect_id` alone) — still nothing.
+
+**This directly contradicts session 7's "loadout-block player attribution
+SOLVED, fully r6data-free" entry above**, which validated the identical
+positional-zip design at 40/40 (100%) on a 5-match sample. That sample
+apparently never hit a file where the header-block/live-append split
+diverges from spawn order — the invariant was never universal, just
+untested against this failure mode.
+
+**Far more consequential finding: r6data's own stored response has the
+exact same scrambled attribution for this exact match/round** — checked its
+raw reference JSON directly, no parser involved. `eval/reference-r6data/
+a3e58861-.../round-01.json` labels `playerIndex 0` as `operatorName:
+'Aruni'` with `gadgets: ['GU MINE', ...]` (Lesion's gadget) — the identical
+wrong pairing our parser produced. That's why
+`eval/run_eval_r6data.py`'s loadouts section shows 94.97% / 0 unexplained:
+our parser and r6data share the same underlying flaw and validate each
+other instead of catching it. **r6data is not reliable ground truth for
+loadout attribution** (which operator's gear belongs to which username),
+even though it's treated as valid ground truth for phase 2 weapons/loadouts
+per the project's CLAUDE.md — that trust only ever covered weapon/gadget
+*name* resolution, which is a different, unrelated correctness question
+from attribution.
+
+**Confirmed not isolated to R01.** Spot-checked r6data's raw reference data
+(again, no parser involved) across the other 13 matches in the eval corpus
+using a hand-built table of ~50 operators' known unambiguous unique gadget
+names. Found clear swaps recurring in unrelated matches, e.g. in
+`1359d5b2-c24d-46ab-a817-b06d1459763c`: `Fuze` labeled with
+`RCE-RATERO CHARGE` (Flores's gadget, not Fuze's `CLUSTER CHARGE`), and
+`Twitch` labeled with `X-KAIROS` (Hibana's gadget, not Twitch's
+`SHOCK DRONE`). A raw pass over the whole corpus flagged 162/478 checkable
+entries (33.9%) as contradicting the known-gadget table — treat that
+percentage as noisy (some of my table's gadget-name strings are
+approximate/misremembered, producing false positives, e.g. `Echo`/`Kaid`
+looked like contradictions purely from an imprecise expected-string match),
+but the qualitative result is solid: this recurs across multiple
+independent matches, not just the one the user happened to spot.
+
+**Status: reopened, not fixed.** No safe fix landed — the defense-side
+permutation has no known formula, and there's currently no reliable ground
+truth (ours or r6data's) to validate a fix against even if one is found.
+Options for a future session: (a) find an actual per-block player key in
+the byte layout (two prior sessions' worth of `dissect_id`/`ui_id`
+proximity attempts have failed), (b) make `derive_loadout_attribution` fail
+loud (`_errors` entry) instead of silently mis-pairing when the
+header-block/live-append split can't be verified reliable, rather than
+shipping wrong data with a passing eval. Diagnostic scripts used this
+session are scratch-only (not committed): dumped `st.header.players` append
+order vs. raw `combat.loadouts` order, and a `ui_id`/`dissect_id`-window
+proximity search, both against R01; plus a standalone r6data-reference
+self-consistency sweep across the full `eval/reference-r6data/` corpus.
+
+### 2026-07-23 — session 13: issue #18 SHIPPED — operator_gadget-GID matching replaces positional zip
+
+Implemented from session 12's findings. Derivation method and final design:
+`docs/specs/2026-07-23-issue-18-loadout-attribution-fix-design.md`. 55-entry
+corpus-derived `operator -> unique gadget GameID` table
+(`recparser/operator_gadget_ids.py`), zero GID collisions. Real per-round
+noise exists (~34% of even high-confidence table entries mismatch in some
+round) - the algorithm tolerates partial per-round resolution rather than
+forcing a full match, consistent with the project's no-silent-guessing
+contract. Sentry/Striker (Recruit's Y10+ split, no unique gadget) resolved
+via project-owner-specified generic-gadget + team-role signal when exactly
+those two remain unattributed.
+
 Two additional gaps were investigated and found to have no safe fix within
 this decoder's current signal set — accepted as known, tracked limitations
 rather than guessed around:
