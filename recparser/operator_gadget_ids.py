@@ -9,8 +9,13 @@ exclusive to them by Siege's own game design - no two operators share a
 gadget there. This table was built by tallying, across every local match
 (135 usable rounds), which GameID appears in that slot whenever an operator
 is present, keeping only entries where one candidate dominates (>=70% of
-that operator's rounds, beating the runner-up by >=2 occurrences). Zero GID
-collisions among these 56 entries - a strong internal-consistency check.
+that operator's rounds, beating the runner-up by >=2 occurrences). 56
+operator ids cleared that bar with zero GID collisions - a strong
+internal-consistency check - but one of the 56, id 444310693746, is
+r6data's known anonymized "Solid Snake" placeholder (a pre-existing,
+documented gap in recparser/ids.py's OPERATORS table, unrelated to this
+fix) rather than a stable single real operator across matches, so it is
+excluded here. 55 entries below.
 
 Deliberately NOT exhaustive: operators with too little local data to clear
 the confidence bar are left out rather than guessed - recparser/round.py's
@@ -24,7 +29,6 @@ hand.
 OPERATOR_GADGET_IDS: dict[int, int] = {
     104189664390: 263102439738,  # Ace
     104189662071: 348621050630,  # Alibi
-    104189663607: 365494665476,  # Amaru
     104189664704: 282357292860,  # Aruni
     92270642656: 310236830759,  # Ash
     378305069945: 373332376744,  # Azami
@@ -33,7 +37,6 @@ OPERATOR_GADGET_IDS: dict[int, int] = {
     92270642539: 303618727677,  # Blitz
     288200866821: 392233470736,  # Brava
     92270642474: 248730155884,  # Buck
-    92270644215: 310236839723,  # Capitao
     92270642682: 363107682601,  # Castle
     92270644241: 238373640504,  # Caveira
     374667787816: 402828613593,  # Deimos
