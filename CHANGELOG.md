@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### 8 missing map IDs added: FortressY10, PresidentialPlaneY10, CoastlineY10, OregonY10, CalypsoCasino, ThemeParkY10, EmeraldPlainsY10, VillaY10 (Siege-Coach issue #157, 2026-07-30)
+
+- `MAPS` (`recparser/ids.py`) previously fell back to raw `Map(<id>)`
+  placeholders for 8 distinct map IDs seen in real replay data - r6-dissect,
+  our pinned mirror source, has had zero commits since 2025-09-16 and never
+  documented these post-2025 map reworks/additions.
+- Hand-identified from real match round data pulled from Siege-Coach's DB
+  (site names, spawn callouts) cross-referenced against public map-callout
+  sources, since no ground-truth source exists for them otherwise. Added as
+  `MANUAL_MAP_SUPPLEMENT` in `tools/gen_ids.py` (with per-entry evidence
+  comments) rather than hand-edited into the generated `ids.py`, so a future
+  r6-dissect re-pin won't silently drop them.
+
 ### Loadout attribution fix (issue #18, 2026-07-23)
 
 - `derive_loadout_attribution` no longer pairs loadout blocks to usernames

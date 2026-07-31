@@ -11,6 +11,22 @@ def test_known_values_from_real_border_match():
     assert operator_name(92270642604) == "Jager"
 
 
+def test_maps_missing_from_dead_upstream_r6_dissect():
+    """r6-dissect has had zero commits since the pinned e6c2ca8 (2025-09-16),
+    so it never documented these post-2025 map reworks/additions (issue #157,
+    filed in Siege-Coach). Hand-identified from real replay round data (site
+    names, spawns) cross-referenced against public map-callout sources --
+    see MANUAL_MAP_SUPPLEMENT in tools/gen_ids.py for the evidence."""
+    assert map_name(398899676157) == "FortressY10"
+    assert map_name(439976373310) == "PresidentialPlaneY10"
+    assert map_name(436375283234) == "CoastlineY10"
+    assert map_name(434715462383) == "OregonY10"
+    assert map_name(419965653950) == "CalypsoCasino"
+    assert map_name(430788891316) == "ThemeParkY10"
+    assert map_name(441842102525) == "EmeraldPlainsY10"
+    assert map_name(423767322185) == "VillaY10"
+
+
 def test_roles():
     assert role_of(92270642604) == "Defense"   # Jager
     assert role_of(92270642656) == "Attack"    # Ash
