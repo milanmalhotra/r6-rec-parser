@@ -1150,18 +1150,17 @@ def test_calypso_r01_hits_match_footage():
     assert h["shooterUnknownReason"] == "no_kill_anchor"
     assert round(h["damage"], 1) == 42.0
 
-    # Known limitation (GitHub issue #6): a cross-firefight shooter-
-    # attribution leak confidently (and wrongly, per the project owner's own
-    # footage review) names alvaggs. as the shooter here. The real shooter
-    # was KuuipolaniK, in a different location, DBNO'ing YoJansen at
-    # essentially the same moment alvaggs. was trading shots with GodIyWrx
-    # elsewhere. No safe general fix exists using this decoder's only
-    # signal (timing proximity to a kill) - see issue #6 for the full
-    # investigation. Asserted explicitly here (not silently ignored) so any
-    # future change to shooter attribution is forced to consciously address
-    # this known-wrong case rather than let it drift unnoticed.
+    # Fixed (GitHub issue #6, 2026-07-30): the cross-firefight leak that
+    # confidently named alvaggs. as this hit's shooter is gone - fatal-hit
+    # attribution now goes through the killstats bridge (an entity relation
+    # independent of weapon-fire timing), not the timing map that produced
+    # the wrong name. The real shooter was KuuipolaniK, DBNO'ing YoJansen in
+    # a different location - but that specific down never got a KILL_PROP
+    # at all (YoJansen was later revived, so there's genuinely no kill to
+    # anchor from), so the honest result is now "unknown", not a guess.
     h = _find(hits, "YoJansen", 51.791)
-    assert h["shooter"] == "alvaggs."  # known-wrong, see GitHub issue #6
+    assert h["shooter"] is None
+    assert h["shooterUnknownReason"] == "no_kill_anchor"
     assert h["isKill"] is False
 
 
@@ -1229,25 +1228,23 @@ def test_border_r01_hits_match_footage():
     assert len(hits) == 23
 
     kills = [h for h in hits if h["isKill"]]
-    assert len(kills) == 7
+    assert len(kills) == 8
 
     # This round's trusted phase-1 kill-feed (match_feedback, already
-    # 100%-eval-scored) reports 9 real kills, not 7 - the gap is fully
-    # accounted for by two known, distinct limitations (never a silent
-    # drop), per task-4-investigation-report-4.md:
+    # 100%-eval-scored) reports 9 real kills; the remaining gap is fully
+    # accounted for by one known, distinct limitation (never a silent
+    # drop):
     #  - GreasyJam -> wiseIdea (headshot, ~134s): no hp_after=0 record
     #    exists anywhere in the stream for wiseIdea's tracker at all - not a
     #    decode bug, the signal itself is absent (GitHub issue #7).
-    #  - Yuusha_440 -> xXnice_NinjaXx (headshot, t=70.972): the hp_after=0
-    #    row exists and IS present below (in `hits`, just with
-    #    isKill=False), but gets the wrong shooter's name attached
-    #    (BallCradler, not Yuusha_440) - the same cross-firefight
-    #    attribution leak as GitHub issue #6, confirmed a second instance of
-    #    it rather than a new mechanism.
+    # The second known gap here (Yuusha_440 -> xXnice_NinjaXx getting the
+    # wrong shooter's name, BallCradler) is FIXED (GitHub issue #6,
+    # 2026-07-30) - the killstats bridge now resolves this correctly.
     h = _find(hits, "xXnice_NinjaXx", 70.972)
-    assert h["shooter"] == "BallCradler"  # known-wrong, see GitHub issue #6
+    assert h["shooter"] == "Yuusha_440"
     assert h["hpAfter"] == 0.0
-    assert h["isKill"] is False
+    assert h["isKill"] is True
+    assert h["headshot"] is True
 
     # Footage-confirmed by the project owner (2026-07-17): of GreasyJam's 5
     # non-kill hits, 4 (t=134.763/134.658/134.518/94.95) are real gunfire
