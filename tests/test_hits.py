@@ -8,8 +8,8 @@ from recparser.errors import StreamError
 from recparser.events import MatchUpdate
 from recparser.hits import _build_identity_chain, read_hits
 from recparser.proplog import (
-    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, build_killstats_bridge,
-    find_killstats_relations, resolve_kill_shooters,
+    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, attribute_kill_shooter,
+    build_killstats_bridge, find_killstats_relations, resolve_kill_shooters,
 )
 from recparser.round import parse_round
 
@@ -180,6 +180,53 @@ def test_resolve_kill_shooters_drops_anchor_bridge_cant_resolve():
         {"ms": 100000, "shooter": "alice", "victim": "bob", "handle": killstats},
     ]
     assert resolve_kill_shooters(kill_anchors, {}) == []
+
+
+def test_attribute_kill_shooter_matches_victim_within_window():
+    kill_shooters = [{"ms": 99900, "victim": "bob", "shooter": "alice"}]
+    shooter, reason = attribute_kill_shooter(100000, "bob", kill_shooters)
+    assert shooter == "alice"
+    assert reason is None
+
+
+def test_attribute_kill_shooter_outside_window_returns_unknown():
+    # anchor trails the hit by 3000ms (numerically 3000 LOWER, matching this
+    # codebase's countdown clock convention - see ClockTable) - beyond the
+    # +2000ms bridge join window (long DBNO bleedouts fall outside this
+    # deliberately, same as today's NO_KILL_ANCHOR for anchor-less hits).
+    kill_shooters = [{"ms": 97000, "victim": "bob", "shooter": "alice"}]
+    shooter, reason = attribute_kill_shooter(100000, "bob", kill_shooters)
+    assert shooter is None
+    assert reason == NO_KILL_ANCHOR
+
+
+def test_attribute_kill_shooter_excludes_self_hit():
+    kill_shooters = [{"ms": 100000, "victim": "bob", "shooter": "bob"}]
+    shooter, reason = attribute_kill_shooter(100000, "bob", kill_shooters)
+    assert shooter is None
+    assert reason == NO_KILL_ANCHOR
+
+
+def test_attribute_kill_shooter_closest_ms_wins_among_multiple_candidates():
+    kill_shooters = [
+        {"ms": 99000, "victim": "bob", "shooter": "far_candidate"},
+        {"ms": 99950, "victim": "bob", "shooter": "close_candidate"},
+    ]
+    shooter, reason = attribute_kill_shooter(100000, "bob", kill_shooters)
+    assert shooter == "close_candidate"
+
+
+def test_attribute_kill_shooter_no_victim_match_returns_unknown():
+    kill_shooters = [{"ms": 100000, "victim": "someone_else", "shooter": "alice"}]
+    shooter, reason = attribute_kill_shooter(100000, "bob", kill_shooters)
+    assert shooter is None
+    assert reason == NO_KILL_ANCHOR
+
+
+def test_attribute_kill_shooter_none_ms_returns_unknown():
+    shooter, reason = attribute_kill_shooter(None, "bob", [{"ms": 100000, "victim": "bob", "shooter": "alice"}])
+    assert shooter is None
+    assert reason == NO_KILL_ANCHOR
 
 
 def test_identity_chain_uses_nearest_preceding_player_record():

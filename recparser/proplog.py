@@ -148,6 +148,8 @@ KILLSTATS_RELATION_PROP = bytes.fromhex("eb219b38")
 KILL_MS_TOLERANCE = 100
 BURST_GAP_MS = 2500
 KILL_NAME_WINDOW = 1200
+KILL_BRIDGE_MAX_LEAD_MS = 100
+KILL_BRIDGE_MAX_LAG_MS = 2000
 
 NO_GUNFIRE_CORRELATED = "no_gunfire_correlated"
 NO_KILL_ANCHOR = "no_kill_anchor"
@@ -410,5 +412,37 @@ def attribute_shooter(
     # bursts_by_entity's scan order, not a deliberate tie-break rule. Known,
     # accepted imprecision - not silently guessed, just not disambiguated
     # further; a real fix would need a tighter signal than ms-distance alone.
+    candidates.sort(key=lambda c: c[0])
+    return candidates[0][1], None
+
+
+def attribute_kill_shooter(
+    ms: int | None, victim: str | None, kill_shooters: list[dict],
+) -> tuple[str | None, str | None]:
+    """Fatal-hit (hp_after==0) shooter attribution via the killstats bridge
+    (issue #6 fix) - deliberately has NO fallback to attribute_shooter's
+    weapon-timing map. Corpus data (2026-07-30) showed that map is wrong
+    ~15% of the time on the cases where it's checkable against this bridge,
+    so trusting it silently on the ~10% of hits the bridge can't reach
+    isn't justified - an honest NO_KILL_ANCHOR is preferred, matching how
+    issue #4's no-kill-anchor cases already degrade.
+
+    Window is directional: a kill-confirm record trails the terminal hit by
+    0-2s for DBNO downs (numerically LOWER ms, this codebase's clock counts
+    down - see ClockTable), with a small 100ms slack for the anchor landing
+    a tick earlier due to clock-table granularity. Anything outside that,
+    including same-victim anchors from an entirely different round-earlier
+    kill, is excluded rather than guessed at."""
+    if ms is None or victim is None:
+        return None, NO_KILL_ANCHOR
+    candidates = [
+        (abs(ms - a["ms"]), a["shooter"])
+        for a in kill_shooters
+        if a["victim"] == victim
+        and a["shooter"] != victim
+        and -KILL_BRIDGE_MAX_LEAD_MS <= ms - a["ms"] <= KILL_BRIDGE_MAX_LAG_MS
+    ]
+    if not candidates:
+        return None, NO_KILL_ANCHOR
     candidates.sort(key=lambda c: c[0])
     return candidates[0][1], None
