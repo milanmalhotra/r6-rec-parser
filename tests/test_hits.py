@@ -352,14 +352,22 @@ def test_hit_with_gunfire_but_no_kill_anchor():
 
 
 def test_kill_hit_marks_is_kill_and_headshot_from_match_feedback():
+    # WHY this fixture changed (issue #6 fix, Task 5): fatal (hp_after==0)
+    # hits are now attributed via the eb219b38 killstats bridge only, with
+    # no fallback to the weapon/ammo-timing path this stream originally
+    # relied on. The test's actual subject - is_kill/headshot flags derived
+    # from match_feedback once a shooter is named - is unchanged; the stream
+    # just establishes alice as the shooter through the new mechanism
+    # (identity-resolved state entity -> killstats relation -> KILL_PROP
+    # owner) instead of the old one. Helpers used here are defined later in
+    # this file (resolved at call time, not collection time).
     stream = (
-        _init_region()
+        _init_region_with_alice_and_bob()
+        + _killstats_relation_record(ALICE_OWNER, ALICE_KILLSTATS)
         + _clock(BOB_TRACKER, 100000)
-        + _kill_event_record(ALICE_WEAPON)
+        + _kill_event_record(ALICE_KILLSTATS)
         + _shooter_name_record("alice")
         + _victim_name_record("bob")
-        + _clock(BOB_TRACKER, 99950)
-        + _ammo_event_record(ALICE_WEAPON, 1)
         + _clock(BOB_TRACKER, 99900)
         + _hit_event_record(BOB_TRACKER, hp_after=0)
     )
@@ -978,6 +986,76 @@ def test_tracker_ptr_small_offset_does_not_crash():
     assert hits == []
     hits = read_hits(stream, [], strict=True, errors=[])
     assert hits == []
+
+
+# --- New: fatal-hit attribution via killstats bridge (GitHub issue #6 fix) ---
+
+ALICE_KILLSTATS = bytes.fromhex("a11c5000")
+
+
+def test_fatal_hit_shooter_resolved_via_killstats_bridge():
+    # alice is the TRUE shooter of bob's fatal hit, established purely via
+    # the eb219b38 kill-stats bridge (identity-resolved state entity ->
+    # kill-stats entity that owns the KILL_PROP anchoring this kill) - no
+    # weapon/ammo-burst timing correlation is involved for hp_after==0 hits
+    # after this fix.
+    stream = (
+        _init_region_with_alice_and_bob()
+        + _killstats_relation_record(ALICE_OWNER, ALICE_KILLSTATS)
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_KILLSTATS)
+        + _shooter_name_record("alice")
+        + _victim_name_record("bob")
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "bob"
+    assert h.shooter == "alice"
+    assert h.shooter_unknown_reason is None
+
+
+def test_fatal_hit_without_killstats_relation_stays_honest_unknown():
+    # KILL_PROP anchor exists (with a correct, victim-matched feed name) but
+    # no eb219b38 relation links its owner to any identity-resolved player -
+    # per this fix there is no fallback to weapon-timing for fatal hits, so
+    # this must be an honest unknown, not the old feed-name guess.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_KILLSTATS)  # no relation record for this owner at all
+        + _shooter_name_record("alice")
+        + _victim_name_record("bob")
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.victim == "bob"
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == NO_KILL_ANCHOR
+
+
+def test_non_fatal_hit_still_uses_weapon_timing_path_unchanged():
+    # hp_after > 0 (chip damage, no kill) must still go through the
+    # existing attribute_shooter/weapon-timing path - this fix's scope is
+    # fatal hits only (out of scope: non-fatal hits, per the design doc).
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 5)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=65, frac_after=0.65, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.hp_after == 65.0
+    assert h.shooter == "alice"  # via the unchanged weapon-timing path, not the bridge
 
 
 # --- Integration tests: 3 real footage-verified matches (Task 4) ---

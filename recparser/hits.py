@@ -14,10 +14,11 @@ from dataclasses import dataclass
 from .errors import StreamError
 from .events import MatchUpdate
 from .proplog import (
-    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, ClockTable, attribute_shooter,
-    build_weapon_shooter_map, extract_ammo_bursts, extract_kill_anchors,
-    find_all, format_time, full_form_handle, is_continuation_form,
-    read_length_prefixed_string, read_typed_value,
+    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, ClockTable, attribute_kill_shooter,
+    attribute_shooter, build_killstats_bridge, build_weapon_shooter_map,
+    extract_ammo_bursts, extract_kill_anchors, find_all, find_killstats_relations,
+    format_time, full_form_handle, is_continuation_form, read_length_prefixed_string,
+    read_typed_value, resolve_kill_shooters,
 )
 
 HIT_PROP = bytes.fromhex("252676c9")
@@ -253,6 +254,11 @@ def read_hits(
     raw_hits = _extract_hit_events(stream, clock, strict, errors)
     bursts_by_entity = extract_ammo_bursts(stream, clock, strict, errors, "hits")
     weapon_to_shooter = build_weapon_shooter_map(kill_anchors, bursts_by_entity)
+    killstats_relations = find_killstats_relations(stream)
+    killstats_bridge = build_killstats_bridge(
+        identity.state_entity_to_username, killstats_relations,
+    )
+    kill_shooters = resolve_kill_shooters(kill_anchors, killstats_bridge)
     kill_pairs = {(u.username, u.target) for u in match_feedback if u.type == "Kill"}
     headshot_by_pair = {
         (u.username, u.target): bool(u.headshot)
@@ -276,7 +282,13 @@ def read_hits(
             raw.frac_before * max_hp if (raw.frac_before is not None and max_hp) else None
         )
         damage = (hp_before - raw.hp_after) if hp_before is not None else None
-        shooter, reason = attribute_shooter(raw.ms, victim, bursts_by_entity, weapon_to_shooter)
+        if raw.hp_after == 0:
+            # Fatal hit: bridge-only attribution (issue #6 fix), never the
+            # weapon-timing path below - see attribute_kill_shooter's
+            # docstring for why there's no fallback.
+            shooter, reason = attribute_kill_shooter(raw.ms, victim, kill_shooters)
+        else:
+            shooter, reason = attribute_shooter(raw.ms, victim, bursts_by_entity, weapon_to_shooter)
         pair = (shooter, victim)
         is_kill = raw.hp_after == 0 and shooter is not None and pair in kill_pairs
         headshot = headshot_by_pair.get(pair, False) if is_kill else False
