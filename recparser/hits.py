@@ -53,7 +53,13 @@ class _RawHit:
     frac_before: float | None
 
 
-def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
+@dataclass
+class IdentityChain:
+    tracker_to_username: dict[bytes, str]
+    state_entity_to_username: dict[bytes, str]
+
+
+def _build_identity_chain(stream: bytes) -> IdentityChain:
     """Structural scan with no per-item strict/errors plumbing of its own
     (unlike the hit/ammo event loops below). A malformed candidate here
     (player record, uuid record, or tracker-pointer record) is treated as
@@ -133,6 +139,7 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         ptrs.append((owner, stream[i + 4:i + 8]))
 
     tracker_to_username: dict[bytes, str] = {}
+    state_entity_to_username: dict[bytes, str] = {}
     resolved_owners: set[bytes] = set()
     for uoff, owner in uuid_owners:
         # Only the FIRST uuid record per owner (state-entity) handle that
@@ -166,10 +173,11 @@ def _build_identity_chain(stream: bytes) -> dict[bytes, str]:
         if preceding is None:
             continue
         resolved_owners.add(owner)
+        state_entity_to_username[owner] = preceding
         for o, target in ptrs:
             if o == owner:
                 tracker_to_username[target] = preceding
-    return tracker_to_username
+    return IdentityChain(tracker_to_username, state_entity_to_username)
 
 
 def _extract_hit_events(
@@ -239,7 +247,8 @@ def read_hits(
     stream: bytes, match_feedback: list[MatchUpdate], strict: bool, errors: list[dict],
 ) -> list[Hit]:
     clock = ClockTable(stream)
-    tracker_to_username = _build_identity_chain(stream)
+    identity = _build_identity_chain(stream)
+    tracker_to_username = identity.tracker_to_username
     kill_anchors = extract_kill_anchors(stream, clock)
     raw_hits = _extract_hit_events(stream, clock, strict, errors)
     bursts_by_entity = extract_ammo_bursts(stream, clock, strict, errors, "hits")

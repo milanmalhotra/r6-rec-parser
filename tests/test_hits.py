@@ -6,7 +6,9 @@ import pytest
 
 from recparser.errors import StreamError
 from recparser.events import MatchUpdate
-from recparser.hits import NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, read_hits
+from recparser.hits import (
+    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, _build_identity_chain, read_hits,
+)
 from recparser.round import parse_round
 
 CLOCK_PROP = bytes.fromhex("1837466c")
@@ -97,6 +99,13 @@ def _init_region(names=("alice", "bob")) -> bytes:
         + _uuid_record(BOB_OWNER, BOB_UUID)
         + _tracker_ptr_record(BOB_OWNER, BOB_TRACKER)
     )
+
+
+def test_build_identity_chain_also_resolves_state_entity_to_username():
+    stream = _init_region()
+    identity = _build_identity_chain(stream)
+    assert identity.state_entity_to_username == {BOB_OWNER: "bob"}
+    assert identity.tracker_to_username == {BOB_TRACKER: "bob"}
 
 
 def test_identity_chain_uses_nearest_preceding_player_record():
