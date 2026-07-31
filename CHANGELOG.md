@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Cross-firefight shooter-attribution fix (issue #6, 2026-07-30)
+
+- Fatal-hit (`hp_after == 0`) shooter attribution in `recparser/hits.py`
+  no longer leaks the wrong shooter's name across simultaneous, separate
+  firefights. Previously the only signal was millisecond-proximity between
+  a weapon's ammo-fire events and a kill anchor, which could pick an
+  unrelated bystander's weapon over the true killer's. Now resolved via a
+  real entity relation (`eb219b38`) bridging a kill-confirm record's owner
+  entity to the shooter's identity-resolved player state - independent of
+  weapon-fire timing entirely. Corpus-validated (183 rounds, 988 hp0 hits):
+  89.7% coverage, bridge answers agree with the kill-feed's own recorded
+  shooter name 97.2% of the time on checkable anchors, 0 kill-stats
+  entities ever claimed by two different real shooters. Both
+  footage-verified known-bad cases fixed: Border R01 now resolves correctly
+  to `Yuusha_440`; Calypso R01 now honestly returns `no_kill_anchor` instead
+  of a confidently-wrong name. No fallback to the old timing map for fatal
+  hits - the old map is measurably wrong ~15% of the time on the cases
+  where it's checkable against this bridge, so trusting it silently on the
+  unbridgeable ~10% wasn't justified. Non-fatal (chip-damage) hits and
+  `shots[]`'s own separate `build_weapon_shooter_map` usage are unchanged -
+  out of scope for this fix (`shots[]`'s manifestation of this bug, e.g.
+  `tests/test_shots.py::test_border_r01_cross_firefight_leak_inflates_shooter_total`,
+  remains open).
+- Design: `docs/specs/2026-07-30-issue-6-shooter-attribution-fix-design.md`.
+  Four prior candidate fixes (timing thresholds, position-distance gate,
+  two other entity-relation leads) were corpus-tested and rejected before
+  this lead was found - see GitHub issue #6 comment history.
+
 ### 8 missing map IDs added: FortressY10, PresidentialPlaneY10, CoastlineY10, OregonY10, CalypsoCasino, ThemeParkY10, EmeraldPlainsY10, VillaY10 (Siege-Coach issue #157, 2026-07-30)
 
 - `MAPS` (`recparser/ids.py`) previously fell back to raw `Map(<id>)`
