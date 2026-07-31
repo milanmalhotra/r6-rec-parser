@@ -6,10 +6,20 @@ attribution path, to confirm coverage/stability don't regress from the
 design's validated numbers. This script prints whole-corpus coverage
 (resolved / all hp0 hits) - compare against the design's whole-corpus
 expectation of ~858/988 (86.8%); the actual observed result at ship time
-(2026-07-30) was 853/988 (86.3%). Do NOT compare against the design doc's
+(2026-07-30) was 853/988 (86.3%). The 5-hit gap has not been root-caused;
+most plausibly the shipped [-100ms, +2000ms] window or self-exclusion logic
+differs slightly from the design's validation prototype, which used ad-hoc
+diagnostic scripts rather than this shipped code. Do NOT compare against the design doc's
 headline 89.7% - that figure is 810/903, a different denominator (only the
 hits the pre-fix timing code could attribute). The design also validated
 0 kill-stats entities ever claimed by two different real shooters.
+
+Deliberate limitation: this script re-checks only *coverage* (the fraction
+of hp0 hits the bridge resolves), not the design's other two validated
+properties - agreement with the kill-feed name, and kill-stats-entity
+stability - because those aren't computable from parse_round's public
+output without internal instrumentation the design's original ad-hoc
+validation scripts had and this merge-gate check doesn't reproduce.
 
 Usage: venv\\Scripts\\python tools\\research\\issue6_corpus_check.py
 """

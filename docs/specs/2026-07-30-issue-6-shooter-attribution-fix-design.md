@@ -2,7 +2,7 @@
 
 Date: 2026-07-30
 Branch: `issue-6-killstats-bridge`
-Status: approved, pending implementation plan
+Status: implemented (all 7 tasks complete, final review passed 2026-07-30)
 
 ## Scope
 

@@ -242,7 +242,12 @@ def resolve_kill_shooters(
     the time on joined anchors, with the bridge independently correct on
     the disagreements. An anchor whose owner handle isn't in the bridge is
     dropped entirely (not kept with the old feed name) - callers must treat
-    a dropped anchor the same as no anchor at all."""
+    a dropped anchor the same as no anchor at all.
+
+    Deliberate: on DBNO kills the bridge credits the *downer*, not the
+    finisher named in the kill feed (footage-confirmed, Calypso R02) - so
+    the ~6 corpus cases where the bridge disagrees with the feed's displayed
+    name are correct behavior, not a bug to fix."""
     resolved = []
     for anchor in kill_anchors:
         shooter = killstats_bridge.get(anchor["handle"])
