@@ -3,8 +3,13 @@
 pytest test - the local .rec corpus isn't available in CI. Run manually
 before merging any future change that touches recparser/hits.py's fatal-hit
 attribution path, to confirm coverage/stability don't regress from the
-design's validated numbers (810/903 hits resolved, 0 kill-stats entities
-ever claimed by two different real shooters).
+design's validated numbers. This script prints whole-corpus coverage
+(resolved / all hp0 hits) - compare against the design's whole-corpus
+expectation of ~858/988 (86.8%); the actual observed result at ship time
+(2026-07-30) was 853/988 (86.3%). Do NOT compare against the design doc's
+headline 89.7% - that figure is 810/903, a different denominator (only the
+hits the pre-fix timing code could attribute). The design also validated
+0 kill-stats entities ever claimed by two different real shooters.
 
 Usage: venv\\Scripts\\python tools\\research\\issue6_corpus_check.py
 """
@@ -20,7 +25,6 @@ def main():
     roots = json.loads(ROOTS_CONFIG.read_text())["roots"]
     total_hp0 = 0
     resolved = 0
-    shooter_to_killstats_owner: dict[str, set] = {}
     for root in roots:
         root_path = Path(root)
         if not root_path.exists():

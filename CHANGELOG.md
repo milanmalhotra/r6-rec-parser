@@ -12,7 +12,9 @@
   real entity relation (`eb219b38`) bridging a kill-confirm record's owner
   entity to the shooter's identity-resolved player state - independent of
   weapon-fire timing entirely. Corpus-validated (183 rounds, 988 hp0 hits):
-  89.7% coverage, bridge answers agree with the kill-feed's own recorded
+  the bridge covers 89.7% of the hits the old code could attribute (810/903)
+  plus 48 the old code returned `None` for - ~86.8% of all 988 hp0 hits
+  corpus-wide - and bridge answers agree with the kill-feed's own recorded
   shooter name 97.2% of the time on checkable anchors, 0 kill-stats
   entities ever claimed by two different real shooters. Both
   footage-verified known-bad cases fixed: Border R01 now resolves correctly
