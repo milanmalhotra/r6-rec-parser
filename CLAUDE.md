@@ -52,6 +52,9 @@ run completes. Every version ends with a measured eval score — no exceptions.
 - **Never commit without asking**, except on feature branches during
   subagent-driven plan execution (standing exception carried over from Siege Coach).
 - Subagent model floor: sonnet — never haiku, even for mechanical tasks.
+- **Confirm issue ownership before starting.** Issues span this repo and the sibling
+  `Siege-Coach` repo. If an issue belongs to the other repo, say so and stop instead
+  of investigating in the wrong tree.
 
 ## How the user wants to work
 
