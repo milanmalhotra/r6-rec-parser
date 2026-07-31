@@ -6,8 +6,10 @@ import pytest
 
 from recparser.errors import StreamError
 from recparser.events import MatchUpdate
-from recparser.hits import (
-    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, _build_identity_chain, read_hits,
+from recparser.hits import _build_identity_chain, read_hits
+from recparser.proplog import (
+    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, build_killstats_bridge,
+    find_killstats_relations,
 )
 from recparser.round import parse_round
 
@@ -84,6 +86,16 @@ def _ammo_event_record(weapon: bytes, mag: int) -> bytes:
     return _full_form(weapon, AMMO_PROP, 0x04, mag.to_bytes(4, "little"))
 
 
+KILLSTATS_RELATION_PROP = bytes.fromhex("eb219b38")
+
+
+def _killstats_relation_record(state_handle: bytes, killstats_handle: bytes) -> bytes:
+    return (
+        b"\x1b" + state_handle + b"\x00\x00\x00\x00"
+        + KILLSTATS_RELATION_PROP + killstats_handle + b"\x00\x00\x00\x00"
+    )
+
+
 BOB_UUID = "11111111-1111-1111-1111-111111111111"
 BOB_OWNER = bytes.fromhex("b0b00001")
 BOB_TRACKER = bytes.fromhex("b0b0beef")
@@ -106,6 +118,51 @@ def test_build_identity_chain_also_resolves_state_entity_to_username():
     identity = _build_identity_chain(stream)
     assert identity.state_entity_to_username == {BOB_OWNER: "bob"}
     assert identity.tracker_to_username == {BOB_TRACKER: "bob"}
+
+
+# --- New: killstats bridge (GitHub issue #6 fix) ---
+# Each identity-resolved player's state entity carries a "1b <state:4>
+# 00000000 eb219b38 <killstats:4> 00000000" relation to a per-shooter
+# kill-stats entity - the entity that owns their KILL_PROP records. This is
+# an independent, structural shooter signal (no weapon-fire timing
+# involved), corpus-validated 2026-07-30 - see
+# docs/specs/2026-07-30-issue-6-shooter-attribution-fix-design.md.
+
+def test_find_killstats_relations_extracts_state_to_killstats_pairs():
+    state = bytes.fromhex("11112222")
+    killstats = bytes.fromhex("33334444")
+    stream = b"\x00" * 20 + _killstats_relation_record(state, killstats)
+    assert find_killstats_relations(stream) == [(state, killstats)]
+
+
+def test_find_killstats_relations_skips_bad_zero_padding():
+    state = bytes.fromhex("11112222")
+    killstats = bytes.fromhex("33334444")
+    rec = bytearray(_killstats_relation_record(state, killstats))
+    rec[8] = 0xFF  # corrupts the zero-padding immediately before the prop hash
+    stream = b"\x00" * 20 + bytes(rec)
+    assert find_killstats_relations(stream) == []
+
+
+def test_find_killstats_relations_skips_when_too_close_to_start():
+    state = bytes.fromhex("11112222")
+    killstats = bytes.fromhex("33334444")
+    stream = _killstats_relation_record(state, killstats)[1:]  # no room for the 8 leading bytes
+    assert find_killstats_relations(stream) == []
+
+
+def test_build_killstats_bridge_resolves_via_identity():
+    state = bytes.fromhex("11112222")
+    killstats = bytes.fromhex("33334444")
+    bridge = build_killstats_bridge({state: "alice"}, [(state, killstats)])
+    assert bridge == {killstats: "alice"}
+
+
+def test_build_killstats_bridge_skips_unresolvable_state_entity():
+    state = bytes.fromhex("11112222")
+    killstats = bytes.fromhex("33334444")
+    bridge = build_killstats_bridge({}, [(state, killstats)])
+    assert bridge == {}
 
 
 def test_identity_chain_uses_nearest_preceding_player_record():

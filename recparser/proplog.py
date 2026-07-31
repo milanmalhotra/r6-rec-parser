@@ -143,6 +143,7 @@ KILL_PROP = bytes.fromhex("1cd2b19d")
 AMMO_PROP = bytes.fromhex("77ca96de")
 SHOOTER_NAME_PROP = bytes.fromhex("d9133cba")
 VICTIM_NAME_PROP = bytes.fromhex("ac190f70")
+KILLSTATS_RELATION_PROP = bytes.fromhex("eb219b38")
 
 KILL_MS_TOLERANCE = 100
 BURST_GAP_MS = 2500
@@ -227,6 +228,50 @@ def extract_kill_anchors(stream: bytes, clock: ClockTable) -> list[dict]:
         if shooter and victim and ms is not None:
             anchors.append({"ms": ms, "shooter": shooter, "victim": victim})
     return anchors
+
+
+def find_killstats_relations(stream: bytes) -> list[tuple[bytes, bytes]]:
+    """Each '1b <state-handle:4> 00000000 eb219b38 <killstats-handle:4>
+    00000000' relation bridges a player's identity-resolved state entity
+    (the same handle _build_identity_chain resolves to a username) to their
+    per-shooter kill-stats entity - the entity that owns their KILL_PROP
+    records (issue #6 fix). Same 1b-form record family as the rejected
+    a57aaa29 lead investigated for issues #4/#6 (2026-07-20) - marker-byte
+    handling mirrors _build_identity_chain's TRACKER_PTR_PROP loop, which
+    established that this record family's marker byte isn't reliably 0x23
+    like a full_form_handle record."""
+    relations = []
+    for i in find_all(stream, KILLSTATS_RELATION_PROP):
+        # i - 9 is the marker byte: its value goes unchecked (see docstring)
+        # but a genuine record still needs room for it ahead of the handle
+        # and zero padding, so a prop hash any closer to the start of the
+        # stream can't be a real relation.
+        if i < 9 or stream[i - 4:i] != b"\x00\x00\x00\x00":
+            continue
+        if i + 8 > len(stream):
+            continue
+        state_handle = stream[i - 8:i - 4]
+        killstats_handle = stream[i + 4:i + 8]
+        relations.append((state_handle, killstats_handle))
+    return relations
+
+
+def build_killstats_bridge(
+    state_entity_to_username: dict[bytes, str],
+    relations: list[tuple[bytes, bytes]],
+) -> dict[bytes, str]:
+    """Maps each kill-stats entity handle to the real username of the
+    player it belongs to, via the state-entity relation. A relation whose
+    state handle never resolved to a real player (e.g. a non-player entity
+    coincidentally matching the byte pattern) is silently excluded here -
+    not a guess, just absence of a resolvable identity, matching how
+    _build_identity_chain already treats unresolvable owners."""
+    bridge: dict[bytes, str] = {}
+    for state_handle, killstats_handle in relations:
+        username = state_entity_to_username.get(state_handle)
+        if username is not None:
+            bridge[killstats_handle] = username
+    return bridge
 
 
 def extract_ammo_bursts(
