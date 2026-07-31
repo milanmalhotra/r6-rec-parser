@@ -9,7 +9,7 @@ from recparser.events import MatchUpdate
 from recparser.hits import _build_identity_chain, read_hits
 from recparser.proplog import (
     NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, build_killstats_bridge,
-    find_killstats_relations,
+    find_killstats_relations, resolve_kill_shooters,
 )
 from recparser.round import parse_round
 
@@ -163,6 +163,23 @@ def test_build_killstats_bridge_skips_unresolvable_state_entity():
     killstats = bytes.fromhex("33334444")
     bridge = build_killstats_bridge({}, [(state, killstats)])
     assert bridge == {}
+
+
+def test_resolve_kill_shooters_uses_bridge_not_feed_name():
+    killstats = bytes.fromhex("33334444")
+    kill_anchors = [
+        {"ms": 100000, "shooter": "wrong_feed_name", "victim": "bob", "handle": killstats},
+    ]
+    resolved = resolve_kill_shooters(kill_anchors, {killstats: "alice"})
+    assert resolved == [{"ms": 100000, "victim": "bob", "shooter": "alice"}]
+
+
+def test_resolve_kill_shooters_drops_anchor_bridge_cant_resolve():
+    killstats = bytes.fromhex("33334444")
+    kill_anchors = [
+        {"ms": 100000, "shooter": "alice", "victim": "bob", "handle": killstats},
+    ]
+    assert resolve_kill_shooters(kill_anchors, {}) == []
 
 
 def test_identity_chain_uses_nearest_preceding_player_record():
