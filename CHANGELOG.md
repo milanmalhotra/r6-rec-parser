@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Solid Snake operator id resolved + game-side placeholder self-correction (2026-08-04)
+
+- `OPERATORS` (`recparser/ids.py`) previously fell back to
+  `Operator(444310693746)` for this id. Root-caused via direct `.rec`
+  byte-tracing (not a decode bug: the "player" record's structure and
+  offsets are identical to normal, correctly-resolved records) - the
+  `.rec` header itself writes this constant into some Attack-side players'
+  operator field instead of their real pick (confirmed 100% Attack-side,
+  0/16 Defense, across 49 local matches). 12/16 sentinel instances share
+  one stable exclusive-gadget signature (`F2` primary + `SOLITON RADAR
+  MK III`, GameID `433965828034`) - confirmed by the project owner as the
+  real operator Solid Snake, now added via `MANUAL_OPERATOR_SUPPLEMENT` /
+  `MANUAL_ROLE_SUPPLEMENT` in `tools/gen_ids.py` (Attack role). The other
+  4/16 are misfiled real operators (Zofia, Finka, an Osa skin-variant
+  gadget id) - `recparser/round.py`'s `derive_loadout_attribution` now
+  cross-checks a sentinel-flagged leftover loadout's own exclusive-gadget
+  *name* (skin-variant-proof, unlike raw GameID) against every other
+  operator's known gadget name before trusting the sentinel, correcting
+  both the loadout and the header player's operator field when a match is
+  found. `eval/reference-r6data`: 17 of 23 previously-mismatched
+  `operator id 444310693746` entries now match exactly; the remaining 6
+  are a pure naming-format delta (`SolidSnake` vs r6data's spaced `Solid
+  Snake` string) re-triaged as `r6data-bug` in `eval/mismatch-triage.json`.
+  See `recparser/operator_gadget_ids.py`'s `SOLID_SNAKE_PLACEHOLDER_ID`
+  docstring for the full evidence trail.
+
 ### Cross-firefight shooter-attribution fix (issue #6, 2026-07-30)
 
 - Fatal-hit (`hp_after == 0`) shooter attribution in `recparser/hits.py`

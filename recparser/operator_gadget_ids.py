@@ -101,3 +101,22 @@ DEFENDER_GENERIC_GADGETS = frozenset({
     "OBSERVATION BLOCKER", "IMPACT GRENADE", "NITRO CELL",
     "PROXIMITY ALARM",
 })
+
+# 444310693746 ("Solid Snake" - recparser/ids.py's MANUAL_OPERATOR_SUPPLEMENT)
+# is not a decode bug and not one operator's real id - it's a game-side
+# placeholder the .rec header writes into some Attack-side players' operator
+# field instead of their real pick (confirmed by direct byte-tracing: the
+# "player" record's structure and offsets are identical to a normal,
+# correctly-resolved record - same field, genuinely this value in the file).
+# Corpus evidence across 49 local matches, 16 sentinel instances, all
+# Attack-side: 12/16 share one stable exclusive-gadget signature (F2 primary
+# + SOLITON RADAR MK III, GameID 433965828034) - confirmed by the project
+# owner to be the real Solid Snake operator - and the other 4/16 are
+# misfiled real operators (Zofia, Finka, and an Osa skin-variant gadget id)
+# recoverable via their own already-known gadget signatures.
+# NEVER add this id to OPERATOR_GADGET_IDS above - see
+# derive_loadout_attribution's dedicated correction pass instead: it trusts
+# the sentinel only when no other operator's gadget name explains the
+# loadout, so it self-corrects the misfiled cases instead of mislabeling
+# them "Solid Snake" too.
+SOLID_SNAKE_PLACEHOLDER_ID = 444310693746

@@ -5260,25 +5260,9 @@
       "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
       "round": 0,
       "field": "loadouts",
-      "detail": "loadout PinkExpo operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
-      "round": 0,
-      "field": "loadouts",
       "detail": "loadout PinkExpo secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
-      "round": 1,
-      "field": "loadouts",
-      "detail": "loadout PinkExpo operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
@@ -5303,14 +5287,6 @@
       "detail": "loadout happyShark primaryWeapon: ours=None ref=''",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
-      "round": 3,
-      "field": "loadouts",
-      "detail": "loadout Spitting.Cobra operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
@@ -5356,25 +5332,9 @@
       "matchId": "1359d5b2-c24d-46ab-a817-b06d1459763c",
       "round": 5,
       "field": "loadouts",
-      "detail": "loadout Drapsag. operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "1359d5b2-c24d-46ab-a817-b06d1459763c",
-      "round": 5,
-      "field": "loadouts",
       "detail": "loadout Drapsag. secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "1359d5b2-c24d-46ab-a817-b06d1459763c",
-      "round": 7,
-      "field": "loadouts",
-      "detail": "loadout Scopez.qt operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "1359d5b2-c24d-46ab-a817-b06d1459763c",
@@ -5396,25 +5356,9 @@
       "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
       "round": 2,
       "field": "loadouts",
-      "detail": "loadout artisan.. operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
-      "round": 2,
-      "field": "loadouts",
       "detail": "loadout artisan.. secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
-      "round": 3,
-      "field": "loadouts",
-      "detail": "loadout artisan.. operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
@@ -5452,14 +5396,6 @@
       "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
       "round": 4,
       "field": "loadouts",
-      "detail": "loadout AnnieFlankYa13 operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
-      "round": 4,
-      "field": "loadouts",
       "detail": "loadout AnnieFlankYa13 secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
@@ -5471,14 +5407,6 @@
       "detail": "loadout SoIarPro primaryWeapon: ours=None ref=''",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
-      "round": 0,
-      "field": "loadouts",
-      "detail": "loadout GreasyJam operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
@@ -5516,14 +5444,6 @@
       "matchId": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
       "round": 2,
       "field": "loadouts",
-      "detail": "loadout Capt25 operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
-      "round": 2,
-      "field": "loadouts",
       "detail": "loadout Capt25 secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
@@ -5535,14 +5455,6 @@
       "detail": "loadout Schmaly232 secondaryWeapon: ours=None ref='0x63DC6FC00D'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
-      "round": 3,
-      "field": "loadouts",
-      "detail": "loadout Capt25 operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
@@ -5569,22 +5481,6 @@
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
     },
     {
-      "matchId": "4403c0d6-40e1-460c-bb0a-9e6242b94464",
-      "round": 3,
-      "field": "loadouts",
-      "detail": "loadout tydog98 operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
-      "round": 1,
-      "field": "loadouts",
-      "detail": "loadout silashillsilly operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
       "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
       "round": 1,
       "field": "loadouts",
@@ -5599,14 +5495,6 @@
       "detail": "loadout DropzOnTop primaryWeapon: ours=None ref=''",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
-      "round": 3,
-      "field": "loadouts",
-      "detail": "loadout DeadlyPearl operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
@@ -5684,25 +5572,9 @@
       "matchId": "4ff4976e-df24-43c7-9950-efae589fb017",
       "round": 4,
       "field": "loadouts",
-      "detail": "loadout g0ldenIdea operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "4ff4976e-df24-43c7-9950-efae589fb017",
-      "round": 4,
-      "field": "loadouts",
       "detail": "loadout g0ldenIdea secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "4ff4976e-df24-43c7-9950-efae589fb017",
-      "round": 6,
-      "field": "loadouts",
-      "detail": "loadout williy0_0 operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "4ff4976e-df24-43c7-9950-efae589fb017",
@@ -5716,25 +5588,9 @@
       "matchId": "63f88904-fd62-44bf-add4-b4605cdd2413",
       "round": 0,
       "field": "loadouts",
-      "detail": "loadout B3TR.PHTM operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "63f88904-fd62-44bf-add4-b4605cdd2413",
-      "round": 0,
-      "field": "loadouts",
       "detail": "loadout B3TR.PHTM secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "63f88904-fd62-44bf-add4-b4605cdd2413",
-      "round": 1,
-      "field": "loadouts",
-      "detail": "loadout B3TR.PHTM operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "63f88904-fd62-44bf-add4-b4605cdd2413",
@@ -5852,14 +5708,6 @@
       "matchId": "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c",
       "round": 3,
       "field": "loadouts",
-      "detail": "loadout xXnice_NinjaXx operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c",
-      "round": 3,
-      "field": "loadouts",
       "detail": "loadout xXnice_NinjaXx secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
@@ -5892,14 +5740,6 @@
       "matchId": "c25811a6-c660-4c1a-a4ba-53d703a03e6d",
       "round": 0,
       "field": "loadouts",
-      "detail": "loadout alvaggs. operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "c25811a6-c660-4c1a-a4ba-53d703a03e6d",
-      "round": 0,
-      "field": "loadouts",
       "detail": "loadout alvaggs. secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
@@ -5919,14 +5759,6 @@
       "detail": "loadout GodIyWrx primaryWeapon: ours=None ref='0x65DAE478EB'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "da214a10-e06d-4958-a894-730c2f1e8a81",
-      "round": 0,
-      "field": "loadouts",
-      "detail": "loadout ThatDae operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "da214a10-e06d-4958-a894-730c2f1e8a81",
@@ -6036,25 +5868,9 @@
       "matchId": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
       "round": 3,
       "field": "loadouts",
-      "detail": "loadout KiaSoulEnjoyer operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
-      "round": 3,
-      "field": "loadouts",
       "detail": "loadout KiaSoulEnjoyer secondaryWeapon: ours=None ref='0x68A6F1853B'",
       "verdict": "ours-bug",
       "note": "weapon GameID not yet in recparser/weapon_names.py's static table (session 7 post-fix triage)"
-    },
-    {
-      "matchId": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
-      "round": 4,
-      "field": "loadouts",
-      "detail": "loadout KiaSoulEnjoyer operator: ours='Operator(444310693746)' ref='Solid Snake'",
-      "verdict": "ours-bug",
-      "note": "operator id 444310693746 (\"Solid Snake\" per r6data) not yet in recparser/ids.py's OPERATORS table (session 7 post-fix triage)"
     },
     {
       "matchId": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
@@ -7183,6 +6999,54 @@
       "detail": "loadout KiaSoulEnjoyer: ref only",
       "verdict": "ours-bug",
       "note": "loadout block unattributed after the issue #18 fix: this round's operator_gadget GID didn't resolve against the static table (known per-round GID noise); the parser declines to guess and records an honest per-player loadout_attribution error instead (session 13)"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "loadouts",
+      "detail": "loadout PinkExpo operator: ours='SolidSnake' ref='Solid Snake'",
+      "verdict": "r6data-bug",
+      "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
+    },
+    {
+      "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
+      "round": 4,
+      "field": "loadouts",
+      "detail": "loadout AnnieFlankYa13 operator: ours='SolidSnake' ref='Solid Snake'",
+      "verdict": "r6data-bug",
+      "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
+    },
+    {
+      "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
+      "round": 1,
+      "field": "loadouts",
+      "detail": "loadout silashillsilly operator: ours='SolidSnake' ref='Solid Snake'",
+      "verdict": "r6data-bug",
+      "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
+    },
+    {
+      "matchId": "c25811a6-c660-4c1a-a4ba-53d703a03e6d",
+      "round": 0,
+      "field": "loadouts",
+      "detail": "loadout alvaggs. operator: ours='SolidSnake' ref='Solid Snake'",
+      "verdict": "r6data-bug",
+      "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
+    },
+    {
+      "matchId": "da214a10-e06d-4958-a894-730c2f1e8a81",
+      "round": 0,
+      "field": "loadouts",
+      "detail": "loadout ThatDae operator: ours='SolidSnake' ref='Solid Snake'",
+      "verdict": "r6data-bug",
+      "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
+    },
+    {
+      "matchId": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
+      "round": 3,
+      "field": "loadouts",
+      "detail": "loadout KiaSoulEnjoyer operator: ours='SolidSnake' ref='Solid Snake'",
+      "verdict": "r6data-bug",
+      "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
     }
   ]
 }

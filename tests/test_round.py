@@ -541,6 +541,55 @@ def test_derive_loadout_attribution_single_leftover_elimination():
     assert errors == []
 
 
+def test_derive_loadout_attribution_solid_snake_sentinel_corrected_by_gadget_name():
+    # The 444310693746 sentinel is misfiled onto some players who are
+    # actually a different, already-known operator (Zofia/Finka/Osa in the
+    # real corpus - see operator_gadget_ids.py's SOLID_SNAKE_PLACEHOLDER_ID
+    # docstring). Reproduce with Aruni: her exclusive gadget name (SURYA
+    # GATE) must correct both the loadout AND the header player's operator.
+    from recparser.gadget_names import GAMEID_TO_GADGET_NAME
+    from recparser.ids import OPERATORS
+    from recparser.operator_gadget_ids import (
+        OPERATOR_GADGET_IDS, SOLID_SNAKE_PLACEHOLDER_ID,
+    )
+    aruni_id = next(oid for oid, name in OPERATORS.items() if name == "Aruni")
+    aruni_gadget_name = GAMEID_TO_GADGET_NAME[OPERATOR_GADGET_IDS[aruni_id]]
+
+    st = _state()
+    st.header.players = [
+        HeaderPlayer(username="faye", operator=SOLID_SNAKE_PLACEHOLDER_ID),
+    ]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="Mk 14 EBR", operator_gadget=aruni_gadget_name),
+    ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=True, errors=errors)
+    assert st.combat.loadouts[0].username == "faye"
+    assert st.combat.loadouts[0].operator == aruni_id
+    assert st.header.players[0].operator == aruni_id
+    assert errors == []
+
+
+def test_derive_loadout_attribution_solid_snake_sentinel_trusted_when_unmatched():
+    # No other known operator's gadget name explains this loadout - trust
+    # the sentinel as a genuine (if game-mislabeled) Solid Snake pick rather
+    # than guessing.
+    from recparser.operator_gadget_ids import SOLID_SNAKE_PLACEHOLDER_ID
+    st = _state()
+    st.header.players = [
+        HeaderPlayer(username="gwen", operator=SOLID_SNAKE_PLACEHOLDER_ID),
+    ]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="F2", operator_gadget="SOLITON RADAR MK III"),
+    ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=True, errors=errors)
+    assert st.combat.loadouts[0].username == "gwen"
+    assert st.combat.loadouts[0].operator == SOLID_SNAKE_PLACEHOLDER_ID
+    assert st.header.players[0].operator == SOLID_SNAKE_PLACEHOLDER_ID
+    assert errors == []
+
+
 def test_derive_loadout_attribution_sentry_striker_by_generic_gadget():
     from recparser.operator_gadget_ids import SENTRY_ID, STRIKER_ID
     st = _state()
