@@ -16,7 +16,7 @@ python -m recparser <Match-* folder or .rec file> -o out.json
 ```
 
 Pass `--lenient` to record per-record errors instead of failing on the first
-malformed record. Output is versioned JSON (`parserVersion` `0.2.0`).
+malformed record. Output is versioned JSON (`parserVersion` `0.2.1`).
 
 ## Accuracy
 
