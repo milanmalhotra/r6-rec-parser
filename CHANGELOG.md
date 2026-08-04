@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.2.1 — accumulated Phase 2/3 fixes since v0.2.0, incl. Solid Snake operator id (2026-08-04)
+
+`PARSER_VERSION` bump: everything below had already merged to master under
+the `0.2.0` stamp without a version bump (issues #6, #9, #11-16, #18, #157,
+and the map-ID/killstats/loadout-attribution/positions hardening work), so
+consumers gating re-ingest on `parser_version` (e.g. Siege Coach's
+`plan_ingestion()`) never re-pulled any of it. This bump surfaces all of it
+at once - re-ingesting existing matches after this version will change more
+than just operator names (map IDs, kill attribution, loadout attribution are
+all affected by fixes bundled in here too).
+
 ### Solid Snake operator id resolved + game-side placeholder self-correction (2026-08-04)
 
 - `OPERATORS` (`recparser/ids.py`) previously fell back to
