@@ -27,6 +27,19 @@ def test_maps_missing_from_dead_upstream_r6_dissect():
     assert map_name(423767322185) == "VillaY10"
 
 
+def test_operator_missing_from_dead_upstream_r6_dissect():
+    """444310693746 is not in r6-dissect either, and not a normal missing-id
+    gap: the .rec header writes this as a placeholder for certain
+    Attack-side players' real operator (see
+    recparser/operator_gadget_ids.py's SOLID_SNAKE_PLACEHOLDER_ID docstring
+    and derive_loadout_attribution's correction pass for the misfiled
+    cases). This asserts only the name/role fallback when nothing corrects
+    it - see MANUAL_OPERATOR_SUPPLEMENT / MANUAL_ROLE_SUPPLEMENT in
+    tools/gen_ids.py for the evidence."""
+    assert operator_name(444310693746) == "SolidSnake"
+    assert role_of(444310693746) == "Attack"
+
+
 def test_roles():
     assert role_of(92270642604) == "Defense"   # Jager
     assert role_of(92270642656) == "Attack"    # Ash

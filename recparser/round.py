@@ -8,16 +8,28 @@ from .events import (
     RoundState, read_atk_op_swap, read_defuser_timer, read_match_feedback,
     read_player, read_spawn, read_time,
 )
+from .gadget_names import GAMEID_TO_GADGET_NAME
 from .header import player_index_by_username, read_header
 from .hits import read_hits
 from .operator_gadget_ids import (
-    DEFENDER_GENERIC_GADGETS, OPERATOR_GADGET_IDS, SENTRY_ID, STRIKER_ID,
+    DEFENDER_GENERIC_GADGETS, OPERATOR_GADGET_IDS, SENTRY_ID,
+    SOLID_SNAKE_PLACEHOLDER_ID, STRIKER_ID,
 )
 from .positions import read_positions
 from .shots import read_shots
 from .scan import census, scan
 from .serialize import round_to_dict
 from .stream import ByteReader
+
+# gadget display name -> operator id, inverted from OPERATOR_GADGET_IDS.
+# Used only to correct SOLID_SNAKE_PLACEHOLDER_ID misattributions (see that
+# constant's docstring) - matched by NAME rather than raw GameID because
+# cosmetic skin variants change the GameID but not the displayed name.
+_GADGET_NAME_TO_OPERATOR_ID = {
+    GAMEID_TO_GADGET_NAME[gid]: op_id
+    for op_id, gid in OPERATOR_GADGET_IDS.items()
+    if gid in GAMEID_TO_GADGET_NAME
+}
 
 PATTERNS = [
     ("player", bytes.fromhex("2207949bdc"), read_player),
@@ -104,7 +116,11 @@ def derive_loadout_attribution(st: RoundState, strict: bool,
     username, using each block's operator-exclusive operator_gadget_gid
     against the corpus-derived OPERATOR_GADGET_IDS table rather than
     positional order. A single remaining leftover pair is safely resolved
-    by elimination (mathematically forced, not a guess); an exactly-two
+    by elimination (mathematically forced, not a guess) - if that leftover
+    player's header operator is the SOLID_SNAKE_PLACEHOLDER_ID sentinel, the
+    leftover loadout's own gadget name is cross-checked against every other
+    operator's known gadget name first, correcting the misfiled cases before
+    trusting the sentinel (see that constant's docstring). An exactly-two
     leftover Sentry/Striker pair is resolved via generic-gadget content
     (issue #18). Anything else unresolved is an honest per-player error -
     strict mode raises on the first one found, lenient mode records one
@@ -130,6 +146,10 @@ def derive_loadout_attribution(st: RoundState, strict: bool,
 
     if len(unmatched_idxs) == 1 and len(unmatched_loadouts) == 1:
         i, lo = unmatched_idxs[0], unmatched_loadouts[0]
+        if players[i].operator == SOLID_SNAKE_PLACEHOLDER_ID:
+            real_op = _GADGET_NAME_TO_OPERATOR_ID.get(lo.operator_gadget)
+            if real_op is not None:
+                players[i].operator = real_op
         lo.username, lo.operator = players[i].username, players[i].operator
         resolved.append(lo)
         unmatched_loadouts.clear()
