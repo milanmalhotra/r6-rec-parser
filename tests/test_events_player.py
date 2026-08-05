@@ -16,12 +16,13 @@ def u64(v):
 
 
 def player_bytes(username, op, dissect_id=b"\xaa\xbb\xcc\xdd", spawn="Spawn A",
-                 ui_id=777, profile="prof-1"):
+                 ui_id=777, profile="prof-1", handle=b"\x11\x22\x33\x44"):
     return (s(username)
             + b"\x40\xf2\x15\x04" + b"\x00" * 8 + b"\x00"   # swap indicator + skip8 + not-0x9D
             + u64(op)
             + b"\x22"                                        # valid-player byte
             + b"\x33\xd8\x3d\x4f\x23" + dissect_id           # id indicator + 4-byte id
+            + b"\x85\x4c\x3b\x1e" + b"\x01\x00\x23" + handle  # handle marker + flags/tag + 4-byte handle
             + b"\xaf\x98\x99\xca" + s(spawn)                 # spawn indicator + spawn
             + b"\x38\xdf\xee\x88" + b"\x00" * 13 + u64(ui_id)  # Y9S3+ uiID
             + b"\x8a\x50\x9b\xd0" + s(profile)               # profile id indicator
@@ -34,12 +35,19 @@ def _state():
     return RoundState(header=h)
 
 
+def swap_bytes(op, handle, mystery=0, tag=0x23):
+    return (u64(op)
+            + b"\xda\x69\x14\xd5" + u64(mystery)  # swap handle marker + unknown field
+            + bytes([tag]) + handle + b"\x00" * 4  # tag byte + 4-byte handle + zero pad
+            + b"pad")
+
+
 def test_read_player_appends_new_player():
     st = _state()
     read_player(ByteReader(player_bytes("alice", ASH)), st)
     (p,) = st.header.players
-    assert (p.username, p.operator, p.dissect_id, p.ui_id, p.profile_id, p.id) == (
-        "alice", ASH, b"\xaa\xbb\xcc\xdd", 777, "prof-1", 4242)
+    assert (p.username, p.operator, p.dissect_id, p.ui_id, p.profile_id, p.id, p.handle) == (
+        "alice", ASH, b"\xaa\xbb\xcc\xdd", 777, "prof-1", 4242, b"\x11\x22\x33\x44")
     assert p.team_index == 0
     assert st.players_read == 1
 
@@ -99,11 +107,44 @@ def test_derive_team_roles_drops_operator_zero_players():
     assert [p.username for p in h.players] == ["jag"]
 
 
-def test_atk_op_swap_by_ui_id():
+def test_atk_op_swap_by_handle():
     st = _state()
-    st.header.players.append(HeaderPlayer(username="alice", operator=ASH, ui_id=777))
-    data = u64(JAGER) + b"\x00" * 402 + u64(777) + b"pad"
+    st.header.players.append(HeaderPlayer(username="alice", operator=ASH, handle=b"\xaa\xaa\xaa\xaa"))
+    data = swap_bytes(JAGER, handle=b"\xaa\xaa\xaa\xaa")
     read_atk_op_swap(ByteReader(data), st)
     assert st.header.players[0].operator == JAGER
     (u,) = st.match_feedback
     assert (u.type, u.username, u.operator) == ("OperatorSwap", "alice", JAGER)
+
+
+def test_atk_op_swap_ignores_false_positive_signature_match():
+    # Real replays contain byte sequences that coincidentally match the 5-byte
+    # atk_op_swap signature without being a real swap event - op decodes as 0
+    # in that case (same "empty slot" signal _read_player_inner already
+    # guards on) and there's no real marker/handle to find nearby, so seeking
+    # for one would run off the end of the stream. Must no-op instead.
+    st = _state()
+    st.header.players.append(HeaderPlayer(username="alice", operator=ASH, handle=b"\xaa\xaa\xaa\xaa"))
+    data = u64(0) + b"garbage that is not a real swap event at all, no marker in here"
+    read_atk_op_swap(ByteReader(data), st)
+    assert st.header.players[0].operator == ASH
+    assert st.match_feedback == []
+
+
+def test_atk_op_swap_ignores_shared_ui_id_and_uses_handle():
+    # Regression for the real bug (verified against controlled test recordings):
+    # ui_id is frequently identical across every player in a round (a shared
+    # placeholder, not a real per-player value), so matching on it applies a
+    # swap to whichever player happens to be first in the list. handle is the
+    # field that's actually unique per player.
+    st = _state()
+    st.header.players.append(HeaderPlayer(
+        username="alice", operator=ASH, ui_id=370549116822, handle=b"\xaa\xaa\xaa\xaa"))
+    st.header.players.append(HeaderPlayer(
+        username="bob", operator=JAGER, ui_id=370549116822, handle=b"\xbb\xbb\xbb\xbb"))
+    data = swap_bytes(ASH, handle=b"\xbb\xbb\xbb\xbb")  # bob swaps to Ash
+    read_atk_op_swap(ByteReader(data), st)
+    assert st.header.players[0].operator == ASH    # alice untouched
+    assert st.header.players[1].operator == ASH    # bob updated
+    (u,) = st.match_feedback
+    assert (u.type, u.username, u.operator) == ("OperatorSwap", "bob", ASH)

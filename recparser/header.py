@@ -42,6 +42,7 @@ class HeaderPlayer:
     spawn: str = ""
     dissect_id: bytes = b""
     ui_id: int = 0
+    handle: bytes = b""
 
 
 @dataclass

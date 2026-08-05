@@ -134,6 +134,10 @@ SPAWN_INDICATOR = bytes.fromhex("af9899ca")
 PROFILE_ID_INDICATOR = bytes.fromhex("8a509bd0")
 UI_ID_INDICATOR = bytes.fromhex("38dfee88")
 PLAYER_SWAP_INDICATOR = bytes.fromhex("40f21504")
+# Per-player entity handle, absent from upstream r6-dissect - see
+# read_atk_op_swap's docstring for why this exists.
+HANDLE_MARKER = bytes.fromhex("854c3b1e")
+SWAP_HANDLE_MARKER = bytes.fromhex("da6914d5")
 
 
 def derive_team_roles(header: Header) -> None:
@@ -181,6 +185,9 @@ def _read_player_inner(r: ByteReader, st: RoundState) -> None:
         return  # "strange invalid player"
     r.seek(ID_INDICATOR)
     dissect_id = r.bytes(4)
+    r.seek(HANDLE_MARKER)
+    r.skip(3)  # flags(2) + tag(1), not meaningful
+    handle = r.bytes(4)
     r.seek(SPAWN_INDICATOR)
     spawn = r.string()
     if spawn == "":
@@ -201,7 +208,7 @@ def _read_player_inner(r: ByteReader, st: RoundState) -> None:
     p = HeaderPlayer(
         id=unknown_id, profile_id=profile_id, username=username,
         team_index=team_index, operator=op, spawn=spawn,
-        dissect_id=dissect_id, ui_id=ui_id,
+        dissect_id=dissect_id, ui_id=ui_id, handle=handle,
     )
     if p.operator != RECRUIT and role_of(p.operator) == "Defense":
         p.spawn = st.header.site  # defender spawn is the site
@@ -215,18 +222,33 @@ def _read_player_inner(r: ByteReader, st: RoundState) -> None:
             existing.spawn = p.spawn
             existing.dissect_id = p.dissect_id
             existing.ui_id = p.ui_id
+            existing.handle = p.handle
             return
     if username:
         st.header.players.append(p)
 
 
 def read_atk_op_swap(r: ByteReader, st: RoundState) -> None:
-    # player.go:173, Y9S3+ path.
+    # player.go:173, Y9S3+ path. Deviation from Go (documented, per CLAUDE.md's
+    # "demonstrably buggy" clause): Go matches the swapping player by uiID
+    # (player.go:96-97's own comment admits it's an incomplete "quick fix"),
+    # but uiID is frequently identical across every player in a round (a
+    # shared placeholder, not a real per-player value) - verified directly
+    # against controlled test recordings where a player's own operator swap
+    # never applied because uiID never matched anything, and in a multi-swap
+    # round all swap events shared one uiID regardless of who swapped. handle
+    # (read the same way here and in _read_player_inner) is the field that's
+    # actually unique per player - verified with zero collisions across 104
+    # local replay rounds / 968 swap events.
     op = r.uint64()
-    r.skip(402)
-    ui_id = r.uint64()
+    if op == 0:  # false-positive signature match, same signal _read_player_inner uses
+        return
+    r.seek(SWAP_HANDLE_MARKER)
+    r.uint64()  # unknown field, meaning not yet decoded - safe to discard
+    r.skip(1)  # tag byte (0x23 or 0x1b observed), not meaningful
+    handle = r.bytes(4)
     for p in st.header.players:
-        if p.ui_id == ui_id:
+        if p.handle == handle:
             p.operator = op
             st.match_feedback.append(MatchUpdate(
                 type="OperatorSwap", username=p.username,

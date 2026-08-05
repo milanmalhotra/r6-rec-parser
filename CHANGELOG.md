@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## v0.2.4 — atk_op_swap now matches the correct player (2026-08-05)
+
+- Fixed `recparser/events.py`'s `read_atk_op_swap`: mid-round operator swaps
+  (a player changing pick during the attacker prep phase) were being matched
+  to the wrong player, or silently dropped entirely, because the matching
+  key (`ui_id`) is frequently identical across every player in a round - a
+  shared placeholder, not a real per-player value. This is a faithful port
+  of upstream r6-dissect's own logic, which the Go source itself flags as an
+  incomplete "quick fix" (`player.go:96-97`). Found via controlled custom-
+  game recordings with a known swap sequence (Twitch -> Buck -> Nokk): the
+  final decoded operator stayed stuck on the very first pick.
+- Root cause + fix: reverse-engineered a second, previously-unread 4-byte
+  "handle" field that both the player record and the swap event carry for
+  the same player - unlike `ui_id`, verified unique with zero collisions
+  across all 104 local replay rounds / 968 real swap events. `HeaderPlayer`
+  now carries this `handle`; `_read_player_inner` reads it the same way it
+  already reads `dissect_id`; `read_atk_op_swap` matches on it instead of
+  `ui_id`. Deviation from upstream Go, documented at the site per project
+  convention (CLAUDE.md's "demonstrably buggy" clause).
+- This directly affects correctness of the operator (and therefore loadout
+  attribution) reported for any player who swaps operators during prep -
+  real product impact, since this is what Siege Coach ingests.
+- `PARSER_VERSION` bumped 0.2.3 -> 0.2.4 to force re-ingestion.
+
 ## v0.2.3 — OPERATOR_GADGET_IDS coverage: 13 more operators (2026-08-05)
 
 - Root-caused the "some matches aren't fully extracting weapons" report: for
