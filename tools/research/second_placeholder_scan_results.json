@@ -1,0 +1,3322 @@
+[
+  {
+    "match": "Match-2026-07-11_19-40-20-14148",
+    "rec": "Match-2026-07-11_19-40-20-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "JUICEBOX3910",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "xXnice_NinjaXx",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "Ageneoj.NME",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BULLETPROOF CAMERA",
+        "operator_gadget_gid": 266047371711,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "SECONDARY HARD BREACHER",
+        "operator_gadget_gid": 293250775711,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-40-20-14148",
+    "rec": "Match-2026-07-11_19-40-20-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "xXnice_NinjaXx",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 92270644267,
+        "operator_name": "Dokkaebi"
+      },
+      {
+        "username": "Yxhtzi",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "CLUSTER CHARGE",
+        "operator_gadget_gid": 238373640936,
+        "primary": "AK-12",
+        "secondary": "PMM"
+      },
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "LitttleGiant",
+        "operator_id": 92270642136,
+        "operator_name": "Blackbeard"
+      },
+      {
+        "username": "Yxhtzi",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "AIRJAB LAUNCHER",
+        "operator_gadget_gid": 248730227053,
+        "primary": "AK-74M",
+        "secondary": "PRB92"
+      },
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "LitttleGiant",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      },
+      {
+        "username": "vitalllllllll",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "LitttleGiant",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      },
+      {
+        "username": "Java.GX",
+        "operator_id": 92270642136,
+        "operator_name": "Blackbeard"
+      },
+      {
+        "username": "vitalllllllll",
+        "operator_id": 92270642474,
+        "operator_name": "Buck"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LV EXPLOSIVE LANCE",
+        "operator_gadget_gid": 238373639946,
+        "primary": "CSRX300",
+        "secondary": "SPSMG9"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R06.rec",
+    "unmatched_players": [
+      {
+        "username": "LitttleGiant",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      },
+      {
+        "username": "vitalllllllll",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R07.rec",
+    "unmatched_players": [
+      {
+        "username": "Java.GX",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "LitttleGiant",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R08.rec",
+    "unmatched_players": [
+      {
+        "username": "vitalllllllll",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "mrbigstankhole",
+        "operator_id": 161289666248,
+        "operator_name": "Nomad"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "DEATHMARK TRACKER",
+        "operator_gadget_gid": 402828613593,
+        "primary": "M590A1",
+        "secondary": ".44 Vendetta"
+      },
+      {
+        "operator_gadget": "SHOCK DRONE",
+        "operator_gadget_gid": 238373642489,
+        "primary": "417",
+        "secondary": "P9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_18-26-23-8964",
+    "rec": "Match-2026-07-17_18-26-23-8964-R09.rec",
+    "unmatched_players": [
+      {
+        "username": "Yxhtzi",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-19-23-36708",
+    "rec": "Match-2026-07-17_21-19-23-36708-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "ZombCum",
+        "operator_id": 92270642422,
+        "operator_name": "Thatcher"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LOGIC BOMB",
+        "operator_gadget_gid": 319577383929,
+        "primary": null,
+        "secondary": "SMG-12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-19-23-36708",
+    "rec": "Match-2026-07-17_21-19-23-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "SantaBeliever",
+        "operator_id": 92270644033,
+        "operator_name": "Montagne"
+      },
+      {
+        "username": "SuperChuck99",
+        "operator_id": 92270644345,
+        "operator_name": "Jackal"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "FLASH SHIELD",
+        "operator_gadget_gid": 303618727677,
+        "primary": null,
+        "secondary": "P12"
+      },
+      {
+        "operator_gadget": "EG SCANNER",
+        "operator_gadget_gid": 434312742685,
+        "primary": "PMR90A2",
+        "secondary": "P226 MK 25"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-19-23-36708",
+    "rec": "Match-2026-07-17_21-19-23-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "GIayve",
+        "operator_id": 92270642344,
+        "operator_name": "Sledge"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "KLUDGE DRONE",
+        "operator_gadget_gid": 392233470736,
+        "primary": "CAMRS",
+        "secondary": "SUPER SHORTY"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-37-08-36708",
+    "rec": "Match-2026-07-17_21-37-08-36708-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Kernal.Panic",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "svr4ph",
+        "operator_id": 92270642474,
+        "operator_name": "Buck"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 238373641985,
+        "primary": "M870",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "LOGIC BOMB",
+        "operator_gadget_gid": 319577383929,
+        "primary": "Mk 14 EBR",
+        "secondary": "SMG-12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-37-08-36708",
+    "rec": "Match-2026-07-17_21-37-08-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Savag3ginger",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-37-08-36708",
+    "rec": "Match-2026-07-17_21-37-08-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "GetPeakedLOL",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-37-08-36708",
+    "rec": "Match-2026-07-17_21-37-08-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "xAK1RA77x",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "GetPeakedLOL",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 402481028724,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "ADRENAL SURGE",
+        "operator_gadget_gid": 319577384001,
+        "primary": null,
+        "secondary": "PMM"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-59-13-36708",
+    "rec": "Match-2026-07-17_21-59-13-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "YokaiO-O",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      },
+      {
+        "username": "dmr.NRG",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-59-13-36708",
+    "rec": "Match-2026-07-17_21-59-13-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "YokaiO-O",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      },
+      {
+        "username": "dmr.NRG",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_21-59-13-36708",
+    "rec": "Match-2026-07-17_21-59-13-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "UnCrustedToe",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "Br0nzeFlame",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-18-25-36708",
+    "rec": "Match-2026-07-17_22-18-25-36708-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "weewoo510",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "KS79 LIFELINE",
+        "operator_gadget_gid": 310236859030,
+        "primary": "M762",
+        "secondary": "RG15"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-18-25-36708",
+    "rec": "Match-2026-07-17_22-18-25-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "weewoo510",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "ADRENAL SURGE",
+        "operator_gadget_gid": 319577384001,
+        "primary": "6P41",
+        "secondary": "GSH-18"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-18-25-36708",
+    "rec": "Match-2026-07-17_22-18-25-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "weewoo510",
+        "operator_id": 104189661965,
+        "operator_name": "Finka"
+      },
+      {
+        "username": "oinkyfweah",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BASH",
+        "operator_gadget_gid": 412054322144,
+        "primary": null,
+        "secondary": "MK17 CQB"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-18-25-36708",
+    "rec": "Match-2026-07-17_22-18-25-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "AlwaysToxic",
+        "operator_id": 92270644215,
+        "operator_name": "Capitao"
+      },
+      {
+        "username": "Plux....",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "Lengendep123",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "KS79 LIFELINE",
+        "operator_gadget_gid": 310236859030,
+        "primary": "M762",
+        "secondary": "RG15"
+      },
+      {
+        "operator_gadget": "SKELETON KEY",
+        "operator_gadget_gid": 248730155884,
+        "primary": "C8-SFW",
+        "secondary": "MK1 9mm"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-18-25-36708",
+    "rec": "Match-2026-07-17_22-18-25-36708-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "lwkonxim",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "AlwaysToxic",
+        "operator_id": 384797789346,
+        "operator_name": "Sens"
+      },
+      {
+        "username": "currylebron3023",
+        "operator_id": 395943091136,
+        "operator_name": "Ram"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 376357912467,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": "LOGIC BOMB",
+        "operator_gadget_gid": 319577383929,
+        "primary": "Mk 14 EBR",
+        "secondary": "SMG-12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-41-33-36708",
+    "rec": "Match-2026-07-17_22-41-33-36708-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "UrgentFang",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "IMPACT GRENADE",
+        "operator_gadget_gid": 402481028714,
+        "primary": "M870",
+        "secondary": "C75 Auto"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-41-33-36708",
+    "rec": "Match-2026-07-17_22-41-33-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "RockTunicJ",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-41-33-36708",
+    "rec": "Match-2026-07-17_22-41-33-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "RockTunicJ",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-41-33-36708",
+    "rec": "Match-2026-07-17_22-41-33-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "JESUSsaves",
+        "operator_id": 291437347686,
+        "operator_name": "Tachanka"
+      },
+      {
+        "username": "Beasttothebone2",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      },
+      {
+        "username": "T1nyTeapot",
+        "operator_id": 92270642032,
+        "operator_name": "Fuze"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 310236858956,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "LV EXPLOSIVE LANCE",
+        "operator_gadget_gid": 238373639946,
+        "primary": "CSRX300",
+        "secondary": "SPSMG9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-58-43-36708",
+    "rec": "Match-2026-07-17_22-58-43-36708-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 288200867444,
+        "operator_name": "Osa"
+      },
+      {
+        "username": "VinceSky29.",
+        "operator_id": 92270642292,
+        "operator_name": "Ying"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "SHOCK DRONE",
+        "operator_gadget_gid": 238373642489,
+        "primary": "417",
+        "secondary": "P9"
+      },
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-58-43-36708",
+    "rec": "Match-2026-07-17_22-58-43-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "VinceSky29.",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      },
+      {
+        "username": "SchruteFarms848",
+        "operator_id": 291191151607,
+        "operator_name": "Zero"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      },
+      {
+        "operator_gadget": "KLUDGE DRONE",
+        "operator_gadget_gid": 392233470736,
+        "primary": "PARA-308",
+        "secondary": "SUPER SHORTY"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-58-43-36708",
+    "rec": "Match-2026-07-17_22-58-43-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Boogashoogaa",
+        "operator_id": 92270642474,
+        "operator_name": "Buck"
+      },
+      {
+        "username": "VinceSky29.",
+        "operator_id": 92270642760,
+        "operator_name": "Thermite"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING HAMMER",
+        "operator_gadget_gid": 238373642167,
+        "primary": "L85A2",
+        "secondary": null
+      },
+      {
+        "operator_gadget": "KS79 LIFELINE",
+        "operator_gadget_gid": 310236859030,
+        "primary": "M762",
+        "secondary": "RG15"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_22-58-43-36708",
+    "rec": "Match-2026-07-17_22-58-43-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "kuck",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-23-53-36708",
+    "rec": "Match-2026-07-17_23-23-53-36708-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Exstaci00",
+        "operator_id": 395943091136,
+        "operator_name": "Ram"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RCE-RATERO CHARGE",
+        "operator_gadget_gid": 319577330914,
+        "primary": "SR-25",
+        "secondary": "GSH-18"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-23-53-36708",
+    "rec": "Match-2026-07-17_23-23-53-36708-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "rosykd",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "KS79 LIFELINE",
+        "operator_gadget_gid": 310236859030,
+        "primary": "M762",
+        "secondary": "RG15"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-23-53-36708",
+    "rec": "Match-2026-07-17_23-23-53-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "MeganRainn",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LOGIC BOMB",
+        "operator_gadget_gid": 319577383929,
+        "primary": "Mk 14 EBR",
+        "secondary": "SMG-12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-23-53-36708",
+    "rec": "Match-2026-07-17_23-23-53-36708-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "TwitchXlotito",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      },
+      {
+        "username": "NARDOO0OOOO",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-47-36-36708",
+    "rec": "Match-2026-07-17_23-47-36-36708-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "rumble815.",
+        "operator_id": 92270644215,
+        "operator_name": "Capitao"
+      },
+      {
+        "username": "bunmanjr",
+        "operator_id": 92270642760,
+        "operator_name": "Thermite"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING TORCH",
+        "operator_gadget_gid": 310236856380,
+        "primary": "M4",
+        "secondary": null
+      },
+      {
+        "operator_gadget": "AIRJAB LAUNCHER",
+        "operator_gadget_gid": 248730227053,
+        "primary": "AK-74M",
+        "secondary": ".44 Mag Semi-Auto"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-47-36-36708",
+    "rec": "Match-2026-07-17_23-47-36-36708-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-17_23-47-36-36708",
+    "rec": "Match-2026-07-17_23-47-36-36708-R06.rec",
+    "unmatched_players": [
+      {
+        "username": "NiceUmpire",
+        "operator_id": 386098331923,
+        "operator_name": "Rauora"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EG SCANNER",
+        "operator_gadget_gid": 434312742685,
+        "primary": "L85A2",
+        "secondary": "P226 MK 25"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_15-14-56-30520",
+    "rec": "Match-2026-07-18_15-14-56-30520-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Od1n._",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "Xquiset",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_15-14-56-30520",
+    "rec": "Match-2026-07-18_15-14-56-30520-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "GetPeakedLOL.",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "MoneyTwerkk",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "I-Calypso",
+        "operator_id": 92270642422,
+        "operator_name": "Thatcher"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 402481028724,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "LOGIC BOMB",
+        "operator_gadget_gid": 319577383929,
+        "primary": "Mk 14 EBR",
+        "secondary": "SMG-12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_15-14-56-30520",
+    "rec": "Match-2026-07-18_15-14-56-30520-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "MoneyTwerkk",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "I-Calypso",
+        "operator_id": 374667788042,
+        "operator_name": "Grim"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "KS79 LIFELINE",
+        "operator_gadget_gid": 310236859030,
+        "primary": "M762",
+        "secondary": "RG15"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_15-14-56-30520",
+    "rec": "Match-2026-07-18_15-14-56-30520-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "Reece..R6",
+        "operator_id": 92270642136,
+        "operator_name": "Blackbeard"
+      },
+      {
+        "username": "MoneyTwerkk",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "K27114",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "FRAG GRENADE",
+        "operator_gadget_gid": 238373641969,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      },
+      {
+        "operator_gadget": "FLASH SHIELD",
+        "operator_gadget_gid": 303618727677,
+        "primary": null,
+        "secondary": "P12"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_15-42-33-30520",
+    "rec": "Match-2026-07-18_15-42-33-30520-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      }
+    ],
+    "leftover_loadouts": []
+  },
+  {
+    "match": "Match-2026-07-18_15-42-33-30520",
+    "rec": "Match-2026-07-18_15-42-33-30520-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Xquiset",
+        "operator_id": 92270642422,
+        "operator_name": "Thatcher"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-03-53-30520",
+    "rec": "Match-2026-07-18_16-03-53-30520-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "icyJester",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "FRAG GRENADE",
+        "operator_gadget_gid": 238373641969,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-03-53-30520",
+    "rec": "Match-2026-07-18_16-03-53-30520-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Paper.static",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "icyJester",
+        "operator_id": 92270642032,
+        "operator_name": "Fuze"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "CANDELA",
+        "operator_gadget_gid": 354800321934,
+        "primary": "T-95 LSW",
+        "secondary": "Reaper MK2"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-03-53-30520",
+    "rec": "Match-2026-07-18_16-03-53-30520-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Paper.static",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "icyJester",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-03-53-30520",
+    "rec": "Match-2026-07-18_16-03-53-30520-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "Xquiset",
+        "operator_id": 104189661861,
+        "operator_name": "Lion"
+      },
+      {
+        "username": "qffectzz",
+        "operator_id": 395943091136,
+        "operator_name": "Ram"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "KAWAN HIVE LAUNCHER",
+        "operator_gadget_gid": 385049526227,
+        "primary": "552 COMMANDO",
+        "secondary": "Bailiff 410"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-03-53-30520",
+    "rec": "Match-2026-07-18_16-03-53-30520-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "GolemEatsU",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-37-45-30520",
+    "rec": "Match-2026-07-18_16-37-45-30520-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Woods....",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-37-45-30520",
+    "rec": "Match-2026-07-18_16-37-45-30520-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Woods....",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-37-45-30520",
+    "rec": "Match-2026-07-18_16-37-45-30520-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "",
+        "operator_id": 92270642708,
+        "operator_name": "Pulse"
+      },
+      {
+        "username": "Skytzs.Swung.U",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 362853856579,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 397997998582,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_16-37-45-30520",
+    "rec": "Match-2026-07-18_16-37-45-30520-R06.rec",
+    "unmatched_players": [
+      {
+        "username": "Noahp.0",
+        "operator_id": 395943091136,
+        "operator_name": "Ram"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "DEATHMARK TRACKER",
+        "operator_gadget_gid": 402828613593,
+        "primary": "AK-74M",
+        "secondary": ".44 Vendetta"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Big_Smokey.",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Big_Smokey.",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "SHOCK DRONE",
+        "operator_gadget_gid": 238373642489,
+        "primary": "F2",
+        "secondary": "P9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Pixel.Peek_",
+        "operator_id": 92270642760,
+        "operator_name": "Thermite"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "TACTICAL CROSSBOW",
+        "operator_gadget_gid": 310236839723,
+        "primary": "PARA-308",
+        "secondary": null
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 92270644267,
+        "operator_name": "Dokkaebi"
+      },
+      {
+        "username": "Xquiset",
+        "operator_id": 374667788042,
+        "operator_name": "Grim"
+      },
+      {
+        "username": "Usurped.",
+        "operator_id": 161289666248,
+        "operator_name": "Nomad"
+      },
+      {
+        "username": "PbGxjelly",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "ARGUS LAUNCHER",
+        "operator_gadget_gid": 310236857403,
+        "primary": "SC3000K",
+        "secondary": "5.7 USG"
+      },
+      {
+        "operator_gadget": "EG SCANNER",
+        "operator_gadget_gid": 434312742685,
+        "primary": "PMR90A2",
+        "secondary": "P226 MK 25"
+      },
+      {
+        "operator_gadget": "RAM BU-GI AUTOBREACHER",
+        "operator_gadget_gid": 397807658736,
+        "primary": "R4-C",
+        "secondary": "MK1 9mm"
+      },
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": null,
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R06.rec",
+    "unmatched_players": [
+      {
+        "username": "creativemexican",
+        "operator_id": 92270642344,
+        "operator_name": "Sledge"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BASH",
+        "operator_gadget_gid": 412054322144,
+        "primary": null,
+        "secondary": "MK17 CQB"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R07.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 291191151607,
+        "operator_name": "Zero"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "CLUSTER CHARGE",
+        "operator_gadget_gid": 238373640936,
+        "primary": "AK-12",
+        "secondary": "PMM"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_17-08-15-30520",
+    "rec": "Match-2026-07-18_17-08-15-30520-R08.rec",
+    "unmatched_players": [
+      {
+        "username": "moon.oogway",
+        "operator_id": 92270644189,
+        "operator_name": "Zofia"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "S.E.L.M.A.",
+        "operator_gadget_gid": 263102439738,
+        "primary": "AK-12",
+        "secondary": "P9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-12-55-22740",
+    "rec": "Match-2026-07-18_19-12-55-22740-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 92270642708,
+        "operator_name": "Pulse"
+      },
+      {
+        "username": "jeeloh",
+        "operator_id": 92270644345,
+        "operator_name": "Jackal"
+      },
+      {
+        "username": "K4eLjjLOL",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "GroovyP4radox",
+        "operator_id": 104189664038,
+        "operator_name": "Iana"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 362853856579,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": "ELECTRONICS DETECTOR",
+        "operator_gadget_gid": 238373641179,
+        "primary": "552 COMMANDO",
+        "secondary": "P12"
+      },
+      {
+        "operator_gadget": "RAM BU-GI AUTOBREACHER",
+        "operator_gadget_gid": 397807658736,
+        "primary": "R4-C",
+        "secondary": "MK1 9mm"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-12-55-22740",
+    "rec": "Match-2026-07-18_19-12-55-22740-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-12-55-22740",
+    "rec": "Match-2026-07-18_19-12-55-22740-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "jeeloh",
+        "operator_id": 395943091136,
+        "operator_name": "Ram"
+      },
+      {
+        "username": "happyV1per",
+        "operator_id": 92270644267,
+        "operator_name": "Dokkaebi"
+      }
+    ],
+    "leftover_loadouts": []
+  },
+  {
+    "match": "Match-2026-07-18_19-32-53-22740",
+    "rec": "Match-2026-07-18_19-32-53-22740-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "guest-SccUXbdr",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 397997998594,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-32-53-22740",
+    "rec": "Match-2026-07-18_19-32-53-22740-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "kr_rxct",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "X-KAIROS",
+        "operator_gadget_gid": 310236853957,
+        "primary": "TYPE-89",
+        "secondary": "BEARING 9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-32-53-22740",
+    "rec": "Match-2026-07-18_19-32-53-22740-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 288200867444,
+        "operator_name": "Osa"
+      },
+      {
+        "username": "kr_rxct",
+        "operator_id": 92270642344,
+        "operator_name": "Sledge"
+      },
+      {
+        "username": "guest-SccUXbdr",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "CLUSTER CHARGE",
+        "operator_gadget_gid": 238373640936,
+        "primary": "AK-12",
+        "secondary": "PMM"
+      },
+      {
+        "operator_gadget": "BASH",
+        "operator_gadget_gid": 412054322144,
+        "primary": null,
+        "secondary": "MK17 CQB"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-32-53-22740",
+    "rec": "Match-2026-07-18_19-32-53-22740-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "KamDaddy9",
+        "operator_id": 92270642240,
+        "operator_name": "Hibana"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LV EXPLOSIVE LANCE",
+        "operator_gadget_gid": 238373639946,
+        "primary": "CSRX300",
+        "secondary": "SPSMG9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-32-53-22740",
+    "rec": "Match-2026-07-18_19-32-53-22740-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "CDAWG0416",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "c0xbr0..TTV",
+        "operator_id": 92270644345,
+        "operator_name": "Jackal"
+      },
+      {
+        "username": "JustCxrPs",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "AIRJAB LAUNCHER",
+        "operator_gadget_gid": 248730227053,
+        "primary": "ARX200",
+        "secondary": "PRB92"
+      },
+      {
+        "operator_gadget": "X-KAIROS",
+        "operator_gadget_gid": 310236853957,
+        "primary": "TYPE-89",
+        "secondary": "BEARING 9"
+      },
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-55-58-22740",
+    "rec": "Match-2026-07-18_19-55-58-22740-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Mistercow",
+        "operator_id": 92270642578,
+        "operator_name": "IQ"
+      },
+      {
+        "username": "AIPAC.esports",
+        "operator_id": 104189664038,
+        "operator_name": "Iana"
+      },
+      {
+        "username": "jbnsz.",
+        "operator_id": 161289666248,
+        "operator_name": "Nomad"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING ROUND",
+        "operator_gadget_gid": 310236830759,
+        "primary": "R4-C",
+        "secondary": "M45 MEUSOC"
+      },
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 261951860696,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": "CLUSTER CHARGE",
+        "operator_gadget_gid": 238373640936,
+        "primary": null,
+        "secondary": "PMM"
+      },
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 0,
+        "primary": null,
+        "secondary": null
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-55-58-22740",
+    "rec": "Match-2026-07-18_19-55-58-22740-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Mistercow",
+        "operator_id": 104189664038,
+        "operator_name": "Iana"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 261951860696,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 0,
+        "primary": null,
+        "secondary": null
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-18_19-55-58-22740",
+    "rec": "Match-2026-07-18_19-55-58-22740-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "Verstappen.23",
+        "operator_id": 92270642708,
+        "operator_name": "Pulse"
+      },
+      {
+        "username": "GreasyJam",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "Xquiset",
+        "operator_id": 374667788042,
+        "operator_name": "Grim"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": null,
+        "operator_gadget_gid": 362853856579,
+        "primary": null,
+        "secondary": null
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "LOGIC BOMB",
+        "operator_gadget_gid": 319577383929,
+        "primary": "Mk 14 EBR",
+        "secondary": "SMG-12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-20_19-51-05-11364",
+    "rec": "Match-2026-07-20_19-51-05-11364-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Recon.Wrld",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "FRAG GRENADE",
+        "operator_gadget_gid": 238373641969,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-40-20-14148",
+    "rec": "Match-2026-07-11_19-40-20-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "JUICEBOX3910",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "xXnice_NinjaXx",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "Ageneoj.NME",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BULLETPROOF CAMERA",
+        "operator_gadget_gid": 266047371711,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "SECONDARY HARD BREACHER",
+        "operator_gadget_gid": 293250775711,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-40-20-14148",
+    "rec": "Match-2026-07-11_19-40-20-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "xXnice_NinjaXx",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-09-55-14148",
+    "rec": "Match-2026-07-11_18-09-55-14148-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 104189664390,
+        "operator_name": "Ace"
+      },
+      {
+        "username": "Xquiset",
+        "operator_id": 374667788042,
+        "operator_name": "Grim"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "ARGUS LAUNCHER",
+        "operator_gadget_gid": 310236857403,
+        "primary": "SC3000K",
+        "secondary": "5.7 USG"
+      },
+      {
+        "operator_gadget": "DOM PANEL",
+        "operator_gadget_gid": 413521668058,
+        "primary": "417",
+        "secondary": "Reaper MK2"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-09-55-14148",
+    "rec": "Match-2026-07-11_18-09-55-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "GetOffMyCyock",
+        "operator_id": 92270644189,
+        "operator_name": "Zofia"
+      },
+      {
+        "username": "Qellurr",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "SECONDARY HARD BREACHER",
+        "operator_gadget_gid": 293250775711,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-09-55-14148",
+    "rec": "Match-2026-07-11_18-09-55-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "HEROSH1M4",
+        "operator_id": 92270642292,
+        "operator_name": "Ying"
+      },
+      {
+        "username": "guest-G0Vysupq",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "OnlyForCami",
+        "operator_id": 104189662384,
+        "operator_name": "Maverick"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING HAMMER",
+        "operator_gadget_gid": 238373642167,
+        "primary": "L85A2",
+        "secondary": null
+      },
+      {
+        "operator_gadget": "BASH",
+        "operator_gadget_gid": 412054322144,
+        "primary": null,
+        "secondary": "MK17 CQB"
+      },
+      {
+        "operator_gadget": "DEATHMARK TRACKER",
+        "operator_gadget_gid": 402828613593,
+        "primary": "M590A1",
+        "secondary": ".44 Vendetta"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-26-33-14148",
+    "rec": "Match-2026-07-11_18-26-33-14148-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "B3TR.PHTM",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-26-33-14148",
+    "rec": "Match-2026-07-11_18-26-33-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "B3TR.PHTM",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-26-33-14148",
+    "rec": "Match-2026-07-11_18-26-33-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "B3TR.PHTM",
+        "operator_id": 104189664155,
+        "operator_name": "Oryx"
+      },
+      {
+        "username": "NoodleWooDo",
+        "operator_id": 104189664038,
+        "operator_name": "Iana"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NAV BOOST",
+        "operator_gadget_gid": 263102425208,
+        "primary": "T-5 SMG",
+        "secondary": "Bailiff 410"
+      },
+      {
+        "operator_gadget": "BREACHING TORCH",
+        "operator_gadget_gid": 310236856380,
+        "primary": "M4",
+        "secondary": "Reaper MK2"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-37-35-14148",
+    "rec": "Match-2026-07-11_18-37-35-14148-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "PinkExpo",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-37-35-14148",
+    "rec": "Match-2026-07-11_18-37-35-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "BLACKEXPO",
+        "operator_id": 374667788042,
+        "operator_name": "Grim"
+      },
+      {
+        "username": "PinkExpo",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "DEATHMARK TRACKER",
+        "operator_gadget_gid": 402828613593,
+        "primary": "AK-74M",
+        "secondary": ".44 Vendetta"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_18-37-35-14148",
+    "rec": "Match-2026-07-11_18-37-35-14148-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "happyShark",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      },
+      {
+        "username": "cursedmedusa",
+        "operator_id": 92270642032,
+        "operator_name": "Fuze"
+      },
+      {
+        "username": "Spitting.Cobra",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "SECONDARY HARD BREACHER",
+        "operator_gadget_gid": 293250775711,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      },
+      {
+        "operator_gadget": "RCE-RATERO CHARGE",
+        "operator_gadget_gid": 319577330914,
+        "primary": "SR-25",
+        "secondary": "GSH-18"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-00-42-14148",
+    "rec": "Match-2026-07-11_19-00-42-14148-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "DucXy",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "C75 Auto"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-00-42-14148",
+    "rec": "Match-2026-07-11_19-00-42-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "silashillsilly",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-00-42-14148",
+    "rec": "Match-2026-07-11_19-00-42-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "DucXy",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "Xquiset",
+        "operator_id": 92270642422,
+        "operator_name": "Thatcher"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "KAWAN HIVE LAUNCHER",
+        "operator_gadget_gid": 385049526227,
+        "primary": "552 COMMANDO",
+        "secondary": "Bailiff 410"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-00-42-14148",
+    "rec": "Match-2026-07-11_19-00-42-14148-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "oosli",
+        "operator_id": 161289666248,
+        "operator_name": "Nomad"
+      },
+      {
+        "username": "DeadlyPearl",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EXTENDABLE SHIELD",
+        "operator_gadget_gid": 238373641701,
+        "primary": null,
+        "secondary": "P9"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-00-42-14148",
+    "rec": "Match-2026-07-11_19-00-42-14148-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "Guino.",
+        "operator_id": 104189661965,
+        "operator_name": "Finka"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-22-40-14148",
+    "rec": "Match-2026-07-11_19-22-40-14148-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "ThatDae",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-22-40-14148",
+    "rec": "Match-2026-07-11_19-22-40-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Anarchy.R6.",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "IMPACT GRENADE",
+        "operator_gadget_gid": 402481028714,
+        "primary": "TCSG12",
+        "secondary": "C75 Auto"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-22-40-14148",
+    "rec": "Match-2026-07-11_19-22-40-14148-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "JayCGA",
+        "operator_id": 92270644189,
+        "operator_name": "Zofia"
+      },
+      {
+        "username": "Anarchy.R6.",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LV EXPLOSIVE LANCE",
+        "operator_gadget_gid": 238373639946,
+        "primary": "CSRX300",
+        "secondary": "SPSMG9"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-22-40-14148",
+    "rec": "Match-2026-07-11_19-22-40-14148-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "JayCGA",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      },
+      {
+        "username": "Anarchy.R6.",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "ITA12S"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-40-20-14148",
+    "rec": "Match-2026-07-11_19-40-20-14148-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "JUICEBOX3910",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "xXnice_NinjaXx",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "Ageneoj.NME",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BULLETPROOF CAMERA",
+        "operator_gadget_gid": 266047371711,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "SECONDARY HARD BREACHER",
+        "operator_gadget_gid": 293250775711,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-11_19-40-20-14148",
+    "rec": "Match-2026-07-11_19-40-20-14148-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "xXnice_NinjaXx",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_15-49-41-21844",
+    "rec": "Match-2026-07-12_15-49-41-21844-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Xquiset",
+        "operator_id": 104189661861,
+        "operator_name": "Lion"
+      },
+      {
+        "username": "GreasyJam",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "M45 MEUSOC"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_15-49-41-21844",
+    "rec": "Match-2026-07-12_15-49-41-21844-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "LeBelt-",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "Capt25",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "Schmaly232",
+        "operator_id": 161289666248,
+        "operator_name": "Nomad"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BARBED WIRE",
+        "operator_gadget_gid": 238373641983,
+        "primary": "M870",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "BREACHING HAMMER",
+        "operator_gadget_gid": 238373642167,
+        "primary": "L85A2",
+        "secondary": null
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_15-49-41-21844",
+    "rec": "Match-2026-07-12_15-49-41-21844-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "LeBelt-",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "Capt25",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BARBED WIRE",
+        "operator_gadget_gid": 238373641983,
+        "primary": "M870",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-10-00-21844",
+    "rec": "Match-2026-07-12_16-10-00-21844-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "lburii",
+        "operator_id": 174977508808,
+        "operator_name": "Gridlock"
+      },
+      {
+        "username": "Shuffle_.",
+        "operator_id": 92270644215,
+        "operator_name": "Capitao"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "ITA12S"
+      },
+      {
+        "operator_gadget": "EG SCANNER",
+        "operator_gadget_gid": 434312742685,
+        "primary": "PMR90A2",
+        "secondary": "P226 MK 25"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-10-00-21844",
+    "rec": "Match-2026-07-12_16-10-00-21844-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Azane.gn",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LV EXPLOSIVE LANCE",
+        "operator_gadget_gid": 238373639946,
+        "primary": "CSRX300",
+        "secondary": "SPSMG9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-10-00-21844",
+    "rec": "Match-2026-07-12_16-10-00-21844-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "LeBelt-",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "Goy.Slop",
+        "operator_id": 104189662384,
+        "operator_name": "Maverick"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BARBED WIRE",
+        "operator_gadget_gid": 238373641983,
+        "primary": "M870",
+        "secondary": "C75 Auto"
+      },
+      {
+        "operator_gadget": "FLASH SHIELD",
+        "operator_gadget_gid": 303618727677,
+        "primary": null,
+        "secondary": "P12"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-32-09-21844",
+    "rec": "Match-2026-07-12_16-32-09-21844-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "Starlord1447422",
+        "operator_id": 374667788042,
+        "operator_name": "Grim"
+      },
+      {
+        "username": "tydog98",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "Nino__Nakano.",
+        "operator_id": 92270644215,
+        "operator_name": "Capitao"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "LV EXPLOSIVE LANCE",
+        "operator_gadget_gid": 238373639946,
+        "primary": "CSRX300",
+        "secondary": "SPSMG9"
+      },
+      {
+        "operator_gadget": "S.E.L.M.A.",
+        "operator_gadget_gid": 263102439738,
+        "primary": "AK-12",
+        "secondary": "P9"
+      },
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "M45 MEUSOC"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-56-02-21844",
+    "rec": "Match-2026-07-12_16-56-02-21844-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "Tsliceee",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "FRAG GRENADE",
+        "operator_gadget_gid": 238373641969,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-56-02-21844",
+    "rec": "Match-2026-07-12_16-56-02-21844-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "EdgingTooMuch",
+        "operator_id": 92270642344,
+        "operator_name": "Sledge"
+      },
+      {
+        "username": "Tsliceee",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EXOTHERMIC CHARGE",
+        "operator_gadget_gid": 238373642425,
+        "primary": "556XI",
+        "secondary": "M45 MEUSOC"
+      },
+      {
+        "operator_gadget": "CLUSTER CHARGE",
+        "operator_gadget_gid": 238373640936,
+        "primary": "AK-12",
+        "secondary": "PMM"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-56-02-21844",
+    "rec": "Match-2026-07-12_16-56-02-21844-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "KiaSoulEnjoyer",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_16-56-02-21844",
+    "rec": "Match-2026-07-12_16-56-02-21844-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "Genoli_",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      },
+      {
+        "username": "KiaSoulEnjoyer",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "FRAG GRENADE",
+        "operator_gadget_gid": 238373641969,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_17-21-40-21844",
+    "rec": "Match-2026-07-12_17-21-40-21844-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "NPCActivities",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "KS79 LIFELINE",
+        "operator_gadget_gid": 310236859030,
+        "primary": "M762",
+        "secondary": "RG15"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_17-21-40-21844",
+    "rec": "Match-2026-07-12_17-21-40-21844-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 288200867444,
+        "operator_name": "Osa"
+      },
+      {
+        "username": "g0ldenIdea",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "NastyStew",
+        "operator_id": 104189663607,
+        "operator_name": "Amaru"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "SHOCK DRONE",
+        "operator_gadget_gid": 238373642489,
+        "primary": "417",
+        "secondary": "P9"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "RAM BU-GI AUTOBREACHER",
+        "operator_gadget_gid": 397807658736,
+        "primary": "R4-C",
+        "secondary": "MK1 9mm"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_17-21-40-21844",
+    "rec": "Match-2026-07-12_17-21-40-21844-R06.rec",
+    "unmatched_players": [
+      {
+        "username": "williy0_0",
+        "operator_id": 386098331713,
+        "operator_name": "Skopos"
+      }
+    ],
+    "leftover_loadouts": []
+  },
+  {
+    "match": "Match-2026-07-12_17-21-40-21844",
+    "rec": "Match-2026-07-12_17-21-40-21844-R07.rec",
+    "unmatched_players": [
+      {
+        "username": "g0ldenIdea",
+        "operator_id": 409899350403,
+        "operator_name": "Sentry"
+      },
+      {
+        "username": "williy0_0",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NITRO CELL",
+        "operator_gadget_gid": 402481028719,
+        "primary": "TCSG12",
+        "secondary": "SUPER SHORTY"
+      },
+      {
+        "operator_gadget": "TALON-8 CLEAR SHIELD",
+        "operator_gadget_gid": 365494634552,
+        "primary": "556XI",
+        "secondary": "PMM"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-08-08-21844",
+    "rec": "Match-2026-07-12_18-08-08-21844-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Scopez.qt",
+        "operator_id": 374667787816,
+        "operator_name": "Deimos"
+      },
+      {
+        "username": "CoachOwnage",
+        "operator_id": 174977508808,
+        "operator_name": "Gridlock"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "SKELETON KEY",
+        "operator_gadget_gid": 248730155884,
+        "primary": "C8-SFW",
+        "secondary": "MK1 9mm"
+      },
+      {
+        "operator_gadget": "EXTENDABLE SHIELD",
+        "operator_gadget_gid": 238373641701,
+        "primary": null,
+        "secondary": "P9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-08-08-21844",
+    "rec": "Match-2026-07-12_18-08-08-21844-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "Scopez.qt",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      },
+      {
+        "username": "FrothyRL",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      },
+      {
+        "username": "bot14452556",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      },
+      {
+        "username": "CoachOwnage",
+        "operator_id": 374667787816,
+        "operator_name": "Deimos"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "5.7 USG"
+      },
+      {
+        "operator_gadget": "X-KAIROS",
+        "operator_gadget_gid": 310236853957,
+        "primary": "TYPE-89",
+        "secondary": "BEARING 9"
+      },
+      {
+        "operator_gadget": "AIRJAB LAUNCHER",
+        "operator_gadget_gid": 248730227053,
+        "primary": "ARX200",
+        "secondary": ".44 Mag Semi-Auto"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-08-08-21844",
+    "rec": "Match-2026-07-12_18-08-08-21844-R06.rec",
+    "unmatched_players": [
+      {
+        "username": "Drapsag.",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-08-08-21844",
+    "rec": "Match-2026-07-12_18-08-08-21844-R07.rec",
+    "unmatched_players": [
+      {
+        "username": "Drapsag.",
+        "operator_id": 92270644111,
+        "operator_name": "Twitch"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING ROUND",
+        "operator_gadget_gid": 310236830759,
+        "primary": "R4-C",
+        "secondary": "M45 MEUSOC"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-08-08-21844",
+    "rec": "Match-2026-07-12_18-08-08-21844-R08.rec",
+    "unmatched_players": [
+      {
+        "username": "Kermite.",
+        "operator_id": 104189664155,
+        "operator_name": "Oryx"
+      },
+      {
+        "username": "Scopez.qt",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      },
+      {
+        "username": "FrothyRL",
+        "operator_id": 92270642292,
+        "operator_name": "Ying"
+      },
+      {
+        "username": "bot14452556",
+        "operator_id": 92270644215,
+        "operator_name": "Capitao"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "NAV BOOST",
+        "operator_gadget_gid": 263102425208,
+        "primary": "SPAS-12",
+        "secondary": "USP40"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      },
+      {
+        "operator_gadget": "SHOCK DRONE",
+        "operator_gadget_gid": 238373642489,
+        "primary": "F2",
+        "secondary": "P9"
+      },
+      {
+        "operator_gadget": "BASH",
+        "operator_gadget_gid": 412054322144,
+        "primary": null,
+        "secondary": "MK17 CQB"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-55-16-21844",
+    "rec": "Match-2026-07-12_18-55-16-21844-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "alvaggs.",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-55-16-21844",
+    "rec": "Match-2026-07-12_18-55-16-21844-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "Konqcr",
+        "operator_id": 92270644267,
+        "operator_name": "Dokkaebi"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-55-16-21844",
+    "rec": "Match-2026-07-12_18-55-16-21844-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "YoJansen",
+        "operator_id": 92270642344,
+        "operator_name": "Sledge"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING ROUND",
+        "operator_gadget_gid": 310236830759,
+        "primary": "R4-C",
+        "secondary": "M45 MEUSOC"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-55-16-21844",
+    "rec": "Match-2026-07-12_18-55-16-21844-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "KuuipolaniK",
+        "operator_id": 92270642474,
+        "operator_name": "Buck"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EE-ONE-D",
+        "operator_gadget_gid": 319577384075,
+        "primary": "V308",
+        "secondary": "P9"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_18-55-16-21844",
+    "rec": "Match-2026-07-12_18-55-16-21844-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "ItzzSpencee",
+        "operator_id": 409899350463,
+        "operator_name": "Striker"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EMP IMPACT",
+        "operator_gadget_gid": 388633869434,
+        "primary": "M4",
+        "secondary": "ITA12S"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_19-21-59-21844",
+    "rec": "Match-2026-07-12_19-21-59-21844-R01.rec",
+    "unmatched_players": [
+      {
+        "username": "GoldenOn10n",
+        "operator_id": 92270642344,
+        "operator_name": "Sledge"
+      }
+    ],
+    "leftover_loadouts": []
+  },
+  {
+    "match": "Match-2026-07-12_19-21-59-21844",
+    "rec": "Match-2026-07-12_19-21-59-21844-R02.rec",
+    "unmatched_players": [
+      {
+        "username": "AnnieFlankYa13",
+        "operator_id": 92270642656,
+        "operator_name": "Ash"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "EE-ONE-D",
+        "operator_gadget_gid": 319577384075,
+        "primary": "417",
+        "secondary": "LFP586"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_19-21-59-21844",
+    "rec": "Match-2026-07-12_19-21-59-21844-R03.rec",
+    "unmatched_players": [
+      {
+        "username": "artisan..",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_19-21-59-21844",
+    "rec": "Match-2026-07-12_19-21-59-21844-R04.rec",
+    "unmatched_players": [
+      {
+        "username": "GreasyJam",
+        "operator_id": 291191151607,
+        "operator_name": "Zero"
+      },
+      {
+        "username": "artisan..",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "BREACHING ROUND",
+        "operator_gadget_gid": 310236830759,
+        "primary": "R4-C",
+        "secondary": "M45 MEUSOC"
+      },
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  },
+  {
+    "match": "Match-2026-07-12_19-21-59-21844",
+    "rec": "Match-2026-07-12_19-21-59-21844-R05.rec",
+    "unmatched_players": [
+      {
+        "username": "AnnieFlankYa13",
+        "operator_id": 444310693746,
+        "operator_name": "SolidSnake"
+      }
+    ],
+    "leftover_loadouts": [
+      {
+        "operator_gadget": "RADAR",
+        "operator_gadget_gid": 433965828034,
+        "primary": "F2",
+        "secondary": "TACIT .45"
+      }
+    ]
+  }
+]

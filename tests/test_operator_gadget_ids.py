@@ -12,7 +12,37 @@ def test_table_is_reasonably_populated():
     # Corpus-derived (docs/specs/2026-07-23-issue-18-loadout-attribution-fix-design.md):
     # 56 operators at derivation time. Floor, not an exact count - the table
     # is expected to grow as more replay data is added.
-    assert len(OPERATOR_GADGET_IDS) >= 50
+    assert len(OPERATOR_GADGET_IDS) >= 68
+
+
+def test_newly_filled_operators_resolve_to_known_gadgets():
+    # 2026-08-05: filled from a ground-truth operator->gadget name mapping
+    # (project owner's Postgres export) cross-referenced against the
+    # corpus-derived GAMEID_TO_GADGET_NAME table - each of these GIDs was
+    # already independently decoded from real match data, just not yet
+    # linked to its operator.
+    from recparser.ids import OPERATORS
+    from recparser.gadget_names import GAMEID_TO_GADGET_NAME
+
+    expected_gadget_by_operator = {
+        "Amaru": "GARRA HOOK",
+        "Capitao": "TACTICAL CROSSBOW",
+        "Clash": "CCE SHIELD MK2",
+        "Frost": "WELCOME MAT",
+        "Hibana": "X-KAIROS",
+        "IQ": "ELECTRONICS DETECTOR",
+        "Jackal": "EYENOX MODEL III",
+        "Maestro": "EVIL EYE",
+        "Maverick": "BREACHING TORCH",
+        "Mira": "BLACK MIRROR",
+        "Nokk": "HEL PRESENCE REDUCTION",
+        "Rook": "ARMOR PACK",
+        "Sledge": "BREACHING HAMMER",
+    }
+    name_to_id = {name: oid for oid, name in OPERATORS.items()}
+    for op_name, gadget_name in expected_gadget_by_operator.items():
+        opid = name_to_id[op_name]
+        assert GAMEID_TO_GADGET_NAME[OPERATOR_GADGET_IDS[opid]] == gadget_name
 
 
 def test_sentry_striker_excluded_from_table():

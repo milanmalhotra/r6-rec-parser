@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+## v0.2.3 — OPERATOR_GADGET_IDS coverage: 13 more operators (2026-08-05)
+
+- Root-caused the "some matches aren't fully extracting weapons" report: for
+  most affected players, `recparser/combat.py`'s raw loadout-spawn scan was
+  finding the block correctly the whole time - the drop happened downstream
+  in `derive_loadout_attribution` (`recparser/round.py`), which can only
+  place a loadout when the player's declared operator has an entry in
+  `OPERATOR_GADGET_IDS`. 23 of 78 known operators had no entry at all, so
+  any player using one of them was unconditionally dropped from output
+  every time, regardless of whether the byte data was fine.
+- Filled 13 of those 23 (Amaru, Capitao, Clash, Frost, Hibana, IQ, Jackal,
+  Maestro, Maverick, Mira, Nokk, Rook, Sledge) using a ground-truth
+  operator->gadget-name mapping the project owner supplied (Postgres
+  export, `resources/operator_abilities.csv`, not committed), cross-checked
+  against `recparser/gadget_names.py`'s already corpus-derived GID->name
+  table - every GID was already independently decoded from real match data
+  under an unambiguous name, this just linked it to its operator. See
+  `recparser/operator_gadget_ids.py`'s module docstring for the full method
+  and `tests/test_operator_gadget_ids.py::test_newly_filled_operators_resolve_to_known_gadgets`.
+- Corpus-wide impact (49 local matches, `tools/research/
+  scratch_second_placeholder_scan.py`): unresolved loadout-attribution
+  rounds dropped from 128 to 99 (128 = every round with an unmatched player
+  after excluding the two already-handled special cases, Solid Snake
+  placeholder and Sentry/Striker). The remaining 99 are a mix of: 6 more
+  operators (Iana, Oryx, Pulse, Sens, Skopos, Tachanka) whose gadget GID
+  isn't decoded anywhere yet (needs real byte research, not just a lookup),
+  and a small number of **confirmed genuine header-corruption cases** -
+  same defect class as the already-documented Solid Snake placeholder
+  (`SOLID_SNAKE_PLACEHOLDER_ID`), but with a *different* operator id
+  written into the header instead of the player's real pick. Directly
+  verified one instance byte-for-byte: in match `1359d5b2` round 1, player
+  `CoachOwnage` is declared operator "Gridlock" in the header, but their
+  loadout block's exclusive gadget is unambiguously Montagne's
+  (`EXTENDABLE SHIELD`); the same round's `Scopez.qt` is declared "Deimos"
+  but carries Buck's `SKELETON KEY` (confirmed against the project owner's
+  ground-truth mapping too). This second corruption pattern is NOT yet
+  fixed - it needs its own design decision (how to safely generalize the
+  Solid-Snake gadget-cross-check correction pass without risking silently
+  masking unrelated decode bugs) and is being tracked as a follow-up rather
+  than rushed in this session.
+- Also confirmed real-game behavior worth a future fix: shield operators
+  (Clash, Montagne, Blitz) and Blackbeard currently show their one weapon
+  in the `secondaryWeapon` field with `primaryWeapon` blank, matching how
+  the `.rec` file itself encodes it - but per the project owner, this
+  should be presented as the primary slot to match how the game actually
+  behaves. Not changed this session (deviating from the raw byte encoding
+  is a deliberate design call, not a bug fix).
+
 ## v0.2.2 — Solid Snake secondary weapon name (2026-08-04)
 
 - `recparser/weapon_names.py`: added GameID `0x68a6f1853b` -> `TACIT .45`,

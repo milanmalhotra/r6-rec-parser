@@ -138,7 +138,7 @@ def test_parse_match_real_folder():
     # design (this project's error contract), which is correct behavior but
     # not what this test is checking.
     d = parse_match(FOLDER, strict=False)
-    assert d["parserVersion"] == "0.2.2"
+    assert d["parserVersion"] == "0.2.3"
     assert d["matchID"] == "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c"
     assert len(d["rounds"]) == 3
     assert [r["roundNumber"] for r in d["rounds"]] == sorted(

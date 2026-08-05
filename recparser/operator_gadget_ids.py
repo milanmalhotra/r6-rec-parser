@@ -23,12 +23,26 @@ derive_loadout_attribution() falls back to safe elimination / an honest
 per-player error for anyone missing here. Extend this table the same way
 (more replay data -> re-run the derivation) rather than adding entries by
 hand.
+
+2026-08-05: 13 more entries added (Amaru, Capitao, Clash, Frost, Hibana, IQ,
+Jackal, Maestro, Maverick, Mira, Nokk, Rook, Sledge) via a second, distinct
+derivation method: the project owner supplied a ground-truth operator ->
+gadget-name mapping (Postgres export), cross-referenced against
+recparser/gadget_names.py's already corpus-derived GAMEID_TO_GADGET_NAME
+table. Each of these 13 GIDs had already been independently decoded from
+real match data under an unambiguous single name; this just links the
+known GID to its operator. These were the operators most frequently
+dropped from loadout output entirely (no exclusive-gadget entry meant
+derive_loadout_attribution's primary matching pass could never place them),
+which was the dominant cause of the "missing loadout" bug investigated the
+same session - see CHANGELOG.md.
 """
 
 # operator_id -> unique operator_gadget GameID
 OPERATOR_GADGET_IDS: dict[int, int] = {
     104189664390: 263102439738,  # Ace
     104189662071: 348621050630,  # Alibi
+    104189663607: 365494665476,  # Amaru
     104189664704: 282357292860,  # Aruni
     92270642656: 310236830759,  # Ash
     378305069945: 373332376744,  # Azami
@@ -37,8 +51,10 @@ OPERATOR_GADGET_IDS: dict[int, int] = {
     92270642539: 303618727677,  # Blitz
     288200866821: 392233470736,  # Brava
     92270642474: 248730155884,  # Buck
+    92270644215: 310236839723,  # Capitao
     92270642682: 363107682601,  # Castle
     92270644241: 238373640504,  # Caveira
+    104189662280: 415620825710,  # Clash
     374667787816: 402828613593,  # Deimos
     374667787937: 424122402879,  # Denari
     92270644007: 310236847762,  # Doc
@@ -48,25 +64,35 @@ OPERATOR_GADGET_IDS: dict[int, int] = {
     288200867339: 393596493700,  # Fenrir
     104189661965: 319577384001,  # Finka
     328397386974: 319577330914,  # Flores
+    92270642500: 238373640875,  # Frost
     92270642032: 238373640936,  # Fuze
     92270642084: 327947389287,  # Glaz
     104189663698: 375624856243,  # Goyo
     174977508808: 238373641084,  # Gridlock
     374667788042: 385049526227,  # Grim
+    92270642240: 310236853957,  # Hibana
+    92270642578: 238373641179,  # IQ
+    92270644345: 325532626269,  # Jackal
     92270642604: 238373641295,  # Jager
     161289666230: 238373641367,  # Kaid
     104189663920: 238373639946,  # Kali
     92270641980: 367232063010,  # Kapkan
     92270642266: 348621045299,  # Lesion
     104189661861: 319577384075,  # Lion
+    104189662175: 238373641564,  # Maestro
+    104189662384: 310236856380,  # Maverick
     104189664273: 357494096310,  # Melusi
+    92270644319: 238373641646,  # Mira
     92270644033: 238373641701,  # Montagne
     174977508820: 310236856488,  # Mozzie
     92270642318: 238373641786,  # Mute
+    104189663024: 238373641880,  # Nokk
     161289666248: 248730227053,  # Nomad
     288200867444: 365494634552,  # Osa
     395943091136: 397807658736,  # Ram
     386098331923: 413521668058,  # Rauora
+    92270644059: 238373642106,  # Rook
+    92270642344: 238373642167,  # Sledge
     92270642396: 339570004345,  # Smoke
     391752120891: 387456837682,  # Solis
     92270642422: 434312742685,  # Thatcher
