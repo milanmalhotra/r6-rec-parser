@@ -7047,6 +7047,70 @@
       "detail": "loadout KiaSoulEnjoyer operator: ours='SolidSnake' ref='Solid Snake'",
       "verdict": "r6data-bug",
       "note": "operator id 444310693746 correctly resolves to the real operator Solid Snake (recparser/ids.py MANUAL_OPERATOR_SUPPLEMENT; see recparser/operator_gadget_ids.py SOLID_SNAKE_PLACEHOLDER_ID for the corpus evidence and project-owner confirmation) - the only remaining delta is r6data's spaced display string vs our PascalCase-no-space naming convention (matches every other entry in OPERATORS), a format difference, not a data error (session 8 solid-snake investigation)"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "loadouts",
+      "detail": "loadout PinkExpo gadgets: ours=['F2', 'FRAG GRENADE', 'RADAR', 'TACIT .45'] ref=['F2', 'FRAG GRENADE', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
+      "round": 4,
+      "field": "loadouts",
+      "detail": "loadout AnnieFlankYa13 gadgets: ours=['F2', 'FRAG GRENADE', 'RADAR', 'TACIT .45'] ref=['F2', 'FRAG GRENADE', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
+      "round": 1,
+      "field": "loadouts",
+      "detail": "loadout silashillsilly gadgets: ours=['F2', 'RADAR', 'STUN GRENADE', 'TACIT .45'] ref=['F2', 'RADAR', 'STUN GRENADE']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "45d476e7-1b73-44c7-9e51-581e077ec869",
+      "round": 4,
+      "field": "loadouts",
+      "detail": "loadout Guino. gadgets: ours=['F2', 'OSP EMP IMPACT', 'RADAR', 'TACIT .45'] ref=['F2', 'OSP EMP IMPACT', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "c25811a6-c660-4c1a-a4ba-53d703a03e6d",
+      "round": 0,
+      "field": "loadouts",
+      "detail": "loadout alvaggs. gadgets: ours=['F2', 'FRAG GRENADE', 'RADAR', 'TACIT .45'] ref=['F2', 'FRAG GRENADE', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "c25811a6-c660-4c1a-a4ba-53d703a03e6d",
+      "round": 1,
+      "field": "loadouts",
+      "detail": "loadout Konqcr gadgets: ours=['F2', 'FRAG GRENADE', 'RADAR', 'TACIT .45'] ref=['F2', 'FRAG GRENADE', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "da214a10-e06d-4958-a894-730c2f1e8a81",
+      "round": 0,
+      "field": "loadouts",
+      "detail": "loadout ThatDae gadgets: ours=['F2', 'FRAG GRENADE', 'RADAR', 'TACIT .45'] ref=['F2', 'FRAG GRENADE', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
+    },
+    {
+      "matchId": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
+      "round": 3,
+      "field": "loadouts",
+      "detail": "loadout KiaSoulEnjoyer gadgets: ours=['F2', 'FRAG GRENADE', 'RADAR', 'TACIT .45'] ref=['F2', 'FRAG GRENADE', 'RADAR']",
+      "verdict": "ours-bug",
+      "note": "gadgets not in this slice's scope (session 7)"
     }
   ]
 }

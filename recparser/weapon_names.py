@@ -216,4 +216,7 @@ GAMEID_TO_WEAPON_NAME: dict[int, str] = {
     0x663de4de54: 'Reaper MK2',
     0x663de620dd: 'SUPER SHORTY',
     0x66ca57c353: 'T-95 LSW',
+    # Solid Snake placeholder's secondary (see recparser/operator_gadget_ids.py's
+    # SOLID_SNAKE_PLACEHOLDER_ID) - project owner confirmation, 2026-08-04.
+    0x68a6f1853b: 'TACIT .45',
 }

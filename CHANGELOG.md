@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## v0.2.2 — Solid Snake secondary weapon name (2026-08-04)
+
+- `recparser/weapon_names.py`: added GameID `0x68a6f1853b` -> `TACIT .45`,
+  the Solid Snake placeholder's secondary weapon (see `recparser/
+  operator_gadget_ids.py`'s `SOLID_SNAKE_PLACEHOLDER_ID`). Confirmed by the
+  project owner directly (same source as the operator name/primary-weapon
+  confirmation shipped in `v0.2.1`) - r6data's own reference never resolves
+  this GameID either (it falls back to the raw hex string), so this couldn't
+  be derived by the usual r6data-name-correlation method.
+- Resolves 25 of the 59 `loadouts` triage entries tagged "weapon GameID not
+  yet in `recparser/weapon_names.py`'s static table" (`eval/mismatch-
+  triage.json`) - all 25 were this one GameID, all Solid Snake placeholder
+  instances (confirmed by their shared `F2` primary + unresolved-secondary
+  signature). The remaining 34 (3 more real, non-placeholder GameIDs plus a
+  separate `ref=''` gap class) are still open - candidate names were
+  supplied by the project owner (Sledge secondary: `P226 MK 25` or `Reaper
+  MK2`; Rauora primary: `417` or `M249`; Fuze primary: `AK-12`, `6P41`, or
+  `BALLISTIC SHIELD`) but a magazine-size correlation attempt to disambiguate
+  them produced inconsistent, unreliable readings (same weapon name showing
+  wildly different `magazineSize`/`weaponCategory` across corpus samples -
+  a data-alignment artifact, not a usable fingerprint) and was abandoned
+  rather than guess.
+
 ## v0.2.1 — accumulated Phase 2/3 fixes since v0.2.0, incl. Solid Snake operator id (2026-08-04)
 
 `PARSER_VERSION` bump: everything below had already merged to master under
