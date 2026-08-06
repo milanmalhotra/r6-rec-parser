@@ -144,6 +144,15 @@ def derive_loadout_attribution(st: RoundState, strict: bool,
         unmatched_loadouts.remove(lo)
         unmatched_idxs.remove(i)
 
+    # A block that resolved nothing at all (combat.py's read_loadout_spawn
+    # legitimately captures these - a real duplicate/retransmission artifact,
+    # not a real player's data, see its docstring) can never be matched by
+    # the gid-based pass above (gid=None never equals a real expected_gid),
+    # but it DOES inflate the leftover count below, blocking elimination for
+    # an otherwise-resolvable round (confirmed: 2026-08-05 solo custom-game
+    # corpus). It carries zero attribution value either way - drop it.
+    unmatched_loadouts = [lo for lo in unmatched_loadouts if lo != Loadout()]
+
     if len(unmatched_idxs) == 1 and len(unmatched_loadouts) == 1:
         i, lo = unmatched_idxs[0], unmatched_loadouts[0]
         if players[i].operator == SOLID_SNAKE_PLACEHOLDER_ID:

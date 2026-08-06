@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+## v0.2.5 — loadout-block detection is now content-anchored, not a fixed offset/counter (2026-08-05)
+
+- Fixed `recparser/combat.py`'s `read_loadout_spawn`: gadget/weapon data was
+  silently missing for controlled custom-game recordings even for a single,
+  never-swapped operator pick - traced to two stacked, previously-unknown
+  bugs, both now root-caused with real corpus evidence:
+  - `LOADOUT_BLOCK_OFFSET` (a fixed 105-byte distance from the spawn-event
+    anchor to the block's first byte) only held for real matchmaking.
+    Bot-filled custom games consistently needed 185 bytes instead - a
+    stable +80 byte shift, confirmed across every local custom-game round.
+  - `SPAWN_COUNTER_LOADOUT` (required to equal exactly 494) isn't a fixed
+    protocol constant - it's a running count of some preceding event type
+    that drifts with unrelated prep-phase activity. A real recording needed
+    498 for an otherwise perfectly normal block. This wasn't operator-
+    specific: any player's block could silently vanish this way, including
+    in the real corpus (not just customs) - likely the true explanation for
+    every previously-unexplained "loadout block missing entirely" case.
+  - Fix: anchor block detection on this player's own MeleeWeapon tag
+    (confirmed always the block's first slot) found via a bounded content
+    search from the spawn event, instead of trusting either magic number.
+- Two more bugs surfaced once decoding actually worked on custom-game data:
+  a genuine verbatim retransmission of the same loadout event at a far-away
+  stream offset (byte-for-byte duplicate content, not just a nearby
+  collision) now gets deduped by content instead of position; and a
+  coincidental AUX-tag match inside zero-padding (gid exactly 0, never a
+  real GameID in this format) is treated as absent, not a fake real value.
+- `recparser/round.py`'s `derive_loadout_attribution`: a genuinely
+  decoded-but-uninformative loadout block (nothing resolved) is now
+  excluded from the "exactly one leftover" elimination count - it can never
+  legitimately match a specific player, but was blocking otherwise-
+  resolvable single-player rounds.
+- Net effect, verified against 8 controlled custom-game recordings covering
+  Oryx, Pulse, Tachanka, Skopos, Iana, and Sens (the six operators still
+  missing from `OPERATOR_GADGET_IDS` as of v0.2.3): all 8 rounds now
+  attribute cleanly with zero errors, each yielding a single, elimination-
+  verified candidate gadget GID - unblocking that table (tracked
+  separately, not filled in this change).
+- `PARSER_VERSION` bumped 0.2.4 -> 0.2.5 to force re-ingestion.
+
 ## v0.2.4 — atk_op_swap now matches the correct player (2026-08-05)
 
 - Fixed `recparser/events.py`'s `read_atk_op_swap`: mid-round operator swaps

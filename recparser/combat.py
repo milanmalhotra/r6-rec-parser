@@ -36,8 +36,7 @@ class CombatState:
     loadouts: list[Loadout] = field(default_factory=list)
 
 
-SPAWN_COUNTER_LOADOUT = 494
-LOADOUT_BLOCK_OFFSET = 105  # from r.offset to the loadout block's first byte
+LOADOUT_ANCHOR_SEARCH = 300  # bounded window from r.offset to find the block's own MeleeWeapon tag
 LOADOUT_SLOT_SIZE = 16
 LOADOUT_MAX_SCAN = 600  # generous margin over the ~506-byte typical block
 PRIMARY_WEAPON_AUX = 0xC2CFDC64
@@ -46,14 +45,27 @@ MELEE_WEAPON_AUX = 0x651A966E
 OPERATOR_GADGET_AUX = 0x1DA32C08
 SECONDARY_GADGET_AUX = 0xAFB455D8
 REINFORCEMENT_AUX = 0x9B559835
+MELEE_WEAPON_AUX_BYTES = MELEE_WEAPON_AUX.to_bytes(4, "little")
 
 
 def read_loadout_spawn(r: ByteReader, st: RoundState) -> None:
-    counter = int.from_bytes(r.data[r.offset - 8:r.offset - 4], "little")
-    if counter != SPAWN_COUNTER_LOADOUT:
-        return
+    # 2026-08-05: was gated on a fixed counter (SPAWN_COUNTER_LOADOUT == 494)
+    # and a fixed distance from r.offset (LOADOUT_BLOCK_OFFSET == 105) to the
+    # block's first byte. Both turned out to be untrustworthy: the counter is
+    # a running count of some preceding event type that drifts with unrelated
+    # prep-phase activity (a controlled custom-game recording needed 498, not
+    # 494, for an otherwise perfectly normal block - it wasn't Skopos-
+    # specific, any player's block could silently vanish this way), and the
+    # fixed distance only held for real matchmaking - bot-filled custom games
+    # consistently needed 185 bytes instead of 105. Anchoring on this
+    # player's own MeleeWeapon tag (always the block's first slot, off==0)
+    # is self-adapting to both and doesn't need either magic number.
+    anchor_window = r.data[r.offset:r.offset + LOADOUT_ANCHOR_SEARCH]
+    melee_pos = anchor_window.find(MELEE_WEAPON_AUX_BYTES)
+    if melee_pos == -1:
+        return  # not a real loadout-spawn event (false-positive signature match)
+    block_start = r.offset + melee_pos - 8
 
-    block_start = r.offset + LOADOUT_BLOCK_OFFSET
     lo = Loadout()
     off = 0
     while off < LOADOUT_MAX_SCAN - LOADOUT_SLOT_SIZE:
@@ -62,22 +74,37 @@ def read_loadout_spawn(r: ByteReader, st: RoundState) -> None:
         aux = int.from_bytes(r.data[block_start + off + 8:block_start + off + 12], "little")
         if off > 0 and aux == MELEE_WEAPON_AUX:
             break  # entered the next player's block
+        # 0 is never a real GameID in this format (confirmed: real corpus data
+        # shows a coincidental AUX-tag match inside otherwise-zero padding,
+        # same shape as REINFORCEMENT_AUX's existing zero-exclusion below) -
+        # treat it the same as "no tag found here", not a real assignment.
         if aux == PRIMARY_WEAPON_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
-            lo.primary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
+            if gid != 0:
+                lo.primary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
         elif aux == SECONDARY_WEAPON_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
-            lo.secondary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
+            if gid != 0:
+                lo.secondary_weapon = GAMEID_TO_WEAPON_NAME.get(gid)
         elif aux == OPERATOR_GADGET_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
-            lo.operator_gadget_gid = gid
-            lo.operator_gadget = GAMEID_TO_GADGET_NAME.get(gid)
+            if gid != 0:
+                lo.operator_gadget_gid = gid
+                lo.operator_gadget = GAMEID_TO_GADGET_NAME.get(gid)
         elif aux == SECONDARY_GADGET_AUX:
             gid = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
-            lo.secondary_gadget = GAMEID_TO_GADGET_NAME.get(gid)
+            if gid != 0:
+                lo.secondary_gadget = GAMEID_TO_GADGET_NAME.get(gid)
         elif aux == REINFORCEMENT_AUX:
             val = int.from_bytes(r.data[block_start + off:block_start + off + 8], "little")
             if val != 0:
                 lo.has_reinforcement = True
         off += 1
+
+    if lo in st.combat.loadouts:
+        # A byte-for-byte duplicate of a block already captured - confirmed
+        # in real corpus data: the same loadout event can be retransmitted
+        # verbatim at a far-away stream offset, not just a nearby false
+        # positive re-finding the same block_start.
+        return
     st.combat.loadouts.append(lo)

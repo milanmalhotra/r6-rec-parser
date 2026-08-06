@@ -162,8 +162,11 @@ _ROSTER_SIG = b"\xde\xad\xbe\xef"   # synthetic signature for the patched PATTER
 def _roster_listener(r, st):
     st.header.players = [HeaderPlayer(username="stub")]
     # one loadout to pair with the one player, or derive_loadout_attribution
-    # would report a count mismatch of its own
-    st.combat.loadouts.append(Loadout())
+    # would report a count mismatch of its own. Must carry at least one
+    # resolved field - a bare Loadout() is now filtered out before the
+    # single-leftover elimination pass (2026-08-05: it's indistinguishable
+    # from a real "nothing resolved" retransmission artifact, see round.py).
+    st.combat.loadouts.append(Loadout(primary_weapon="STUB"))
 
 
 def _positions_stub() -> bytes:
@@ -260,7 +263,8 @@ def test_parse_round_threads_extra_ids_by_username(tmp_path, monkeypatch):
 
     def _eve_roster(r, st):
         st.header.players = [HeaderPlayer(id=PLACEHOLDER, username="eve")]
-        st.combat.loadouts.append(Loadout())
+        # must carry a resolved field - see _roster_listener's comment above
+        st.combat.loadouts.append(Loadout(primary_weapon="STUB"))
 
     monkeypatch.setattr(round_module, "PATTERNS",
                         [("roster", _ROSTER_SIG, _eve_roster)])
@@ -538,6 +542,29 @@ def test_derive_loadout_attribution_single_leftover_elimination():
     errors: list[dict] = []
     derive_loadout_attribution(st, strict=True, errors=errors)
     assert st.combat.loadouts[0].username == "carol"
+    assert errors == []
+
+
+def test_derive_loadout_attribution_single_leftover_ignores_uninformative_extra():
+    # Real corpus finding (2026-08-05, solo custom-game Iana round): a second,
+    # genuinely-decoded-but-uninformative loadout block (nothing resolved -
+    # combat.py's read_loadout_spawn legitimately captures these, see
+    # test_combat.py) can sit alongside the one real block for a solo
+    # player. Without filtering, "exactly 1 unmatched loadout" never holds
+    # (there are 2) and a resolvable single-player round fails to attribute.
+    from recparser.operator_gadget_ids import OPERATOR_GADGET_IDS
+    UNKNOWN_OP_ID = max(OPERATOR_GADGET_IDS) + 999  # guaranteed not in the table
+    st = _state()
+    st.header.players = [HeaderPlayer(username="carol", operator=UNKNOWN_OP_ID)]
+    st.combat = CombatState(loadouts=[
+        Loadout(primary_weapon="MP7"),
+        Loadout(),  # uninformative - nothing resolved, must not block elimination
+    ])
+    errors: list[dict] = []
+    derive_loadout_attribution(st, strict=True, errors=errors)
+    (lo,) = st.combat.loadouts
+    assert lo.username == "carol"
+    assert lo.primary_weapon == "MP7"
     assert errors == []
 
 
