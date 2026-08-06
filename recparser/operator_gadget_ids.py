@@ -36,6 +36,23 @@ dropped from loadout output entirely (no exclusive-gadget entry meant
 derive_loadout_attribution's primary matching pass could never place them),
 which was the dominant cause of the "missing loadout" bug investigated the
 same session - see CHANGELOG.md.
+
+2026-08-05: 6 more entries added (Iana, Oryx, Pulse, Sens, Skopos, Tachanka)
+via a third, distinct derivation method: controlled, single-round custom
+games where the project owner picked one of these operators immediately
+with no mid-round swap, then let derive_loadout_attribution's own
+single-leftover elimination pair the one real player against the one real
+loadout block - safe by construction (mathematically forced, not a
+statistical vote), same mechanism already trusted elsewhere in this
+module. Only possible after two prerequisite bugs were fixed the same
+session (see CHANGELOG.md v0.2.4/v0.2.5): mid-round operator-swap
+misattribution, and loadout-block detection silently missing data in
+custom games (a fixed byte offset and an assumed-constant event counter
+both turned out to vary). Skopos's GID (408633399920, PANTHEON SHELLS)
+resolves to an already corpus-derived name in gadget_names.py; the other
+five don't yet have a resolved name there (insufficient corpus samples
+under the name-correlation method), consistent with why they were among
+the hardest gaps to close.
 """
 
 # operator_id -> unique operator_gadget GameID
@@ -71,6 +88,7 @@ OPERATOR_GADGET_IDS: dict[int, int] = {
     174977508808: 238373641084,  # Gridlock
     374667788042: 385049526227,  # Grim
     92270642240: 310236853957,  # Hibana
+    104189664038: 261951860696,  # Iana
     92270642578: 238373641179,  # IQ
     92270644345: 325532626269,  # Jackal
     92270642604: 238373641295,  # Jager
@@ -88,13 +106,18 @@ OPERATOR_GADGET_IDS: dict[int, int] = {
     92270642318: 238373641786,  # Mute
     104189663024: 238373641880,  # Nokk
     161289666248: 248730227053,  # Nomad
+    104189664155: 263102425208,  # Oryx
     288200867444: 365494634552,  # Osa
+    92270642708: 362853856579,  # Pulse
     395943091136: 397807658736,  # Ram
     386098331923: 413521668058,  # Rauora
     92270644059: 238373642106,  # Rook
+    384797789346: 376357912467,  # Sens
+    386098331713: 408633399920,  # Skopos
     92270642344: 238373642167,  # Sledge
     92270642396: 339570004345,  # Smoke
     391752120891: 387456837682,  # Solis
+    291437347686: 310236858956,  # Tachanka
     92270642422: 434312742685,  # Thatcher
     92270642760: 238373642425,  # Thermite
     373711624351: 365494678721,  # Thorn

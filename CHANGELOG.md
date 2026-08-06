@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## v0.2.6 — OPERATOR_GADGET_IDS coverage: final 6 operators (2026-08-05)
+
+- Filled the last 6 gaps in `recparser/operator_gadget_ids.py`'s
+  `OPERATOR_GADGET_IDS` (Iana, Oryx, Pulse, Sens, Skopos, Tachanka), closing
+  the gap this session started with. Derived via a third method: controlled,
+  single-round custom games (one operator picked immediately, no mid-round
+  swap) where `derive_loadout_attribution`'s own single-leftover elimination
+  paired the one real player against the one real loadout block - safe by
+  construction, not a statistical vote, the same mechanism already trusted
+  elsewhere in this table. Only possible after the two prerequisite bugs
+  fixed earlier the same session (v0.2.4's operator-swap misattribution and
+  v0.2.5's loadout-block detection gaps) - both blocked this data from being
+  collectable at all before now.
+- Skopos's GID (408633399920) resolves to an already-known name in
+  `gadget_names.py`, PANTHEON SHELLS. The other five don't have a resolved
+  name there yet (insufficient corpus samples under the existing name-
+  correlation method) but are verified by raw GID, matching this session's
+  earlier independent real-corpus candidates for each.
+- `PARSER_VERSION` bumped 0.2.5 -> 0.2.6 to force re-ingestion.
+
 ## v0.2.5 — loadout-block detection is now content-anchored, not a fixed offset/counter (2026-08-05)
 
 - Fixed `recparser/combat.py`'s `read_loadout_spawn`: gadget/weapon data was

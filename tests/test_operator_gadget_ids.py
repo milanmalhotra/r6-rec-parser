@@ -45,6 +45,33 @@ def test_newly_filled_operators_resolve_to_known_gadgets():
         assert GAMEID_TO_GADGET_NAME[OPERATOR_GADGET_IDS[opid]] == gadget_name
 
 
+def test_custom_game_elimination_operators_resolve_to_known_gid():
+    # 2026-08-05: filled from controlled, single-round custom games (one
+    # operator picked immediately, no mid-round swap) where
+    # derive_loadout_attribution's own single-leftover elimination paired
+    # the one real player against the one real loadout block - safe by
+    # construction, not a statistical vote. Only Skopos's GID has a resolved
+    # name in gadget_names.py yet; the other five are verified by raw GID
+    # only (matches this session's earlier, independent real-corpus
+    # candidates for each - see CHANGELOG.md v0.2.5 / docs research notes).
+    from recparser.ids import OPERATORS
+    from recparser.gadget_names import GAMEID_TO_GADGET_NAME
+
+    expected_gid_by_operator = {
+        "Iana": 261951860696,
+        "Oryx": 263102425208,
+        "Pulse": 362853856579,
+        "Sens": 376357912467,
+        "Skopos": 408633399920,
+        "Tachanka": 310236858956,
+    }
+    name_to_id = {name: oid for oid, name in OPERATORS.items()}
+    for op_name, gid in expected_gid_by_operator.items():
+        opid = name_to_id[op_name]
+        assert OPERATOR_GADGET_IDS[opid] == gid
+    assert GAMEID_TO_GADGET_NAME[expected_gid_by_operator["Skopos"]] == "PANTHEON SHELLS"
+
+
 def test_sentry_striker_excluded_from_table():
     # Confirmed no unique gadget exists for either - must never be guessed.
     assert SENTRY_ID not in OPERATOR_GADGET_IDS
