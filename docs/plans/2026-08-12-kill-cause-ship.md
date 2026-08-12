@@ -216,7 +216,7 @@ In `read_match_feedback`, replace line 125 (`u.headshot = r.uint8() == 1`) with:
         # malformed tail leaves cause_id at 0 and the kill event is still
         # recorded below. Without this the exception would propagate to
         # round.py:204, which would log a listener error and lose the kill
-        # entirely - regressing the differential eval from 100.0%.
+        # entirely - regressing the differential eval.
         u.cause_id = 0
 ```
 
@@ -507,7 +507,7 @@ Expected: PASS, 4 passed.
 `eval/compare.py:19-27`'s `_feed_multiset` projects each feedback entry onto exactly `(name, username, target, headshot)`, so a new key cannot move the score. Verify by measurement rather than assumption:
 
 Run: `venv/Scripts/python eval/run_eval.py`
-Expected: TOTAL still 100.0% over 29 matches / 113 rounds. If it moved, stop and investigate before committing.
+Expected: TOTAL 96.71% (2849/2946) across 14 matches. This is the measured pre-existing baseline on this branch as of 2026-08-12 - NOT 100.0%, and not a regression. Verified twice with the cause change stashed: the figure is bit-identical with and without it. The 97 mismatch points are 67 player-operator plus 30 map.name, both cases where this parser deliberately and correctly diverges from the frozen r6-dissect reference (our map-ID fix vs the reference's raw `Map(...)` placeholder; our documented atk_op_swap handle matching vs Go's incomplete uiID quick fix). Only 14 of the 29 reference matches still exist locally - the game rotates MatchReplay. What matters for this task: the number must not MOVE. If it differs from 96.71%, stop and investigate before committing.
 
 - [ ] **Step 6: Run the full suite**
 
@@ -526,9 +526,10 @@ shape as the existing operator field. The key is omitted when no cause id was
 decoded; name is null for a decoded-but-unnamed id, which is an honest unknown
 rather than a guess.
 
-Differential eval re-measured at 100.0% - compare.py projects feedback entries
-onto (type, username, target, headshot) and ignores other keys, so the new
-field is invisible to it by construction.
+Differential eval unchanged at 96.71% (the pre-existing branch baseline, not
+100.0%) - compare.py projects feedback entries onto
+(type, username, target, headshot) and ignores other keys, so the new field is
+invisible to it by construction.
 MSGEOF
 ```
 
@@ -980,7 +981,7 @@ Extraction should be at or near 100%. If it is materially below, that is a decod
 - [ ] **Step 3: Re-run the differential eval**
 
 Run: `venv/Scripts/python eval/run_eval.py`
-Expected: TOTAL 100.0%, unchanged. Record it for the CHANGELOG.
+Expected: TOTAL 96.71% (2849/2946) across 14 matches - the pre-existing baseline, unchanged. Record the actual figure for the CHANGELOG. Do not write 100.0%: that number is stale (measured 2026-07-14, before two intentional divergences from the reference and before MatchReplay rotation cut the local sample to 14 matches).
 
 - [ ] **Step 4: Commit**
 
@@ -1030,7 +1031,8 @@ Insert below `## Unreleased`, using the real measured figures from Task 6 - no e
   failure mode v0.2.5 had to fix in `read_loadout_spawn`.
 - Cause is strictly additive: the walk is exception-wrapped so a truncated or
   malformed tail yields no cause while the kill event is still recorded.
-  Differential eval re-measured at 100.0%, unchanged.
+  Differential eval re-measured at 96.71% (2849/2946, 14 matches), unchanged by
+  this work. See the eval-baseline note below.
 - New `recparser/cause_names.py` resolves cause ids to names. Entries are
   admitted only by ground truth (a 12-round controlled match with causes
   written down before parsing) or by intersecting killers' resolved loadout
@@ -1112,7 +1114,7 @@ venv/Scripts/python -m pytest -q
 venv/Scripts/python eval/run_eval.py
 venv/Scripts/python eval/run_eval_cause.py
 ```
-Expected: all tests pass; differential eval 100.0%; cause eval matches the figures written into the CHANGELOG. If a figure drifted, correct the CHANGELOG - do not leave a stale number.
+Expected: all tests pass; differential eval 96.71% (unchanged baseline); cause eval matches the figures written into the CHANGELOG. If a figure drifted, correct the CHANGELOG - do not leave a stale number.
 
 - [ ] **Step 8: Commit**
 
@@ -1133,7 +1135,7 @@ MSGEOF
 ## Done When
 
 - `venv/Scripts/python -m pytest -q` passes with no skips other than the absent-sample integration cases.
-- `eval/run_eval.py` reports 100.0%, unchanged from before this work.
+- `eval/run_eval.py` reports 96.71% (2849/2946, 14 matches) - unchanged from before this work. Not 100.0%; see the eval-baseline note.
 - `eval/run_eval_cause.py` reports its figures and they appear verbatim in the CHANGELOG.
 - `tests/test_kill_cause_integration.py` passes 13/13 when the GT sample is present.
 - No id in `cause_names.py` contradicts ground truth, and `70077334926` resolves to `None`.
