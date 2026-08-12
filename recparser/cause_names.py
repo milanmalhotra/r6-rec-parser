@@ -27,7 +27,11 @@ Covers 37 distinct ids: 7 from ground truth plus 30 corpus-only entries
 its ground-truth entry and is listed once, in the GT block). Two
 ground-truth ids are omitted pending verification of their exact name
 strings: 133651070306 (breach charge) and 291437347555 (Tachanka's
-Shumikha launcher); neither appeared in the corpus. A cause id absent
+Shumikha launcher). Each appears exactly once in the corpus, both only in
+the controlled ground-truth match Match-2026-08-10_22-26-50-37808 (rounds
+7 and 11) and never in a real matchmaking replay. They stay unnamed
+because a single appearance cannot clear the sample floor, and because
+that recording's loadouts do not decode. A cause id absent
 from this table resolves to None, never a guess - the same contract
 weapon_names.py and gadget_names.py hold.
 """

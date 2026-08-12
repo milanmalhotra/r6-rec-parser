@@ -115,8 +115,10 @@ corpus:
    Fuze cluster charge, but 8 organic kills by operators who cannot use
    cluster charges carry the same id, so a single name would be wrong for most
    of its appearances. GT confirms what it means in one context, not that the
-   name generalises. The 12 GT rounds cover 10 distinct ids, so 9 are admitted
-   here.
+   name generalises. The 12 GT rounds cover 10 distinct ids; 7 were admitted
+   here at seed time, 1 withheld as the known two-context anomaly
+   (`70077334926`), and 2 left unnamed pending verification of their exact
+   name strings (133651070306, 291437347555).
 
 Intersection, not plurality voting. This mirrors the single-leftover
 elimination already trusted for `OPERATOR_GADGET_IDS` - safe by construction
@@ -192,7 +194,7 @@ New cases:
 7. Go dedup rule still keeps the first record.
 8. Serializer omits `cause` at id 0.
 9. Serializer emits `{"name": null, "id": N}` for a known-but-unnamed id.
-10. `cause_names.py`: each of the 9 admitted GT ids resolves to its GT name;
+10. `cause_names.py`: each of the 7 admitted GT ids resolves to its GT name;
     `70077334926` resolves to `None`.
 
 Integration: assert all 12 controlled-match causes from match

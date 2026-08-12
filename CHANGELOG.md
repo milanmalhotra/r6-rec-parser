@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+## v0.2.7 - kill cause: which weapon, gadget, or ability caused each kill (2026-08-12)
+
+- `matchFeedback` Kill entries now carry `cause: {name, id}`. The id is the
+  `f86cdd65` prop in the kill record's tail, past where the decoder previously
+  stopped reading (the headshot byte); r6-dissect has no counterpart field.
+  Decoded by a content-anchored TLV walk - every prop validated by its `0x22`
+  tag, with a 20-prop ceiling - never by offset arithmetic, which is the
+  failure mode v0.2.5 had to fix in `read_loadout_spawn`.
+- Cause is strictly additive: the walk is exception-wrapped so a truncated or
+  malformed tail yields no cause while the kill event is still recorded.
+  Differential eval re-measured at 96.71% (2849/2946, 14 matches), unchanged by
+  this work. See the eval-baseline note below.
+- New `recparser/cause_names.py` resolves cause ids to names. Entries are
+  admitted only by ground truth (a 12-round controlled match with causes
+  written down before parsing) or by intersecting killers' resolved loadout
+  items across every appearance of an id down to a singleton. Plurality voting
+  was rejected: it produces known-wrong names. An id absent from the table
+  resolves to `null`, never a guess.
+- `70077334926` deliberately ships unnamed. It is ground-truth-confirmed for a
+  Fuze cluster-charge kill, but 8 organic kills by operators who cannot use
+  cluster charges carry the same id. Distinguishing the two contexts needs a
+  DBNO-bleedout recording, which requires a third player and is not
+  collectable in a two-player custom game. Tracked in issue #20.
+- Eval (`eval/run_eval_cause.py`, 44 unique match folders, 1055 kills):
+  cause-id extraction 100.0% (1055/1055), name resolution 65.78% (694/1055),
+  controlled-match ground truth 12/12 rounds. The name table covers 37 ids
+  (7 from ground truth, 30 derived from the corpus); 59 distinct cause ids
+  remain unnamed.
+- Eval-baseline note: 96.71% is the current measured differential baseline,
+  not a regression from the 100.0% recorded on 2026-07-13. That older figure
+  is no longer reproducible - only 14 of the 29 reference matches still exist
+  locally, and all 97 mismatches are deliberate, documented divergences from
+  the frozen reference (map-ID fix, `atk_op_swap` handling). Tracked in
+  issue #21.
+- `PARSER_VERSION` bumped 0.2.6 -> 0.2.7 to force re-ingestion.
+
 ## v0.2.6 — OPERATOR_GADGET_IDS coverage: final 6 operators (2026-08-05)
 
 - Filled the last 6 gaps in `recparser/operator_gadget_ids.py`'s

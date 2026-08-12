@@ -148,3 +148,24 @@ Extend `read_match_feedback` to keep reading the TLV chain past the headshot
 byte; new `cause_id` (+ resolved `cause` name via a corpus-derived table like
 `gadget_names.py`); PARSER_VERSION bump; differential eval unaffected
 (r6-dissect has no cause field - validation is ground-truth-based).
+
+## Shipped (2026-08-12, v0.2.7)
+
+Shipped: `f86cdd65` as `cause: {name, id}` on Kill events
+(`events.py:_read_cause_id`), plus `recparser/cause_names.py` with 37 named
+ids - 7 from the phase-B ground truth, the other 30 derived by
+intersection-to-singleton (`tools/research/derive_cause_names.py`).
+Spec: `docs/specs/2026-08-12-kill-cause-ship-design.md`.
+
+NOT shipped, and why:
+- `70077334926` ships unnamed. The distinguishing DBNO-bleedout test needs a
+  third player (DBNO requires 2+ per team, and a 2-stack means friendly-fire
+  interference), so it is not collectable in the current controlled-recording
+  setup.
+- `82d816b6` / `419d9dd7` (killer/victim identity ids), the
+  retransmission-mutating props, `c198de70` / `782e7b50`, and Death-record
+  environmental causes remain decoded-but-unshipped research.
+- Phase C organic re-verification was not performed.
+
+Residue tracked in issue #20; the stale differential-eval baseline this work
+surfaced is tracked in issue #21.
