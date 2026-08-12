@@ -22,16 +22,17 @@ charge, yet 8 organic kills by operators who cannot use cluster charges share
 it. One name would be wrong for most of its appearances, so it stays unnamed.
 
 Covers 37 distinct ids: 7 from ground truth plus 30 corpus-only entries
-(derivation run 2026-08-12: 201 rounds scanned, 90 distinct ids seen,
+(derivation run 2026-08-12: 181 unique rounds scanned after
+cross-root folder dedup, 90 distinct ids seen,
 31 admitted, 59 rejected; the 31st admitted id, 44316587837, agrees with
 its ground-truth entry and is listed once, in the GT block). Two
 ground-truth ids are omitted pending verification of their exact name
 strings: 133651070306 (breach charge) and 291437347555 (Tachanka's
 Shumikha launcher). Each appears exactly once in the corpus, both only in
-the controlled ground-truth match Match-2026-08-10_22-26-50-37808 (rounds
-7 and 11) and never in a real matchmaking replay. They stay unnamed
-because a single appearance cannot clear the sample floor, and because
-that recording's loadouts do not decode. A cause id absent
+the controlled ground-truth match Match-2026-08-10_22-26-50-37808, in
+R08/R12 (roundNumber 7/11), and never in a real matchmaking replay. They
+stay unnamed because a single appearance cannot clear the sample floor,
+and because that recording's loadouts do not decode. A cause id absent
 from this table resolves to None, never a guess - the same contract
 weapon_names.py and gadget_names.py hold.
 """

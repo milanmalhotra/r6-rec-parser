@@ -43,8 +43,23 @@ def item_sets_by_cause(roots: list[Path]):
     """cause_id -> (list of killer item-name sets, set of killer names)."""
     sets = defaultdict(list)
     killers = defaultdict(set)
-    rec_files = sorted(f for root in roots for f in root.rglob("*.rec"))
-    print(f"scanning {len(rec_files)} .rec files under {len(roots)} root(s)")
+    seen: set[tuple[str, str]] = set()
+    rec_files: list[Path] = []
+    skipped_dupes = 0
+    for root in roots:
+        for f in sorted(root.rglob("*.rec")):
+            key = (f.parent.name, f.name)
+            if key in seen:
+                # The same match folder can sit under two roots (a preserved
+                # copy alongside the live game directory). Counting it twice
+                # would double every appearance count `n`, relaxing the sample
+                # floor. eval/run_eval_cause.py fixes the same hazard.
+                skipped_dupes += 1
+                continue
+            seen.add(key)
+            rec_files.append(f)
+    print(f"scanning {len(rec_files)} unique .rec files under {len(roots)} "
+          f"root(s) ({skipped_dupes} duplicate path(s) skipped)")
     for i, f in enumerate(rec_files, 1):
         if i % 25 == 0:
             print(f"  {i}/{len(rec_files)}")
@@ -63,6 +78,9 @@ def item_sets_by_cause(roots: list[Path]):
             lo = loadout_of.get(ev.get("username", ""))
             if lo is None:
                 continue
+            # "gadgets" is broader than its name: serialize.py's
+            # _loadout_to_dict also appends the primary and secondary WEAPONS
+            # into that list, which is why the derived table is mostly weapons.
             items = {g for g in (lo.get("gadgets") or []) if g} - PSEUDO_ITEMS
             if not items:
                 continue
@@ -92,16 +110,19 @@ def main() -> int:
         if n < MIN_APPEARANCES and k < MIN_KILLERS:
             rejected.append((cause_id, n, k, "below sample floor"))
             continue
-        admitted[cause_id] = next(iter(common))
+        admitted[cause_id] = (next(iter(common)), n, k)
 
     print("\n=== admitted (paste into cause_names.py) ===")
-    for cause_id, name in sorted(admitted.items()):
+    for cause_id, (name, n, k) in sorted(admitted.items()):
         gt = CAUSE_ID_TO_NAME.get(cause_id)
-        flag = ""
+        # Evidence strength (n appearances, k distinct killers) rides along
+        # as a trailing comment so the table records what each shipped entry
+        # was admitted on.
+        flag = f"  # n={n} k={k}"
         if gt and gt != name:
-            flag = f"  # CONFLICTS WITH GT {gt!r} - investigate, do not paste"
+            flag += f", CONFLICTS WITH GT {gt!r} - investigate, do not paste"
         elif gt:
-            flag = "  # agrees with GT"
+            flag += ", agrees with GT"
         print(f"    {cause_id}: {name!r},{flag}")
 
     print(f"\n=== rejected ({len(rejected)}) ===")
@@ -111,7 +132,7 @@ def main() -> int:
     print(f"\nadmitted={len(admitted)} rejected={len(rejected)} "
           f"ids_seen={len(sets)}")
     conflicts = [c for c in admitted
-                 if CAUSE_ID_TO_NAME.get(c) not in (None, admitted[c])]
+                 if CAUSE_ID_TO_NAME.get(c) not in (None, admitted[c][0])]
     if conflicts:
         print(f"WARNING: {len(conflicts)} id(s) conflict with ground truth: "
               f"{conflicts}")

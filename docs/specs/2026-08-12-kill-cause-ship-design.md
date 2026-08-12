@@ -30,7 +30,7 @@ that name can be established without guessing.
 |---|---|
 | Output shape | `cause: {name, id}` whenever a cause id decoded; `name` is `null` when unresolved; key omitted when no id |
 | Decode scope | `f86cdd65` only |
-| Name admission | GT-confirmed ids (except `70077334926`), plus intersection-to-singleton |
+| Name admission | GT-confirmed ids (three withheld: `70077334926`, `133651070306`, `291437347555` - see cause_names.py's docstring), plus intersection-to-singleton |
 | Measured score | New `eval/run_eval_cause.py` |
 
 ## Architecture
@@ -53,11 +53,14 @@ u.cause_id = _read_cause_id(r)  # new
 - Each iteration requires the literal `0x22` tag byte. Any other byte means
   the chain has ended; stop and return what was found.
 - On hash `f86cdd65` with type `08`, return the value.
-- Type dispatch reuses existing primitives with no new ones: the TLV type byte
-  IS the leading size byte that `stream.py:35-41`'s `uint32`/`uint64` already
-  skip, so type `08` reads as `r.uint64()` and type `04` as `r.uint32()` (each
-  consuming the type byte plus its value). Type `01` has no matching primitive
-  and consumes 2 bytes explicitly: the type byte plus its single value byte.
+- Type dispatch is a width lookup, not per-type primitives: a `TLV_WIDTHS`
+  dict maps the type byte to its value width (`01` -> 1, `04` -> 4,
+  `08` -> 8); the walk reads the type byte, looks up the width, then reads
+  `r.bytes(width)` and decodes it little-endian with `int.from_bytes`. An
+  unrecognised type byte stops the walk (returning 0) rather than guessing a
+  width and desynchronising. (An earlier draft of this section routed type
+  `08` through `r.uint64()` and `04` through `r.uint32()` - byte-for-byte
+  equivalent, but the shipped dict form is what exists.)
 - Returns 0 when the chain contains no `f86cdd65`.
 
 No fixed byte offsets anywhere in the walk. This is deliberate: v0.2.5 fixed a
@@ -163,9 +166,13 @@ strict mode.
 (Corrected 2026-08-12 during implementation: this section originally described
 only the listener-error path and understated the blast radius.)
 
-Therefore the walk is wrapped so that any exception (`EndOfStream` on a
-truncated record, or anything else) yields `cause_id = 0` and the kill is
-still appended with exactly the fields it carries today.
+Therefore the walk is wrapped to catch `StreamError` (of which `EndOfStream`
+is a subclass), yielding `cause_id = 0` with the kill still appended carrying
+exactly the fields it carries today. Catching `StreamError` is complete
+rather than partial: every read in the walk goes through `ByteReader`, whose
+only failure mode is `StreamError`. And it is deliberately narrower than a
+bare `except Exception`, so a real bug in the walk surfaces instead of being
+masked as a missing cause.
 
 A missing cause is not an error in strict or lenient mode. It is an unknown,
 not a silent guess, so it does not violate the "parsers must not guess
@@ -212,8 +219,11 @@ New `eval/run_eval_cause.py`, alongside the three existing runners, reporting:
 
 Figures are measured at implementation, not predicted here.
 
-`eval/run_eval.py` is re-run to confirm the differential score is still
-100.0%. It should be by construction - `eval/compare.py:19-27`'s
+`eval/run_eval.py` is re-run to confirm the differential score has not moved
+from its measured baseline of 96.71% (2849/2946 across the 14 reference
+matches that still exist locally; the older 100.0% figure predates two
+intentional divergences from the frozen reference, tracked in issue #21).
+The score should not move by construction - `eval/compare.py:19-27`'s
 `_feed_multiset` projects each feedback entry onto exactly
 `(name, username, target, headshot)` and ignores every other key, so a new
 `cause` key cannot move the score - but this is verified by measurement, not

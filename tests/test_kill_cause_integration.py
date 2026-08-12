@@ -51,7 +51,10 @@ def test_controlled_cause_matches_ground_truth(round_no):
     kills = [f for f in rd["matchFeedback"] if f["type"]["name"] == "Kill"]
     assert kills, f"round {round_no} ({description}) decoded no kill events"
     ids = {k.get("cause", {}).get("id") for k in kills}
-    assert expected_id in ids, (
+    # Every one of the 12 ground-truth rounds decodes exactly one kill, so
+    # exact-set equality: membership would pass a round that decodes the
+    # right cause plus spurious wrong ones.
+    assert ids == {expected_id}, (
         f"round {round_no} ({description}): expected cause id {expected_id}, "
         f"got {ids}")
 

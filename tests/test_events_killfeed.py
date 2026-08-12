@@ -110,6 +110,18 @@ def test_walk_stops_at_non_tlv_tag():
     assert st.match_feedback[0].cause_id == 0
 
 
+def test_unknown_type_byte_stops_the_walk():
+    # Unrecognised TLV type: the walk must stop rather than guess a width and
+    # desynchronise. The cause prop behind it must NOT be reached.
+    tail = (b"\x22" + bytes.fromhex(CAUSE) + b"\x07" + b"\x01"
+            + prop(CAUSE, 0x08, 44316587837) + b"\xff")
+    st = _state()
+    read_match_feedback(ByteReader(kill_bytes("alice", "bob", False, tail)), st)
+    (u,) = st.match_feedback
+    assert u.cause_id == 0
+    assert (u.type, u.username, u.target, u.headshot) == ("Kill", "alice", "bob", False)
+
+
 def test_chain_without_cause_prop():
     tail = prop("be1f97ea", 0x01, 1) + prop("903ebf37", 0x04, 1) + b"\xff"
     st = _state()
