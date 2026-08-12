@@ -32,3 +32,13 @@ def test_no_empty_names():
 
 def test_keys_are_ints():
     assert all(isinstance(k, int) for k in CAUSE_ID_TO_NAME)
+
+
+def test_ground_truth_entries_survive_regeneration():
+    # Regenerating the corpus block must never overwrite or drop a GT entry.
+    for cause_id, name in GT.items():
+        assert CAUSE_ID_TO_NAME.get(cause_id) == name
+
+
+def test_table_has_corpus_entries_beyond_ground_truth():
+    assert len(CAUSE_ID_TO_NAME) > len(GT)
