@@ -148,11 +148,18 @@ the same `{"name", "id"}` shape it already uses for `operator`:
 
 Cause is strictly additive. It may be absent; it must never be destructive.
 
-The failure mode to prevent: the kill event is appended at `events.py:129`,
-after the headshot read. If the tail walk raised, `round.py:204` would catch
-it, record a listener error, and the kill event would be lost - converting a
-currently-parsing kill into a missing one and dropping the differential eval
-below its current 100.0%.
+The failure mode to prevent is worse than "lose one kill". The kill event is
+appended at `events.py:129`, after the headshot read, so an exception from the
+tail walk means that kill is never recorded. But `round.py:196-205` catches
+`EndOfStream` from a listener with a bare `break`, which abandons every
+remaining scan hit for the round - so one truncated kill-record tail would
+silently stop decoding all later events in that round (kills, defuser plants,
+operator swaps), not just the kill it happened on. A non-EOF `StreamError`
+would instead be logged as a listener error at `round.py:204`, or raise in
+strict mode.
+
+(Corrected 2026-08-12 during implementation: this section originally described
+only the listener-error path and understated the blast radius.)
 
 Therefore the walk is wrapped so that any exception (`EndOfStream` on a
 truncated record, or anything else) yields `cause_id = 0` and the kill is
