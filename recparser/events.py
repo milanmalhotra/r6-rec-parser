@@ -163,9 +163,12 @@ def read_match_feedback(r: ByteReader, st: RoundState) -> None:
     except StreamError:
         # Cause is additive and must never be destructive: a truncated or
         # malformed tail leaves cause_id at 0 and the kill event is still
-        # recorded below. Without this the exception would propagate to
-        # round.py:204, which would log a listener error and lose the kill
-        # entirely - regressing the differential eval from 100.0%.
+        # recorded below. Letting it propagate would be worse than losing the
+        # cause - round.py:199 catches EndOfStream with a bare `break`, which
+        # would abandon every remaining listener hit for this round, and a
+        # non-EOF StreamError would surface as a listener error at round.py:204
+        # (or raise, in strict mode). Swallowing it here keeps a malformed tail
+        # from costing us the kill feed.
         u.cause_id = 0
     for v in st.match_feedback:
         if v.type == "Kill" and v.username == u.username and v.target == u.target:
