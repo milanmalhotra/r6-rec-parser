@@ -3,6 +3,7 @@ pinned commit; only the >= Y9S4 code paths exist here (see version floor)."""
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from .errors import StreamError
 from .header import Header, HeaderPlayer, player_index_by_dissect_id
 from .ids import RECRUIT, role_of
 from .stream import ByteReader
@@ -22,6 +23,7 @@ class MatchUpdate:
     time: str = ""
     time_in_seconds: float = 0.0
     operator: int = 0
+    cause_id: int = 0
 
 
 @dataclass
@@ -96,6 +98,39 @@ def read_spawn(r: ByteReader, st: RoundState) -> None:
 
 KILL_INDICATOR = bytes.fromhex("22d9133cba")
 
+CAUSE_PROP_HASH = bytes.fromhex("f86cdd65")
+TLV_TAG = 0x22
+TLV_WIDTHS = {0x01: 1, 0x04: 4, 0x08: 8}
+MAX_TAIL_PROPS = 20  # ceiling, not an expected count: observed chains are 12-14
+
+
+def _read_cause_id(r: ByteReader) -> int:
+    """Return the kill-cause item id from the record's tail, or 0 if absent.
+
+    No upstream counterpart: r6-dissect's feedback.go stops at the headshot
+    byte and never reads this chain. The tail is a `22 <hash4> <type> <value>`
+    prop chain; `f86cdd65` carries the id of the weapon, gadget, or ability
+    that caused the kill. Format and semantics were derived corpus-first and
+    confirmed against a 12-round controlled match - see
+    docs/research/kill-cause-findings.md.
+
+    Content-anchored deliberately: every prop is validated by its 0x22 tag
+    rather than reached by a fixed offset. v0.2.5 had to fix exactly that
+    failure mode in read_loadout_spawn, where a hardcoded byte offset silently
+    dropped data for a whole class of recordings.
+    """
+    for _ in range(MAX_TAIL_PROPS):
+        if r.uint8() != TLV_TAG:
+            return 0  # chain ended; anything past here is another record
+        prop_hash = r.bytes(4)
+        width = TLV_WIDTHS.get(r.uint8())
+        if width is None:
+            return 0  # unknown type: stop rather than desynchronise the walk
+        value = int.from_bytes(r.bytes(width), "little")
+        if prop_hash == CAUSE_PROP_HASH:
+            return value
+    return 0
+
 
 def read_match_feedback(r: ByteReader, st: RoundState) -> None:
     # feedback.go:60, Y9S1Update3+ path only (older paths not ported).
@@ -123,6 +158,18 @@ def read_match_feedback(r: ByteReader, st: RoundState) -> None:
     )
     r.skip(56)  # unknown
     u.headshot = r.uint8() == 1
+    try:
+        u.cause_id = _read_cause_id(r)
+    except StreamError:
+        # Cause is additive and must never be destructive: a truncated or
+        # malformed tail leaves cause_id at 0 and the kill event is still
+        # recorded below. Letting it propagate would be worse than losing the
+        # cause - round.py:199 catches EndOfStream with a bare `break`, which
+        # would abandon every remaining listener hit for this round, and a
+        # non-EOF StreamError would surface as a listener error at round.py:204
+        # (or raise, in strict mode). Swallowing it here keeps a malformed tail
+        # from costing us the kill feed.
+        u.cause_id = 0
     for v in st.match_feedback:
         if v.type == "Kill" and v.username == u.username and v.target == u.target:
             return  # Go dedup rule

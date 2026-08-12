@@ -6,3 +6,6 @@ __pycache__/
 tools/r6-dissect-src/
 tools/*.exe
 eval/roots.local.json
+
+# subagent-driven-development scratch workspace (ledger, briefs, review packages)
+.superpowers/
