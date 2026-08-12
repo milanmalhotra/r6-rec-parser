@@ -304,7 +304,7 @@ for n in (8, 12):
 " "C:/Users/mnm04/Desktop/Saved GT Matches/Match-2026-08-10_22-26-50-37808"
 ```
 
-Record the exact strings. If the folder is absent, skip to Step 2 and omit both ids.
+Record the exact strings. You will add them in two places: the table in Step 4, and the `GT` dict in the Step 2 test. If the folder is absent, skip to Step 2 and omit both ids from both places.
 
 - [ ] **Step 2: Write the failing test**
 
@@ -329,12 +329,6 @@ GT = {
 def test_ground_truth_ids_resolve():
     for cause_id, name in GT.items():
         assert CAUSE_ID_TO_NAME.get(cause_id) == name
-
-
-def test_headshot_and_body_share_one_id():
-    # R01/R02 and R03/R04 differ only by headshot, which is its own flag.
-    assert CAUSE_ID_TO_NAME[44316587837] == CAUSE_ID_TO_NAME[44316587837]
-    assert len({44316587837, 1366019448}) == 2
 
 
 def test_anomalous_id_is_withheld():
@@ -406,7 +400,9 @@ CAUSE_ID_TO_NAME: dict[int, str] = {
 - [ ] **Step 5: Run the tests**
 
 Run: `venv/Scripts/python -m pytest tests/test_cause_names.py -q`
-Expected: PASS, 5 passed.
+Expected: PASS, 4 passed.
+
+(The "body and headshot share one cause id" property is asserted end to end in Task 4's integration test against the real match, which is where it can actually be observed. Asserting it here against a hand-written dict would only restate the dict.)
 
 - [ ] **Step 6: Commit**
 
@@ -629,7 +625,8 @@ def test_headshot_is_independent_of_cause():
     ids1, hs1 = causes_and_headshots(r1)
     ids2, hs2 = causes_and_headshots(r2)
     assert 44316587837 in ids1 and 44316587837 in ids2
-    assert True in hs2
+    assert False in hs1, "R01 was a body shot per ground truth"
+    assert True in hs2, "R02 was a headshot per ground truth"
 ```
 
 - [ ] **Step 2: Run it**
