@@ -1,6 +1,7 @@
 """RoundState -> r6-dissect-parity JSON dict. Field names and omit-empty
 behavior mirror the Go struct tags exactly (the differential eval depends on
 byte-identical key names)."""
+from .cause_names import CAUSE_ID_TO_NAME
 from .combat import Loadout
 from .hits import Hit
 from .shots import Shot
@@ -47,6 +48,10 @@ def _update_to_dict(u: MatchUpdate) -> dict:
         d["target"] = u.target
     if u.headshot is not None:
         d["headshot"] = u.headshot
+    if u.cause_id:
+        # Same {name, id} shape as the operator field below. name is None for a
+        # decoded-but-unnamed id: honest unknown, never a guess.
+        d["cause"] = {"name": CAUSE_ID_TO_NAME.get(u.cause_id), "id": u.cause_id}
     d["time"] = u.time
     d["timeInSeconds"] = u.time_in_seconds
     if u.operator:
