@@ -30,11 +30,29 @@ from recparser.match import parse_match  # noqa: E402
 
 def main() -> int:
     roots = json.loads((REPO / "eval" / "roots.local.json").read_text())["roots"]
-    folders = sorted(p for r in roots for p in Path(r).iterdir()
-                     if p.is_dir() and any(p.glob("*.rec")))
+    seen_names: set[str] = set()
+    folders = []
+    skipped_dupes = []
+    for r in roots:
+        for p in sorted(Path(r).iterdir()):
+            if not (p.is_dir() and any(p.glob("*.rec"))):
+                continue
+            if p.name in seen_names:
+                # The same match folder can sit under two roots (a preserved
+                # copy alongside the live game directory). Counting it twice
+                # would inflate every figure this runner reports.
+                skipped_dupes.append(str(p))
+                continue
+            seen_names.add(p.name)
+            folders.append(p)
     if not folders:
         print("no match folders found under eval roots")
         return 1
+
+    print(f"{len(folders)} unique match folders "
+          f"({len(skipped_dupes)} duplicate path(s) skipped)")
+    for p in skipped_dupes:
+        print(f"  dup skipped: {p}")
 
     kills = with_id = named = 0
     unnamed: Counter = Counter()
@@ -86,6 +104,8 @@ def main() -> int:
         {"timestamp": stamp, "kills": kills, "withId": with_id, "named": named,
          "extractionPct": extraction, "resolutionPct": resolution,
          "tableSize": len(CAUSE_ID_TO_NAME),
+         "uniqueFolders": len(folders),
+         "duplicatePathsSkipped": len(skipped_dupes),
          "unnamedDistinct": len(unnamed),
          "topUnnamed": [{"id": c, "kills": n} for c, n in unnamed.most_common(50)],
          "matches": per_match}, indent=2), encoding="utf-8")
