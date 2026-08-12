@@ -30,7 +30,7 @@ that name can be established without guessing.
 |---|---|
 | Output shape | `cause: {name, id}` whenever a cause id decoded; `name` is `null` when unresolved; key omitted when no id |
 | Decode scope | `f86cdd65` only |
-| Name admission | GT-confirmed ids unconditionally, plus intersection-to-singleton |
+| Name admission | GT-confirmed ids (except `70077334926`), plus intersection-to-singleton |
 | Measured score | New `eval/run_eval_cause.py` |
 
 ## Architecture
@@ -109,8 +109,14 @@ corpus:
    floor exists to reject a single-appearance id whose killer happened to have
    only one resolvable loadout item, which would otherwise pass step 3
    trivially.)
-5. Admit the 12 ground-truth-confirmed ids from
-   `docs/research/kill-cause-findings.md:99-112` unconditionally.
+5. Admit the ground-truth-confirmed ids from
+   `docs/research/kill-cause-findings.md:99-112` unconditionally, with one
+   documented exception: `70077334926` is withheld. It is GT-confirmed as the
+   Fuze cluster charge, but 8 organic kills by operators who cannot use
+   cluster charges carry the same id, so a single name would be wrong for most
+   of its appearances. GT confirms what it means in one context, not that the
+   name generalises. The 12 GT rounds cover 10 distinct ids, so 9 are admitted
+   here.
 
 Intersection, not plurality voting. This mirrors the single-leftover
 elimination already trusted for `OPERATOR_GADGET_IDS` - safe by construction
@@ -179,7 +185,7 @@ New cases:
 7. Go dedup rule still keeps the first record.
 8. Serializer omits `cause` at id 0.
 9. Serializer emits `{"name": null, "id": N}` for a known-but-unnamed id.
-10. `cause_names.py`: each of the 12 GT ids resolves to its GT name;
+10. `cause_names.py`: each of the 9 admitted GT ids resolves to its GT name;
     `70077334926` resolves to `None`.
 
 Integration: assert all 12 controlled-match causes from match
