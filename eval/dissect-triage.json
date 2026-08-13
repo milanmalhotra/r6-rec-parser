@@ -1,0 +1,780 @@
+{
+  "entries": [
+    {
+      "match": "Match-2026-07-11_18-09-55-14148",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='GreasyJam' ours='Zero' ref='Ace'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-09-55-14148",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='Xquiset' ours='Rauora' ref='Grim'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-09-55-14148",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='HEROSH1M4' ours='Sledge' ref='Ying'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-09-55-14148",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='OnlyForCami' ours='Deimos' ref='Maverick'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-09-55-14148",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='guest-G0Vysupq' ours='Blackbeard' ref='Twitch'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-26-33-14148",
+      "round": 1,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_18-26-33-14148",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='B3TR.PHTM' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_18-26-33-14148",
+      "round": 2,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_18-26-33-14148",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='B3TR.PHTM' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_18-26-33-14148",
+      "round": 3,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_18-26-33-14148",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='NoodleWooDo' ours='Maverick' ref='Iana'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-37-35-14148",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='PinkExpo' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_18-37-35-14148",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='BLACKEXPO' ours='Deimos' ref='Grim'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_18-37-35-14148",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='PinkExpo' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_18-37-35-14148",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='Spitting.Cobra' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_18-37-35-14148",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='cursedmedusa' ours='Flores' ref='Fuze'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 1,
+      "field": "map.name",
+      "detail": "ours='CoastlineY10' ref='Map(436375283234)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 2,
+      "field": "map.name",
+      "detail": "ours='CoastlineY10' ref='Map(436375283234)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='silashillsilly' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 3,
+      "field": "map.name",
+      "detail": "ours='CoastlineY10' ref='Map(436375283234)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='Xquiset' ours='Grim' ref='Thatcher'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 4,
+      "field": "map.name",
+      "detail": "ours='CoastlineY10' ref='Map(436375283234)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='DeadlyPearl' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='oosli' ours='Montagne' ref='Nomad'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 5,
+      "field": "map.name",
+      "detail": "ours='CoastlineY10' ref='Map(436375283234)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='Guino.' ours='SolidSnake' ref='Finka'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 1,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='ThatDae' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 2,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 3,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 4,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='Anarchy.R6.' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='JayCGA' ours='Kali' ref='Zofia'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 5,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='Anarchy.R6.' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_19-22-40-14148",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='JayCGA' ours='Thermite' ref='Ash'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-40-20-14148",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='xXnice_NinjaXx' ours='SolidSnake' ref='Twitch'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-11_19-40-20-14148",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='xXnice_NinjaXx' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_15-49-41-21844",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='GreasyJam' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_15-49-41-21844",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='Xquiset' ours='Thermite' ref='Lion'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_15-49-41-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='Capt25' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_15-49-41-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='Schmaly232' ours='Sledge' ref='Nomad'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_15-49-41-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='Capt25' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='Shuffle_.' ours='Thatcher' ref='Capitao'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='lburii' ours='Thermite' ref='Gridlock'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='Azane.gn' ours='Kali' ref='Ash'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='Goy.Slop' ours='Blitz' ref='Maverick'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 1,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 2,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 3,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 4,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='Nino__Nakano.' ours='Thermite' ref='Capitao'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='Starlord1447422' ours='Kali' ref='Grim'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='tydog98' ours='Ace' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='Tsliceee' ours='Striker' ref='Ash'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='EdgingTooMuch' ours='Lion' ref='Sledge'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='Tsliceee' ours='Thermite' ref='Ash'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='drizlli' ours='Fuze' ref='Lion'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='KiaSoulEnjoyer' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='KiaSoulEnjoyer' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='NPCActivities' ours='Zofia' ref='Striker'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='GreasyJam' ours='Twitch' ref='Osa'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='NastyStew' ours='Ram' ref='Amaru'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='g0ldenIdea' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 7,
+      "field": "player.operator",
+      "detail": "player='williy0_0' ours='Osa' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 1,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 2,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='CoachOwnage' ours='Montagne' ref='Gridlock'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='Scopez.qt' ours='Buck' ref='Deimos'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 3,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='CoachOwnage' ours='Nomad' ref='Deimos'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='Scopez.qt' ours='SolidSnake' ref='Ash'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='bot14452556' ours='Hibana' ref='Twitch'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 4,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 5,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 6,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 6,
+      "field": "player.operator",
+      "detail": "player='Drapsag.' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 7,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 7,
+      "field": "player.operator",
+      "detail": "player='Drapsag.' ours='Ash' ref='Twitch'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "map.name",
+      "detail": "ours='OregonY10' ref='Map(434715462383)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "player.operator",
+      "detail": "player='FrothyRL' ours='Twitch' ref='Ying'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "player.operator",
+      "detail": "player='Scopez.qt' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "player.operator",
+      "detail": "player='bot14452556' ours='Blackbeard' ref='Capitao'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 1,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 1,
+      "field": "player.operator",
+      "detail": "player='alvaggs.' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 2,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='Konqcr' ours='SolidSnake' ref='Dokkaebi'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 3,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='YoJansen' ours='Ash' ref='Sledge'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 4,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='KuuipolaniK' ours='Lion' ref='Buck'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_18-55-16-21844",
+      "round": 5,
+      "field": "map.name",
+      "detail": "ours='CalypsoCasino' ref='Map(419965653950)'",
+      "verdict": "reference-bug",
+      "note": "our map-ID fix resolves the real name; the frozen reference emits a raw Map(<id>) placeholder. See Siege-Coach issue #157."
+    },
+    {
+      "match": "Match-2026-07-12_19-21-59-21844",
+      "round": 2,
+      "field": "player.operator",
+      "detail": "player='AnnieFlankYa13' ours='Lion' ref='Ash'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_19-21-59-21844",
+      "round": 3,
+      "field": "player.operator",
+      "detail": "player='artisan..' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_19-21-59-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='GreasyJam' ours='Ash' ref='Zero'",
+      "verdict": "reference-bug",
+      "note": "our atk_op_swap handle matching (recparser/events.py, documented at the site) replaces Go's own admittedly-incomplete uiID quick fix."
+    },
+    {
+      "match": "Match-2026-07-12_19-21-59-21844",
+      "round": 4,
+      "field": "player.operator",
+      "detail": "player='artisan..' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-12_19-21-59-21844",
+      "round": 5,
+      "field": "player.operator",
+      "detail": "player='AnnieFlankYa13' ours='SolidSnake' ref='Operator(444310693746)'",
+      "verdict": "reference-bug",
+      "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    }
+  ]
+}

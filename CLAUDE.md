@@ -22,7 +22,7 @@ parser we can inspect, fix, and extend.
 | Phase | What | Status |
 |---|---|---|
 | 0 | Container (dissect magic + chunked zstd) + signature census | done |
-| 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | done (2026-07-13; current measured differential baseline 96.71% over the 14 reference matches that still exist locally — see issue #21; the originally recorded 100.0% over 29 matches / 113 rounds predates two intentional divergences from the frozen reference) |
+| 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | done (differential eval: raw 96.71%, net 100.0% with 97 classified reference divergences, coverage 14/29 with a floor of 14 - see issue #21) |
 | 2 | Crack shot/hit records (RE vs r6data's stored `hits`) | done — weapons/loadouts (incl. gadgets, 2026-07-16), hits (footage-validated, 2026-07-17), and shots (bullet-fired count/timing, 2026-07-17) all shipped; loadout attribution fixed 2026-07-23 (issue #18 — corpus-derived operator↔gadget-GID matching replaces positional zip); known limitations tracked as issues #4/#6/#7; kill cause (which weapon/gadget/ability caused each kill) shipped 2026-08-12 |
 | 3 | Player positions (controlled recordings; novel research — nobody has this right) | done — traces/yaw/deaths shipped (eval: attribution 89.1%, death alignment 77.5%, 2026-07-20, after issue #11/#12 hardening); movement states deferred |
 | 4 | Siege Coach integration (tracked in Siege-Coach issue #66) | future |
@@ -51,6 +51,10 @@ run completes. Every version ends with a measured eval score — no exceptions.
   for "it's just docs." Merge/PR back when the change is ready.
 - **Never commit without asking**, except on feature branches during
   subagent-driven plan execution (standing exception carried over from Siege Coach).
+- **Never run `eval/generate_dissect_triage.py --force` to make the eval green.**
+  Regenerating the triage file blesses whatever is currently broken. A new
+  unexplained mismatch means either a real regression or a new divergence that
+  needs a deliberately reviewed triage entry — never a regeneration.
 - Subagent model floor: sonnet — never haiku, even for mechanical tasks.
 - **Confirm issue ownership before starting.** Issues span this repo and the sibling
   `Siege-Coach` repo. If an issue belongs to the other repo, say so and stop instead

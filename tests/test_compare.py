@@ -35,11 +35,29 @@ def test_kill_mismatch_costs_points():
     ref = _round(kills=(("Kill", "a", "b", False), ("Kill", "b", "a", True)))
     points, possible, mism = compare_round(ours, ref)
     assert points < possible
-    assert any("feedback" in m for m in mism)
+    assert any(f == "feedback" for f, _ in mism)
 
 
 def test_operator_mismatch_reported():
     ours = _round(username_ops=(("a", "Ash", 0), ("b", "Thermite", 1)))
     points, possible, mism = compare_round(ours, _round())
-    assert any("operator" in m for m in mism)
+    assert any(f == "player.operator" for f, _ in mism)
     assert points == possible - 1
+
+
+def test_operator_mismatch_puts_username_in_detail_not_field():
+    # All operator mismatches must share one field name so triage can group
+    # them; the username belongs in the detail.
+    ours = _round(username_ops=(("a", "Ash", 0), ("b", "Thermite", 1)))
+    _, _, mism = compare_round(ours, _round())
+    fields = [f for f, _ in mism]
+    assert fields == ["player.operator"]
+    (_, detail), = [m for m in mism if m[0] == "player.operator"]
+    assert "b" in detail and "Thermite" in detail and "Jager" in detail
+
+
+def test_scalar_mismatch_field_is_bare_name():
+    ours = _round()
+    ours["map"] = {"name": "OregonY10"}
+    _, _, mism = compare_round(ours, _round())
+    assert ("map.name", "ours='OregonY10' ref='BorderY10'") in mism
