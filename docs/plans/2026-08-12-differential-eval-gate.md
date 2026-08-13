@@ -389,25 +389,26 @@ from triage import apply_triage as _apply_triage
 Run: `venv/Scripts/python -m pytest tests/test_triage.py -q`
 Expected: PASS, 6 passed.
 
-- [ ] **Step 6: Verify the r6data eval is behaviourally unchanged**
+- [ ] **Step 6: Verify the r6data eval is behaviourally unchanged (A/B control)**
 
-This is the whole safety case for touching a working eval. Run it and compare against the last committed result.
+This is the whole safety case for touching a working eval. Prove neutrality by comparing the eval against ITSELF on the same tree with and without your change - NOT against a committed baseline file.
 
-Run: `venv/Scripts/python eval/run_eval_r6data.py`
-Expected: the printed `TOTAL raw=... net=...` line, the r6data-bug count, the ours-bug count, and the unexplained count must all match the most recent committed `eval/results/r6data-*.json`. Read that file to compare:
+Do not compare against `eval/results/r6data-*.json` committed baselines. Those are stale by construction: five parser versions (v0.2.3 through v0.2.7) have landed since the newest committed one, and because triage entries key on exact detail strings, changing parser output necessarily shifts which entries match. The drift predates this branch - the untracked `r6data-2026-08-04_023447.json` already disagrees with the committed `r6data-2026-07-24_005031.json`. A gate against those files can never pass and would tell you nothing about your change.
 
 ```bash
-venv/Scripts/python -c "
-import json, glob
-f = sorted(glob.glob('eval/results/r6data-*.json'))[-1]
-d = json.load(open(f))
-print(f)
-for k in ('rawPct','netPct','r6dataBugCount','oursBugCount','unexplainedCount'):
-    print(' ', k, d[k])
-"
+# with your change in place
+venv/Scripts/python eval/run_eval_r6data.py 2>&1 | tail -3
+# stash ONLY the compare_r6data.py edit and re-run on the pristine file
+git stash push -- eval/compare_r6data.py
+venv/Scripts/python eval/run_eval_r6data.py 2>&1 | tail -3
+git stash pop
 ```
 
-If any figure differs, STOP and report BLOCKED — the extraction changed behaviour.
+Expected: the two runs report an identical `TOTAL raw=... net=...` line and identical r6data-bug, ours-bug, and unexplained counts. Identical figures prove the extraction is behaviourally neutral, which is the only claim this step needs to establish.
+
+If the two runs DIFFER, stop and return BLOCKED with both sets of figures - that would mean the extraction changed behaviour.
+
+Note for context, not as a gate: this eval currently reports a low raw score with a large unexplained count. That is a pre-existing property of the r6data comparison (most of its mismatches stem from r6data's own known-wrong fields and were never triaged individually), unrelated to this task. Do not attempt to improve it here.
 
 - [ ] **Step 7: Run the full suite**
 
