@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Differential eval restored as a regression gate (2026-08-12, issue #21)
+
+- `eval/run_eval.py` reported 96.71% while the roadmap claimed 100.0%, and had
+  silently stopped gating the two fields where this parser deliberately diverges
+  from the frozen r6-dissect reference: a genuine regression in `map.name` or
+  operator attribution was indistinguishable from the known divergence.
+- New `eval/dissect-triage.json` classifies all 97 divergences (30 `map.name`,
+  67 `player.operator`) as `reference-bug`, keyed on their exact observed detail.
+  Raw stays 96.71% (2849/2946); net reads 100.0%; unexplained is 0. Because the
+  key includes the observed value, a real regression produces a different key and
+  resurfaces as unexplained. Field exclusion was rejected - it would have restored
+  a clean 100% while permanently blinding the eval to those fields.
+- `compare_round` now returns `(field, detail)` pairs so mismatches can be keyed;
+  `apply_triage` moved to a shared `eval/triage.py`. `eval/run_eval_r6data.py` is
+  unchanged, verified by re-running it against its last committed result.
+- The runner also dropped the 15 reference-less matches without a word. It now
+  reports coverage (14/29 present), names every skipped reference, and fails
+  against a committed floor in `eval/reference-floor.json` if coverage drops
+  further. The 15 lost their `.rec` to MatchReplay rotation and can never be
+  scored again.
+- `run_eval.py` now exits non-zero on unexplained mismatches or lost coverage,
+  which is what makes it a gate rather than a report.
+- Two options considered and closed: preserving the surviving samples was already
+  done (all 14 are outside the rotating directory), and regenerating the reference
+  JSONs is a proven no-op - re-running the patched exe reproduced a committed
+  reference exactly, because the divergence is between our parser and dissect, not
+  between old and new dissect output.
+- No `PARSER_VERSION` bump: no parser output changes.
+
 ## v0.2.7 - kill cause: which weapon, gadget, or ability caused each kill (2026-08-12)
 
 - `matchFeedback` Kill entries now carry `cause: {name, id}`. The id is the
