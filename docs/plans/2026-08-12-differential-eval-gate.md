@@ -261,6 +261,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
 from triage import apply_triage  # noqa: E402
 
 KEYS = ("match", "round", "field", "detail")
+VERDICTS = ("reference-bug", "ours-bug")
 
 
 def _mm(field="map.name", detail="ours='A' ref='B'", match="M1", round_=1):
@@ -275,7 +276,7 @@ def _entry(verdict, **over):
 
 
 def test_counts_by_verdict():
-    out = apply_triage([_mm()], [_entry("reference-bug")], KEYS)
+    out = apply_triage([_mm()], [_entry("reference-bug")], KEYS, VERDICTS)
     assert out["counts"] == {"reference-bug": 1}
     assert out["unexplained"] == []
 
@@ -284,13 +285,13 @@ def test_distinguishes_verdicts():
     mms = [_mm(), _mm(field="feedback", detail="missing=[] extra=[1]")]
     entries = [_entry("reference-bug"),
                _entry("ours-bug", field="feedback", detail="missing=[] extra=[1]")]
-    out = apply_triage(mms, entries, KEYS)
+    out = apply_triage(mms, entries, KEYS, VERDICTS)
     assert out["counts"] == {"reference-bug": 1, "ours-bug": 1}
     assert out["unexplained"] == []
 
 
 def test_unmatched_mismatch_is_unexplained():
-    out = apply_triage([_mm(detail="ours='X' ref='B'")], [_entry("reference-bug")], KEYS)
+    out = apply_triage([_mm(detail="ours='X' ref='B'")], [_entry("reference-bug")], KEYS, VERDICTS)
     assert out["counts"] == {}
     assert out["unexplained"] == [_mm(detail="ours='X' ref='B'")]
 
@@ -299,12 +300,12 @@ def test_detail_change_breaks_the_key():
     # The protection against a real regression hiding behind a stale entry: any
     # change to the observed value yields a different key.
     out = apply_triage([_mm(detail="ours='REGRESSED' ref='B'")],
-                       [_entry("reference-bug")], KEYS)
+                       [_entry("reference-bug")], KEYS, VERDICTS)
     assert out["unexplained"]
 
 
 def test_unrecognised_verdict_is_unexplained_not_excused():
-    out = apply_triage([_mm()], [_entry("probably-fine")], KEYS)
+    out = apply_triage([_mm()], [_entry("probably-fine")], KEYS, VERDICTS)
     assert out["counts"] == {}
     assert out["unexplained"] == [_mm()]
 
@@ -312,17 +313,47 @@ def test_unrecognised_verdict_is_unexplained_not_excused():
 def test_r6data_adapter_preserves_its_contract():
     from compare_r6data import apply_triage as r6
 
+    # Asymmetric counts on purpose: with 1 and 1 a swapped mapping would still
+    # pass. 2 vs 1 makes the test discriminating.
     mms = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d"},
+           {"matchId": "u1", "round": 0, "field": "hits", "detail": "d2"},
            {"matchId": "u1", "round": 0, "field": "shots", "detail": "e"},
            {"matchId": "u1", "round": 0, "field": "loadouts", "detail": "f"}]
     entries = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d",
                 "verdict": "r6data-bug"},
+               {"matchId": "u1", "round": 0, "field": "hits", "detail": "d2",
+                "verdict": "r6data-bug"},
                {"matchId": "u1", "round": 0, "field": "shots", "detail": "e",
                 "verdict": "ours-bug"}]
     out = r6(mms, entries)
-    assert out["r6dataBug"] == 1
+    assert out["r6dataBug"] == 2
     assert out["oursBug"] == 1
-    assert out["unexplained"] == [mms[2]]
+    assert out["unexplained"] == [mms[3]]
+
+
+def test_cross_vocabulary_verdict_does_not_vanish():
+    # A dissect-vocabulary verdict sitting in the r6data triage file must fall to
+    # unexplained, not disappear from every bucket. Every mismatch lands in
+    # exactly one bucket.
+    from compare_r6data import apply_triage as r6
+
+    mms = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d"}]
+    entries = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d",
+                "verdict": "reference-bug"}]
+    out = r6(mms, entries)
+    assert out["r6dataBug"] == 0 and out["oursBug"] == 0
+    assert out["unexplained"] == mms
+
+
+def test_absent_or_empty_verdict_is_unexplained():
+    for verdict in (None, ""):
+        entry = {"match": "M1", "round": 1, "field": "map.name",
+                 "detail": "ours='A' ref='B'"}
+        if verdict is not None:
+            entry["verdict"] = verdict
+        out = apply_triage([_mm()], [entry], KEYS, VERDICTS)
+        assert out["counts"] == {}
+        assert out["unexplained"] == [_mm()]
 ```
 
 - [ ] **Step 2: Run to verify failure**
@@ -337,14 +368,19 @@ Create `eval/triage.py`:
 ```python
 def apply_triage(mismatches: list[dict], triage_entries: list[dict],
                  key_fields: tuple[str, ...],
-                 known_verdicts: tuple[str, ...] = ("reference-bug", "ours-bug",
-                                                    "r6data-bug")) -> dict:
+                 known_verdicts: tuple[str, ...]) -> dict:
     """Split mismatches into per-verdict counts and an unexplained list.
 
     A mismatch is explained only when a triage entry matches it on every key
     field AND carries a verdict in `known_verdicts`. A verdict outside that set -
     a typo, or a vocabulary someone invented - is treated as unexplained rather
     than as an excuse, so a malformed entry cannot silently absolve a mismatch.
+
+    `known_verdicts` is REQUIRED and has no default on purpose. Each caller owns
+    a different vocabulary, and a default spanning both would let one eval's
+    verdict be recognised here while its caller drops it when mapping counts -
+    the mismatch would then appear in no bucket at all and escape an
+    `unexplained == 0` gate. Every mismatch must land in exactly one bucket.
     """
     def key(e: dict) -> tuple:
         return tuple(e.get(f) for f in key_fields)
@@ -372,7 +408,8 @@ def apply_triage(mismatches: list[dict], triage_entries: list[dict]) -> dict:
     already reads. The logic itself lives in eval/triage.py, shared with the
     r6-dissect eval."""
     out = _apply_triage(mismatches, triage_entries,
-                        ("matchId", "round", "field", "detail"))
+                        ("matchId", "round", "field", "detail"),
+                        ("r6data-bug", "ours-bug"))
     return {"r6dataBug": out["counts"].get("r6data-bug", 0),
             "oursBug": out["counts"].get("ours-bug", 0),
             "unexplained": out["unexplained"]}
@@ -387,7 +424,7 @@ from triage import apply_triage as _apply_triage
 - [ ] **Step 5: Run the triage tests**
 
 Run: `venv/Scripts/python -m pytest tests/test_triage.py -q`
-Expected: PASS, 6 passed.
+Expected: PASS, 8 passed.
 
 - [ ] **Step 6: Verify the r6data eval is behaviourally unchanged (A/B control)**
 
@@ -733,7 +770,8 @@ Then after the per-match loop finishes and before the totals are printed, apply 
     triage_entries = json.loads(triage_path.read_text())["entries"]
     all_mismatches = [m for pm in per_match for m in pm["mismatches"]]
     t = apply_triage(all_mismatches, triage_entries,
-                     ("match", "round", "field", "detail"))
+                     ("match", "round", "field", "detail"),
+                     ("reference-bug", "ours-bug"))
     reference_bug = t["counts"].get("reference-bug", 0)
     ours_bug = t["counts"].get("ours-bug", 0)
 ```
