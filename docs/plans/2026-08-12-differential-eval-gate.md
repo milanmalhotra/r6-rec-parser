@@ -508,8 +508,8 @@ whatever happens to be broken the day it runs. Three constraints:
   2. map.name additionally requires the reference value to be a raw
      Map(<digits>) placeholder. A reference carrying a real map name that
      disagrees with ours is a genuine bug, not a divergence.
-  3. Refuses to overwrite an existing triage file without --force, and prints
-     what it would add versus what already exists.
+  3. Refuses to overwrite an existing triage file without --force, and reports
+     how many entries the existing file holds.
 
 Dev-only, never imported by shipped code - same category as
 eval/generate_gadget_triage.py.
@@ -1072,9 +1072,8 @@ Expected: no output. If either matches, a stale claim survived — fix it.
 ```bash
 venv/Scripts/python -m pytest -q
 venv/Scripts/python eval/run_eval.py; echo "exit=$?"
-venv/Scripts/python eval/run_eval_r6data.py
 ```
-Expected: suite passes; `run_eval.py` prints raw 96.71% / net 100.0% / unexplained 0 / coverage 14 vs floor 14 and `exit=0`; `run_eval_r6data.py` matches its last committed figures.
+Expected: suite passes; `run_eval.py` prints raw 96.71% / net 100.0% / unexplained 0 / coverage 14 vs floor 14 and `exit=0`. The r6data eval needs no re-run here: its neutrality was established by the Task 2 Step 6 A/B control (identical figures with and without the `compare_r6data.py` edit), not against a committed baseline - committed baselines are stale by construction and can never match today's parser.
 
 - [ ] **Step 5: Commit**
 
@@ -1117,7 +1116,7 @@ Plan: docs/plans/2026-08-12-differential-eval-gate.md"
 - `venv/Scripts/python -m pytest -q` passes.
 - `venv/Scripts/python eval/run_eval.py` prints raw 96.71%, net 100.0%, unexplained 0, coverage 14/29 against a floor of 14, and exits 0.
 - Removing a triage entry makes it exit 1 with an `UNEXPLAINED` line (demonstrated in Task 5).
-- `venv/Scripts/python eval/run_eval_r6data.py` reports figures identical to its last committed result.
+- `venv/Scripts/python eval/run_eval_r6data.py` is behaviourally unchanged, proven by the Task 2 Step 6 A/B control: identical figures with the change in place and with the `eval/compare_r6data.py` edit stashed. NOT judged against a committed baseline - the newest committed result predates five parser versions and triage entries key on exact detail strings, so no run on today's parser can reproduce it.
 - `eval/dissect-triage.json` holds 97 entries, all `reference-bug`, 30 `map.name` + 67 `player.operator`.
 - `PARSER_VERSION` is still `0.2.7`, unbumped.
 - Issue #21 is closed with the measured before and after.

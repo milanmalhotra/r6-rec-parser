@@ -51,6 +51,10 @@ run completes. Every version ends with a measured eval score — no exceptions.
   for "it's just docs." Merge/PR back when the change is ready.
 - **Never commit without asking**, except on feature branches during
   subagent-driven plan execution (standing exception carried over from Siege Coach).
+- **Never run `eval/generate_dissect_triage.py --force` to make the eval green.**
+  Regenerating the triage file blesses whatever is currently broken. A new
+  unexplained mismatch means either a real regression or a new divergence that
+  needs a deliberately reviewed triage entry — never a regeneration.
 - Subagent model floor: sonnet — never haiku, even for mechanical tasks.
 - **Confirm issue ownership before starting.** Issues span this repo and the sibling
   `Siege-Coach` repo. If an issue belongs to the other repo, say so and stop instead

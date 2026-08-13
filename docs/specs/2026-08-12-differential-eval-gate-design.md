@@ -180,7 +180,7 @@ under, blessing whatever happens to be broken the day it runs. Three constraints
    actual map name that disagrees with ours is a genuine bug, not a divergence,
    and must not be excused.
 3. **It refuses to overwrite an existing triage file** without an explicit flag,
-   and prints what it would add versus what already exists. Re-running it after a
+   and reports how many entries the existing file holds. Re-running it after a
    genuine regression cannot silently absolve it.
 
 For `player.operator` no structural discriminator exists - Go's uiID
@@ -194,11 +194,14 @@ change to a detail produces an unexplained entry.
   counts toward the coverage line, never toward the score.
 - A match that fails to parse keeps its existing behaviour: scored 0/1 with the
   exception recorded as its mismatch.
-- A malformed or missing `eval/dissect-triage.json` is a hard failure with a clear
-  message, not a silent "no entries". Treating an unreadable triage file as empty
-  would report every known divergence as unexplained and fail confusingly.
-- A missing `eval/reference-floor.json` is likewise a hard failure - a silently
-  absent floor is the exact class of invisible decay this work exists to end.
+- A missing `eval/dissect-triage.json` is a hard failure with a clear curated
+  message; a malformed one fails loudly via an unhandled error (a traceback, not
+  curated prose). Neither is ever treated as an empty file - treating an
+  unreadable triage file as empty would report every known divergence as
+  unexplained and fail confusingly.
+- A missing `eval/reference-floor.json` likewise fails with a clear message, and
+  a malformed one via an unhandled error - a silently absent floor is the exact
+  class of invisible decay this work exists to end.
 
 ## Testing
 

@@ -33,11 +33,15 @@ from recparser.match import parse_match  # noqa: E402
 
 TRIAGE_PATH = REPO / "eval" / "dissect-triage.json"
 
-# The reference emits this when its map table has no entry for the id.
+# The reference emits these when its map/operator table has no entry for the id.
 MAP_PLACEHOLDER_RE = re.compile(r"ref='Map\(\d+\)'\Z")
+OP_PLACEHOLDER_RE = re.compile(r"ref='Operator\(\d+\)'\Z")
 
 MAP_NOTE = ("our map-ID fix resolves the real name; the frozen reference emits a "
-            "raw Map(<id>) placeholder. See issue #157.")
+            "raw Map(<id>) placeholder. See Siege-Coach issue #157.")
+OP_PLACEHOLDER_NOTE = ("the frozen reference's operator table has no entry for "
+                       "this id and emits a raw Operator(<id>) placeholder; we "
+                       "resolve the real operator.")
 OP_NOTE = ("our atk_op_swap handle matching (recparser/events.py, documented at "
            "the site) replaces Go's own admittedly-incomplete uiID quick fix.")
 
@@ -47,6 +51,8 @@ def classify(field: str, detail: str) -> tuple[str, str] | None:
     if field == "map.name" and MAP_PLACEHOLDER_RE.search(detail):
         return ("reference-bug", MAP_NOTE)
     if field == "player.operator":
+        if OP_PLACEHOLDER_RE.search(detail):
+            return ("reference-bug", OP_PLACEHOLDER_NOTE)
         return ("reference-bug", OP_NOTE)
     return None
 

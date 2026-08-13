@@ -26,6 +26,22 @@ def test_operator_is_a_known_divergence():
     assert v is not None and v[0] == "reference-bug"
 
 
+def test_operator_placeholder_gets_the_table_gap_note():
+    # 25 of the 67 operator divergences are gaps in the reference's own operator
+    # table (raw Operator(<id>) placeholder), NOT the atk_op_swap divergence.
+    # Same verdict, different stated cause.
+    v = classify("player.operator",
+                 "player='B3TR.PHTM' ours='SolidSnake' ref='Operator(444310693746)'")
+    assert v is not None and v[0] == "reference-bug"
+    assert "placeholder" in v[1] and "atk_op_swap" not in v[1]
+
+
+def test_operator_real_name_gets_the_swap_note():
+    v = classify("player.operator", "player='GreasyJam' ours='Zero' ref='Ace'")
+    assert v is not None and v[0] == "reference-bug"
+    assert "atk_op_swap" in v[1]
+
+
 def test_other_fields_are_never_auto_classified():
     # Anything outside the two known-divergent fields must surface, not be blessed.
     assert classify("feedback", "missing=[] extra=[1]") is None
