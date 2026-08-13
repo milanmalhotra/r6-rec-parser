@@ -16,7 +16,12 @@
   a clean 100% while permanently blinding the eval to those fields.
 - `compare_round` now returns `(field, detail)` pairs so mismatches can be keyed;
   `apply_triage` moved to a shared `eval/triage.py`. `eval/run_eval_r6data.py` is
-  unchanged, verified by re-running it against its last committed result.
+  behaviourally unchanged, verified by an A/B control: the eval was run with the
+  change in place and again with the `eval/compare_r6data.py` edit stashed, and
+  the two runs reported identical figures. A committed baseline was NOT used -
+  the newest committed result predates five parser versions, and because triage
+  entries key on exact detail strings, parser changes necessarily shift which
+  entries match, so no run on today's parser can reproduce it.
 - The runner also dropped the 15 reference-less matches without a word. It now
   reports coverage (14/29 present), names every skipped reference, and fails
   against a committed floor in `eval/reference-floor.json` if coverage drops

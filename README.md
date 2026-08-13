@@ -16,17 +16,25 @@ python -m recparser <Match-* folder or .rec file> -o out.json
 ```
 
 Pass `--lenient` to record per-record errors instead of failing on the first
-malformed record. Output is versioned JSON (`parserVersion` `0.2.1`).
+malformed record. Output is versioned JSON (`parserVersion` `0.2.7`).
 
 ## Accuracy
 
 Differentially evaluated against a patched
 [r6-dissect](https://github.com/redraskal/r6-dissect) build (pinned commit
-`e6c2ca8`): **100.0% aggregate field parity across 29 matches / 113 rounds**
-(header, teams, players/operators, and Kill/Death kill-feed fields). Run it
-yourself with `python eval/run_eval.py` (needs a local `eval/roots.local.json`;
-see `eval/roots.example.json`). Scoreboard-derived stats/assists are a
-documented follow-up and are excluded from the eval field set.
+`e6c2ca8`): **raw 96.71% field parity (2849/2946), net 100.0%** across the 14
+reference matches that still have local replays (header, teams,
+players/operators, and Kill/Death kill-feed fields). The 97 raw mismatches are
+classified divergences where this parser is deliberately the correct side
+(reference map-name placeholders and the `atk_op_swap` operator fix); net
+excludes them. 15 of the original 29 reference matches lost their `.rec`
+replays to the game's rotating MatchReplay directory and can no longer be
+scored. `eval/run_eval.py` is a regression gate: it exits non-zero on any
+unexplained mismatch, orphaned triage entry, or lost coverage. Running it
+requires local replay files plus a gitignored `eval/roots.local.json` (see
+`eval/roots.example.json`), so it will not run on a fresh clone alone.
+Scoreboard-derived stats/assists are a documented follow-up and are excluded
+from the eval field set.
 
 - **Player positions (novel)**: per-player world-position traces, yaw, and
   death positions per round - decoded from the movement section nobody had

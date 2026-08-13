@@ -86,6 +86,22 @@ def test_cross_vocabulary_verdict_does_not_vanish():
     assert out["unexplained"] == mms
 
 
+def test_vanished_mismatch_leaves_orphaned_entries():
+    # The direction the gate was blind to: if a deliberate fix is reverted, our
+    # output re-agrees with the buggy reference, the expected mismatches stop
+    # existing, and the triage entries that keyed them match nothing. They must
+    # surface as unmatched, not silently disappear into a clean-looking run.
+    entries = [_entry("reference-bug"),
+               _entry("reference-bug", field="player.operator",
+                      detail="player P ours='A' ref='B'")]
+    out = apply_triage([], entries, KEYS, VERDICTS)
+    assert out["counts"] == {}
+    assert out["unexplained"] == []
+    assert sorted(out["unmatched"]) == sorted(
+        [["M1", 1, "map.name", "ours='A' ref='B'"],
+         ["M1", 1, "player.operator", "player P ours='A' ref='B'"]])
+
+
 def test_absent_or_empty_verdict_is_unexplained():
     for verdict in (None, ""):
         entry = {"match": "M1", "round": 1, "field": "map.name",
