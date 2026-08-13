@@ -14,6 +14,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "eval"))
 
 from compare import compare_round  # noqa: E402
+from triage import apply_triage  # noqa: E402
 from recparser.match import parse_match  # noqa: E402
 
 
@@ -29,6 +30,22 @@ def main() -> int:
     if not folders:
         print("no matches with references found; run tools/generate_references.ps1")
         return 1
+
+    all_refs = sorted(p.stem for p in ref_dir.glob("*.json"))
+    missing = [r for r in all_refs if r not in folders]
+    floor_path = REPO / "eval" / "reference-floor.json"
+    if not floor_path.exists():
+        print(f"FAIL: {floor_path} is missing. A silently absent coverage floor "
+              f"is the exact decay this guards against - restore it.")
+        return 1
+    floor = json.loads(floor_path.read_text())["expectedMatches"]
+
+    print(f"reference coverage: {len(folders)}/{len(all_refs)} replays present")
+    if missing:
+        print(f"  {len(missing)} reference(s) have no local replay:")
+        for r in missing:
+            print(f"    {r}")
+    print(f"floor: {floor} expected, {len(folders)} found")
 
     total_points = total_possible = 0.0
     per_match = []
@@ -61,19 +78,44 @@ def main() -> int:
                           "pct": round(100 * points / possible, 2) if possible else 0,
                           "mismatches": mismatches})
 
-    pct = round(100 * total_points / total_possible, 2) if total_possible else 0.0
+    triage_path = REPO / "eval" / "dissect-triage.json"
+    if not triage_path.exists():
+        print(f"FAIL: {triage_path} is missing. Treating it as empty would report "
+              f"every known divergence as unexplained - restore it.")
+        return 1
+    triage_entries = json.loads(triage_path.read_text())["entries"]
+    all_mismatches = [m for pm in per_match for m in pm["mismatches"]]
+    t = apply_triage(all_mismatches, triage_entries,
+                     ("match", "round", "field", "detail"),
+                     ("reference-bug", "ours-bug"))
+    reference_bug = t["counts"].get("reference-bug", 0)
+    ours_bug = t["counts"].get("ours-bug", 0)
+
+    raw = round(100 * total_points / total_possible, 2) if total_possible else 0.0
+    net_possible = total_possible - reference_bug
+    net = round(100 * total_points / net_possible, 2) if net_possible else 0.0
     for m in per_match:
         flag = "" if m["pct"] == 100 else f"  <-- {len(m['mismatches'])} mismatches"
         print(f"{m['match']}: {m['points']:.0f}/{m['possible']:.0f} ({m['pct']}%){flag}")
-    print(f"\nTOTAL: {total_points:.0f}/{total_possible:.0f} = {pct}% "
-          f"across {len(per_match)} matches")
+    print(f"\nTOTAL raw={raw}% net={net}% across {len(per_match)} matches "
+          f"({total_points:.0f}/{total_possible:.0f})")
+    print(f"  reference-bug excluded: {reference_bug}, ours-bug: {ours_bug}, "
+          f"unexplained: {len(t['unexplained'])}")
+    for m in t["unexplained"][:50]:
+        print(f"    UNEXPLAINED {m['match']} R{m['round']} {m['field']}: {m['detail']}")
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
     out = REPO / "eval" / "results" / f"{stamp}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(
-        {"timestamp": stamp, "totalPct": pct, "totalPoints": total_points,
-         "totalPossible": total_possible, "matches": per_match}, indent=2),
+        {"timestamp": stamp, "rawPct": raw, "netPct": net,
+         "totalPoints": total_points, "totalPossible": total_possible,
+         "referenceBugCount": reference_bug, "oursBugCount": ours_bug,
+         "unexplainedCount": len(t["unexplained"]),
+         "unexplained": t["unexplained"][:200],
+         "coverage": {"present": len(folders), "referencesTotal": len(all_refs),
+                      "floor": floor, "missing": missing},
+         "matches": per_match}, indent=2),
         encoding="utf-8")
     print(f"wrote {out}")
     return 0

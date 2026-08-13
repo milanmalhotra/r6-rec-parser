@@ -1,0 +1,5 @@
+{
+  "expectedMatches": 14,
+  "recordedOn": "2026-08-12",
+  "note": "29 reference JSONs exist; 15 lost their .rec to MatchReplay rotation and can never be scored again. This floor is a minimum, not an equality - recovering a sample raises the found count and still passes. It guards against further silent decay. See issue #21."
+}
