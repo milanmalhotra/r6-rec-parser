@@ -8,6 +8,8 @@ construction — comparators only read the fields listed in the keys below.
 """
 from collections import Counter
 
+from triage import apply_triage as _apply_triage
+
 
 def index_to_name(ref_round: dict) -> dict[int, str]:
     return {p["playerIndex"]: p["username"] for p in ref_round.get("players") or []}
@@ -122,17 +124,11 @@ def compare_loadouts(ours: list[dict], ref: list[dict],
 
 
 def apply_triage(mismatches: list[dict], triage_entries: list[dict]) -> dict:
-    def key(e: dict) -> tuple:
-        return (e.get("matchId"), e.get("round"), e.get("field"), e.get("detail"))
-
-    verdicts = {key(t): t.get("verdict") for t in triage_entries}
-    out = {"r6dataBug": 0, "oursBug": 0, "unexplained": []}
-    for m in mismatches:
-        v = verdicts.get(key(m))
-        if v == "r6data-bug":
-            out["r6dataBug"] += 1
-        elif v == "ours-bug":
-            out["oursBug"] += 1
-        else:
-            out["unexplained"].append(m)
-    return out
+    """Preserved contract for eval/run_eval_r6data.py: counts under the keys it
+    already reads. The logic itself lives in eval/triage.py, shared with the
+    r6-dissect eval."""
+    out = _apply_triage(mismatches, triage_entries,
+                        ("matchId", "round", "field", "detail"))
+    return {"r6dataBug": out["counts"].get("r6data-bug", 0),
+            "oursBug": out["counts"].get("ours-bug", 0),
+            "unexplained": out["unexplained"]}
