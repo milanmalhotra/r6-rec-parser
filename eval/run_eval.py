@@ -18,6 +18,26 @@ from triage import apply_triage  # noqa: E402
 from recparser.match import parse_match  # noqa: E402
 
 
+def gate_failures(unexplained_count: int, found: int, floor: int) -> list[str]:
+    """Reasons this run should fail, empty when it passes.
+
+    Pure and separate from main() so the gate is testable without parsing real
+    replays. The floor is a MINIMUM: recovering a lost sample raises `found` and
+    must not fail the run.
+    """
+    reasons = []
+    if unexplained_count:
+        reasons.append(
+            f"{unexplained_count} unexplained mismatch(es) - either a real "
+            f"regression, or a new divergence that needs a deliberate triage "
+            f"entry")
+    if found < floor:
+        reasons.append(
+            f"reference coverage {found} is below the recorded floor {floor} - "
+            f"a replay sample was lost; see eval/reference-floor.json")
+    return reasons
+
+
 def main() -> int:
     roots = json.loads((REPO / "eval" / "roots.local.json").read_text())["roots"]
     ref_dir = REPO / "eval" / "reference"
@@ -118,7 +138,10 @@ def main() -> int:
          "matches": per_match}, indent=2),
         encoding="utf-8")
     print(f"wrote {out}")
-    return 0
+    failures = gate_failures(len(t["unexplained"]), len(folders), floor)
+    for reason in failures:
+        print(f"FAIL: {reason}")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
