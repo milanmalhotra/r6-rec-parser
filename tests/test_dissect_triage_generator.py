@@ -15,6 +15,10 @@ def test_map_real_name_disagreement_is_not_excused():
     # and it disagrees with ours, that is a genuine bug, not a divergence, and it
     # must stay unexplained so the gate catches it.
     assert classify("map.name", "ours='OregonY10' ref='BorderY10'") is None
+    # Inverted: OUR value regressed to a placeholder while the reference has the
+    # real name. Also a genuine bug. This is what pins the regex's `ref='` prefix
+    # and `\Z` anchor - without them a loosened regex would excuse it.
+    assert classify("map.name", "ours='Map(1)' ref='OregonY10'") is None
 
 
 def test_operator_is_a_known_divergence():
