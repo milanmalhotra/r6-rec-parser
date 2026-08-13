@@ -128,7 +128,8 @@ def apply_triage(mismatches: list[dict], triage_entries: list[dict]) -> dict:
     already reads. The logic itself lives in eval/triage.py, shared with the
     r6-dissect eval."""
     out = _apply_triage(mismatches, triage_entries,
-                        ("matchId", "round", "field", "detail"))
+                        ("matchId", "round", "field", "detail"),
+                        ("r6data-bug", "ours-bug"))
     return {"r6dataBug": out["counts"].get("r6data-bug", 0),
             "oursBug": out["counts"].get("ours-bug", 0),
             "unexplained": out["unexplained"]}
