@@ -1033,7 +1033,10 @@ Under `## Unreleased` in `CHANGELOG.md` — NOT under a new version heading, sin
   a clean 100% while permanently blinding the eval to those fields.
 - `compare_round` now returns `(field, detail)` pairs so mismatches can be keyed;
   `apply_triage` moved to a shared `eval/triage.py`. `eval/run_eval_r6data.py` is
-  unchanged, verified by re-running it against its last committed result.
+  behaviourally unchanged, verified by an A/B control (run with the change,
+  run again with the compare_r6data.py edit stashed, identical figures) - NOT
+  against a committed baseline, which is stale by construction (see Task 2
+  Step 6).
 - The runner also dropped the 15 reference-less matches without a word. It now
   reports coverage (14/29 present), names every skipped reference, and fails
   against a committed floor in `eval/reference-floor.json` if coverage drops
