@@ -37,19 +37,24 @@ def main() -> int:
         try:
             ours = parse_match(folder, strict=False)
         except Exception as e:
-            per_match.append({"match": name, "points": 0, "possible": 1,
-                              "pct": 0.0, "mismatches": [f"parse failed: {e}"]})
+            per_match.append({"match": name, "points": 0, "possible": 1, "pct": 0.0,
+                              "mismatches": [{"match": name, "round": 0,
+                                              "field": "parse",
+                                              "detail": f"parse failed: {e}"}]})
             total_possible += 1
             continue
         points = possible = 0.0
-        mismatches: list[str] = []
+        mismatches: list[dict] = []
         ref_rounds = ref.get("rounds", [])
         for i, ref_round in enumerate(ref_rounds):
             our_round = ours["rounds"][i] if i < len(ours["rounds"]) else {}
             p, q, mm = compare_round(our_round, ref_round)
             points += p
             possible += q
-            mismatches += [f"R{i + 1} {m}" for m in mm]
+            # round is 1-based to match the R1/R2 labels printed below and the
+            # keys in eval/dissect-triage.json.
+            mismatches += [{"match": name, "round": i + 1, "field": f, "detail": d}
+                           for f, d in mm]
         total_points += points
         total_possible += possible
         per_match.append({"match": name, "points": points, "possible": possible,

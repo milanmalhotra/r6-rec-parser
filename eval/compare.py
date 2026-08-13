@@ -26,17 +26,19 @@ def _feed_multiset(round_d: dict) -> Counter:
     return out
 
 
-def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[str]]:
+def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[tuple[str, str]]]:
     points = 0.0
     possible = 0.0
-    mismatches: list[str] = []
+    # (field, detail) rather than a preformatted line: eval/run_eval.py needs the
+    # field to key triage entries on. See docs/specs/2026-08-12-differential-eval-gate-design.md.
+    mismatches: list[tuple[str, str]] = []
 
     for name, a, b in _scalar_checks(ours, ref):
         possible += 1
         if a == b:
             points += 1
         else:
-            mismatches.append(f"{name}: ours={a!r} ref={b!r}")
+            mismatches.append((name, f"ours={a!r} ref={b!r}"))
 
     for i in range(2):
         ot = (ours.get("teams") or [{}, {}])[i]
@@ -46,7 +48,8 @@ def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[str]]:
             if ot.get(key) == rt.get(key):
                 points += 1
             else:
-                mismatches.append(f"teams[{i}].{key}: ours={ot.get(key)!r} ref={rt.get(key)!r}")
+                mismatches.append((f"teams[{i}].{key}",
+                                   f"ours={ot.get(key)!r} ref={rt.get(key)!r}"))
 
     op = {p["username"]: p for p in ours.get("players", [])}
     rp = {p["username"]: p for p in ref.get("players", [])}
@@ -54,8 +57,9 @@ def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[str]]:
     if set(op) == set(rp):
         points += 1
     else:
-        mismatches.append(f"players: ours-only={sorted(set(op) - set(rp))} "
-                          f"ref-only={sorted(set(rp) - set(op))}")
+        mismatches.append(("players",
+                           f"ours-only={sorted(set(op) - set(rp))} "
+                           f"ref-only={sorted(set(rp) - set(op))}"))
     for name in sorted(set(op) & set(rp)):
         for field, getter in (("operator", lambda p: p.get("operator", {}).get("name")),
                               ("teamIndex", lambda p: p.get("teamIndex"))):
@@ -63,8 +67,11 @@ def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[str]]:
             if getter(op[name]) == getter(rp[name]):
                 points += 1
             else:
-                mismatches.append(f"player {name} {field}: "
-                                  f"ours={getter(op[name])!r} ref={getter(rp[name])!r}")
+                # Username goes in the detail, not the field: all operator
+                # mismatches must share one field name so triage can group them.
+                mismatches.append((f"player.{field}",
+                                   f"player={name!r} ours={getter(op[name])!r} "
+                                   f"ref={getter(rp[name])!r}"))
 
     ours_feed, ref_feed = _feed_multiset(ours), _feed_multiset(ref)
     if not ours_feed and not ref_feed:
@@ -78,6 +85,7 @@ def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[str]]:
         if inter != top:
             missing = ref_feed - ours_feed
             extra = ours_feed - ref_feed
-            mismatches.append(f"feedback: missing={sorted(missing)} extra={sorted(extra)}")
+            mismatches.append(("feedback",
+                               f"missing={sorted(missing)} extra={sorted(extra)}"))
 
     return points, possible, mismatches
