@@ -3,9 +3,10 @@
 Reverse-engineered parser for Rainbow Six Siege `.rec` match replay files.
 Pure Python, zero runtime dependencies, versioned JSON output.
 
-Status: phases 0–3 complete — container + known event format, weapons/loadouts,
-hits/shots, and player position traces. See `docs/specs/` for the design and
-roadmap (next: Siege Coach integration).
+Status: phases 0–4 complete — container + known event format, weapons/loadouts,
+hits/shots, player position traces, and Siege Coach integration (match/round/kill
+ingestion; position-data ingestion still open, Siege-Coach issue #55). See
+`docs/specs/` for the design and roadmap.
 
 ## Usage
 
