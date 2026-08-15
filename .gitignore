@@ -7,5 +7,9 @@ tools/r6-dissect-src/
 tools/*.exe
 eval/roots.local.json
 
+# local reference exports used to cross-check corpus-derived tables; not
+# reproducible from the repo and not meant to be committed (see CHANGELOG v0.2.6)
+resources/
+
 # subagent-driven-development scratch workspace (ledger, briefs, review packages)
 .superpowers/
