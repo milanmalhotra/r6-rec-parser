@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .errors import StreamError
-from .header import Header, HeaderPlayer, player_index_by_dissect_id
+from .header import Header, HeaderPlayer
 from .ids import RECRUIT, role_of
 from .stream import ByteReader
 
@@ -32,11 +32,12 @@ class RoundState:
     time: float = 0.0
     time_raw: str = ""
     planted: bool = False
-    # Mirrors Go's `lastDefuserPlayerIndex int` zero-value (0), NOT -1: when no
-    # defuser-start event resolves a player id, a "0.00" complete event falls
-    # back to Players[0]. A -1 here would index Players[-1] in Python and pick
-    # the wrong team, flipping the round winner (defuse.go:48 / time.go).
-    last_defuser_player_index: int = 0
+    # Defuser-channel entities whose countdown has already completed. The
+    # final tick is retransmitted in some recordings (one corpus round repeats
+    # its "0.002" tick 18KB later); without this the duplicate reads as a
+    # second, non-existent defuse event.
+    defuser_completed: set = field(default_factory=set)
+    held_items: "list | None" = None
     players_read: int = 0
     match_feedback: list[MatchUpdate] = field(default_factory=list)
     combat: "CombatState | None" = None
@@ -50,29 +51,123 @@ def read_time(r: ByteReader, st: RoundState) -> None:
     st.time_raw = f"{t // 60}:{t % 60:02d}"
 
 
+DEFUSER_TIMER_PROP = bytes.fromhex("a9c858d9")
+HELD_ITEM_PROP = bytes.fromhex("27c08dca")
+ENTITY_HEADER_TAG = 0x23
+HELD_ITEM_TAG = 0x1B
+# A 22-form property follows its entity's 23-form header within one packet;
+# the widest observed gap is a 4-byte value plus its 14-byte header.
+ENTITY_BACKSCAN = 64
+
+
+def defuser_timer_entity(stream: bytes, prop_offset: int) -> bytes | None:
+    """The entity a 22-form (continuation) defuser-timer property belongs to:
+    the nearest preceding 23-form `23 <entity:4> 00000000 <prop:4>` header.
+
+    Deviation from Go (documented, per CLAUDE.md's "demonstrably buggy"
+    clause). defuse.go reads a player id at a fixed `skip(34)` and matches it
+    against each player's dissect_id; across 11,652 defuser records in the
+    201-round local corpus that lookup resolved ZERO times, so no Start event
+    was ever emitted and every Complete event fell back to Players[0] - a
+    defender in all 113 reference rounds, which is also what stamped the
+    attacker win condition onto the defending team.
+
+    The timer property is not defuser-exclusive: a round can carry a second
+    entity counting down the same property (an interrupted disable), so the
+    owning entity - not the property - is what identifies the channel.
+    """
+    lo = max(0, prop_offset - ENTITY_BACKSCAN)
+    for q in range(prop_offset - 1, lo - 1, -1):
+        if stream[q] == ENTITY_HEADER_TAG and stream[q + 5:q + 9] == b"\x00" * 4:
+            return stream[q + 1:q + 5]
+    return None
+
+
+def held_item_records(stream: bytes) -> list[tuple[int, bytes, bytes]]:
+    """Every `1b <holder:4> 00000000 27c08dca <item:4>` record, in stream
+    order, as (offset, holder handle, item entity). The holder handle is the
+    same per-player `handle` read_player records - NOT dissect_id, which is
+    the same field confusion read_atk_op_swap already had to correct."""
+    out = []
+    start = 0
+    while (i := stream.find(HELD_ITEM_PROP, start)) != -1:
+        start = i + 1
+        if i < 9 or stream[i - 9] != HELD_ITEM_TAG:
+            continue
+        if stream[i - 4:i] != b"\x00" * 4:
+            continue
+        out.append((i, stream[i - 8:i - 4], stream[i + 4:i + 8]))
+    return out
+
+
+def defuser_holder(st: RoundState, stream: bytes, entity: bytes,
+                   before: int) -> int:
+    """Index of the player holding `entity` at stream offset `before`, or -1.
+
+    The defuser is a carried item: the player holding the plant channel's
+    entity is the planter, and the player holding a disable channel's entity
+    is the one disabling it. Validated over the 201-round local corpus: 26 of
+    26 plants resolve to an attacker and 3 of 3 observed disables to a
+    defender (was 0 of 26 and 0 of 4 before this fix)."""
+    if st.held_items is None:
+        st.held_items = held_item_records(stream)
+    holder = None
+    for offset, candidate, item in st.held_items:
+        if offset > before:
+            break
+        if item == entity:
+            holder = candidate
+        elif candidate == holder:
+            holder = None  # dropped it, or swapped to something else
+    if holder is None:
+        return -1
+    for i, p in enumerate(st.header.players):
+        if p.handle and p.handle == holder:
+            return i
+    return -1
+
+
+def _is_countdown(timer: str) -> bool:
+    """Defuser-channel ticks are seconds-remaining decimals ("6.986", "0.002")."""
+    try:
+        float(timer)
+    except ValueError:
+        return False
+    return "." in timer
+
+
 def read_defuser_timer(r: ByteReader, st: RoundState) -> None:
-    # defuse.go:9
+    # defuse.go:9, re-derived - see defuser_timer_entity for why the Go
+    # decode is not ported faithfully here.
+    stream = r.data
+    prop_offset = r.offset - len(DEFUSER_TIMER_PROP)
     timer = r.string()
-    r.skip(34)
-    dissect_id = r.bytes(4)
-    i = player_index_by_dissect_id(st.header, dissect_id)
-    action = "DefuserDisableStart" if st.planted else "DefuserPlantStart"
-    if i > -1:
-        st.match_feedback.append(MatchUpdate(
-            type=action, username=st.header.players[i].username,
-            time=st.time_raw, time_in_seconds=st.time,
-        ))
-        st.last_defuser_player_index = i
-    if not timer.startswith("0.00"):
+    if not _is_countdown(timer):
+        # The property is also written empty (4,318 of the corpus's 11,652
+        # records) to mean "no channel running"; that is not a tick.
         return
-    if st.planted:
-        action = "DefuserDisableComplete"
-    else:
-        action = "DefuserPlantComplete"
-        st.planted = True
+    if not timer.startswith("0.00"):
+        # Mid-countdown tick. The channel's first tick is where a
+        # Defuser*Start event would belong, but st.time is stale at these
+        # records often enough that half of them would date the start after
+        # its own completion, so no Start event is emitted from them.
+        return
+    entity = defuser_timer_entity(stream, prop_offset)
+    if entity is None:
+        return
+    if entity in st.defuser_completed:
+        return  # retransmitted final tick, not a second event
+    i = defuser_holder(st, stream, entity, prop_offset)
+    if i < 0:
+        # Nothing in this record names a player; emitting one anyway would be
+        # a guess - the exact failure mode that put a defender's name on
+        # every plant.
+        return
+    st.defuser_completed.add(entity)
+    action = "DefuserDisableComplete" if st.planted else "DefuserPlantComplete"
+    st.planted = True
     st.match_feedback.append(MatchUpdate(
-        type=action,
-        username=st.header.players[st.last_defuser_player_index].username,
+        type=action, username=st.header.players[i].username,
         time=st.time_raw, time_in_seconds=st.time,
     ))
 

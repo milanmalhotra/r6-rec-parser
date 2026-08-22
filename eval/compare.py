@@ -43,7 +43,10 @@ def compare_round(ours: dict, ref: dict) -> tuple[float, float, list[tuple[str, 
     for i in range(2):
         ot = (ours.get("teams") or [{}, {}])[i]
         rt = (ref.get("teams") or [{}, {}])[i]
-        for key in ("score", "startingScore", "won", "role"):
+        # winCondition went uncovered for a long time, which is how an
+        # attacker win condition sat on the defending team in every plant
+        # round without the gate noticing.
+        for key in ("score", "startingScore", "won", "role", "winCondition"):
             possible += 1
             if ot.get(key) == rt.get(key):
                 points += 1

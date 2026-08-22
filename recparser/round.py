@@ -9,7 +9,7 @@ from .events import (
     read_player, read_spawn, read_time,
 )
 from .gadget_names import GAMEID_TO_GADGET_NAME
-from .header import player_index_by_username, read_header
+from .header import read_header
 from .hits import read_hits
 from .operator_gadget_ids import (
     DEFENDER_GENERIC_GADGETS, OPERATOR_GADGET_IDS, SENTRY_ID,
@@ -53,30 +53,37 @@ def read_header_only(path: str | Path):
 
 
 def derive_round_outcome(st: RoundState) -> None:
-    # time.go:46 roundEnd, Y9S4+ path only. Won comes from starting scores;
-    # winCondition is only ever set by defuser events on these versions.
+    """time.go:46 roundEnd, Y9S4+ path only. Won comes from starting scores;
+    winCondition is only ever set by defuser events on these versions.
+
+    Deviation from Go (documented, per CLAUDE.md's "demonstrably buggy"
+    clause). Go derives both the winning team and the win condition from the
+    team of the player its defuser events name. That player is always
+    Players[0] (see events.defuser_timer_entity), so the attacker win
+    condition landed on the defending team in every plant round, and setting
+    `won` on top of the score-derived winner left BOTH teams won in 18 of the
+    113 reference rounds.
+
+    A completed plant is decided by whether it was disabled, and the scores
+    already record that, so the condition is read off the score-derived
+    winner's role instead. This never contradicts `won` and does not depend
+    on observing the disable: one corpus round has its disable interrupted
+    0.025s from completion with the final tick never recorded, and the score
+    still names the defenders correctly.
+    """
     t0, t1 = st.header.teams
     team0_won = t0.starting_score < t0.score
     t0.won = team0_won
     t1.won = not team0_won
-    planter = -1
-    for u in st.match_feedback:
-        if u.type == "DefuserPlantComplete":
-            planter = player_index_by_username(st.header, u.username)
-        elif u.type == "DefuserDisableComplete":
-            i = player_index_by_username(st.header, u.username)
-            # Deviation from Go: time.go:83 indexes Players[-1] and panics when
-            # the username is unresolved (e.g. player dropped by
-            # derive_team_roles); we no-op instead.
-            if i > -1:
-                ti = st.header.players[i].team_index
-                st.header.teams[ti].won = True
-                st.header.teams[ti].win_condition = "DisabledDefuser"
-            return
-    if planter > -1:
-        ti = st.header.players[planter].team_index
-        st.header.teams[ti].won = True
-        st.header.teams[ti].win_condition = "DefusedBomb"
+    if not any(u.type == "DefuserPlantComplete" for u in st.match_feedback):
+        return
+    winner = t0 if team0_won else t1
+    if winner.role == "Attack":
+        winner.win_condition = "DefusedBomb"
+    elif winner.role == "Defense":
+        winner.win_condition = "DisabledDefuser"
+    # An underived role (derive_team_roles needs all 10 players) leaves the
+    # condition unset rather than guessing which side the plant favoured.
 
 
 def _try_resolve_sentry_striker(players, teams, unmatched_player_idxs,
