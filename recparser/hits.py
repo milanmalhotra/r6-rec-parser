@@ -22,6 +22,12 @@ from .proplog import (
 )
 
 HIT_PROP = bytes.fromhex("252676c9")
+# Per-player state transition. Fires within 0-1s of the death in 189 of the 202
+# corpus kills that never get an hpAfter==0 record, so it supplies a precise
+# death timestamp where the kill feed only has whole seconds. NOT a death
+# marker on its own: it also fires on 280 of 385 kills that DO record zero HP,
+# and on 12 players never killed at all (downed, then revived).
+STATE_PROP = bytes.fromhex("e788f6a5")
 FRAC_AFTER_PROP = bytes.fromhex("08bf9dfb")
 FRAC_BEFORE_PROP = bytes.fromhex("dd7b52c9")
 UUID_PROP = bytes.fromhex("8a509bd0")
@@ -42,6 +48,10 @@ class Hit:
     is_kill: bool
     shooter: str | None
     shooter_unknown_reason: str | None
+    # False for a hit decoded from a real HP-change record. True for a fatal
+    # hit reconstructed from the kill feed because the source stream never
+    # emitted one (issue #30) - such a hit has no measured `damage`.
+    derived: bool = False
 
 
 @dataclass
@@ -298,4 +308,82 @@ def read_hits(
             hp_before=hp_before, hp_after=float(raw.hp_after), max_hp=max_hp, damage=damage,
             headshot=headshot, is_kill=is_kill, shooter=shooter, shooter_unknown_reason=reason,
         ))
+    hits.extend(_derive_missing_fatal_hits(
+        stream, clock, hits, match_feedback, tracker_to_username, kill_shooters,
+    ))
     return hits
+
+
+def _last_state_ms(stream: bytes, clock: ClockTable, tracker: bytes) -> int | None:
+    """ms of the victim's final STATE_PROP transition, or None."""
+    best = None
+    for i in find_all(stream, STATE_PROP, start=clock.region_start):
+        if full_form_handle(stream, i) != tracker:
+            continue
+        if i + 5 > len(stream) or stream[i + 4] != 0x04:
+            continue
+        ms = clock.ms_at(i)
+        # Clock counts DOWN, so the LAST transition has the smallest ms.
+        if ms is not None and (best is None or ms < best):
+            best = ms
+    return best
+
+
+def _derive_missing_fatal_hits(
+    stream: bytes, clock: ClockTable, decoded: list[Hit],
+    match_feedback: list[MatchUpdate], tracker_to_username: dict[bytes, str],
+    kill_shooters: list[dict],
+) -> list[Hit]:
+    """One fatal Hit per kill whose victim never got an hpAfter==0 record
+    (issue #30).
+
+    This is a gap in the source, not in the decoder: corpus-wide all 3576
+    in-region HIT_PROP occurrences are 23-form/type 0x04 and every one is
+    already decoded, yet 202 of 1055 kills still have no zero-HP record. The
+    victim's HP trace runs right up to the kill (186 of 193 within 5s) and
+    simply stops at a nonzero value. Diagnosed against three other candidate
+    causes, all ruled out: the killstats bridge (1022/1022 anchors resolve),
+    replication relevance (no difference by proximity to the recorder), and
+    gadget/melee kills (64.4% gun-caused vs 62.9% for normal rows).
+
+    Deriving is not guessing about WHETHER the blow landed - the kill feed
+    establishes the death and the killer independently. It is only filling in
+    a record the stream withheld, so the parts that genuinely aren't measured
+    stay absent: `damage` is None because the missing span can cover several
+    bullets, and every such hit is flagged `derived=True` so a consumer can
+    exclude it. Shooter resolution still prefers the killstats bridge over the
+    feed's displayed name, matching attribute_kill_shooter's policy on DBNO
+    kills (the bridge credits the downer, footage-confirmed)."""
+    already_fatal = {h.victim for h in decoded if h.hp_after == 0}
+    tracker_of = {name: t for t, name in tracker_to_username.items()}
+    last_hp: dict[str, float] = {}
+    max_hp: dict[str, float] = {}
+    for h in sorted(decoded, key=lambda h: -h.time_in_seconds):
+        last_hp[h.victim] = h.hp_after          # clock counts down: last wins
+        if h.max_hp is not None:
+            max_hp.setdefault(h.victim, h.max_hp)
+
+    out: list[Hit] = []
+    for u in match_feedback:
+        if u.type != "Kill" or not u.target or u.target in already_fatal:
+            continue
+        if u.target not in tracker_to_username.values():
+            continue      # victim never resolved to a tracker; nothing to anchor
+        already_fatal.add(u.target)     # a repeated feed entry must not double up
+        tracker = tracker_of.get(u.target)
+        ms = _last_state_ms(stream, clock, tracker) if tracker else None
+        secs = (ms / 1000) if ms is not None else u.time_in_seconds
+        shooter = None
+        if ms is not None:
+            shooter, _ = attribute_kill_shooter(ms, u.target, kill_shooters)
+        if shooter is None:
+            shooter = u.username or None
+        out.append(Hit(
+            victim=u.target, time=format_time(int(secs * 1000)),
+            time_in_seconds=secs,
+            hp_before=last_hp.get(u.target, max_hp.get(u.target)),
+            hp_after=0.0, max_hp=max_hp.get(u.target), damage=None,
+            headshot=bool(u.headshot), is_kill=True, shooter=shooter,
+            shooter_unknown_reason=None, derived=True,
+        ))
+    return out
