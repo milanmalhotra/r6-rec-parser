@@ -17,18 +17,19 @@ python -m recparser <Match-* folder or .rec file> -o out.json
 ```
 
 Pass `--lenient` to record per-record errors instead of failing on the first
-malformed record. Output is versioned JSON (`parserVersion` `0.2.7`).
+malformed record. Output is versioned JSON (`parserVersion` `0.2.8`).
 
 ## Accuracy
 
 Differentially evaluated against a patched
 [r6-dissect](https://github.com/redraskal/r6-dissect) build (pinned commit
-`e6c2ca8`): **raw 96.71% field parity (2849/2946), net 100.0%** across the 14
+`e6c2ca8`): **raw 95.78% field parity (2954/3084), net 100.0%** across the 14
 reference matches that still have local replays (header, teams,
-players/operators, and Kill/Death kill-feed fields). The 97 raw mismatches are
-classified divergences where this parser is deliberately the correct side
-(reference map-name placeholders and the `atk_op_swap` operator fix); net
-excludes them. 15 of the original 29 reference matches lost their `.rec`
+players/operators, win conditions, and Kill/Death kill-feed fields). The 130 raw
+mismatches are classified divergences where this parser is deliberately the
+correct side (reference map-name placeholders, the `atk_op_swap` operator fix,
+and the defuser attribution and win-condition placement fixes); net excludes
+them. 15 of the original 29 reference matches lost their `.rec`
 replays to the game's rotating MatchReplay directory and can no longer be
 scored. `eval/run_eval.py` is a regression gate: it exits non-zero on any
 unexplained mismatch, orphaned triage entry, or lost coverage. Running it

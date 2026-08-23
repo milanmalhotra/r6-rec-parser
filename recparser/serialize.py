@@ -7,7 +7,7 @@ from .hits import Hit
 from .shots import Shot
 from .events import MatchUpdate, RoundState
 from .header import HeaderPlayer
-from .ids import gamemode_name, map_name, matchtype_name, operator_name
+from .ids import gamemode_ref, map_ref, matchtype_ref, operator_ref
 from .positions import PlayerPositions
 
 MATCH_UPDATE_TYPE_IDS = {
@@ -25,7 +25,7 @@ def _player_to_dict(p: HeaderPlayer) -> dict:
         d["profileID"] = p.profile_id
     d["username"] = p.username
     d["teamIndex"] = p.team_index
-    d["operator"] = {"name": operator_name(p.operator), "id": p.operator}
+    d["operator"] = operator_ref(p.operator)
     if p.hero_name:
         d["heroName"] = p.hero_name
     d["alliance"] = p.alliance
@@ -55,7 +55,7 @@ def _update_to_dict(u: MatchUpdate) -> dict:
     d["time"] = u.time
     d["timeInSeconds"] = u.time_in_seconds
     if u.operator:
-        d["operator"] = {"name": operator_name(u.operator), "id": u.operator}
+        d["operator"] = operator_ref(u.operator)
     return d
 
 
@@ -91,7 +91,7 @@ def _loadout_to_dict(lo: Loadout) -> dict:
         gadgets.append(lo.primary_weapon)
     return {
         "username": lo.username,
-        "operator": {"name": operator_name(lo.operator), "id": lo.operator},
+        "operator": operator_ref(lo.operator),
         "primaryWeapon": lo.primary_weapon,
         "secondaryWeapon": lo.secondary_weapon,
         "gadgets": gadgets,
@@ -123,8 +123,8 @@ def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
         "gameVersion": h.game_version,
         "codeVersion": h.code_version,
         "timestamp": h.timestamp.strftime("%Y-%m-%dT%H:%M:%SZ") if h.timestamp else "",
-        "matchType": {"name": matchtype_name(h.match_type), "id": h.match_type},
-        "map": {"name": map_name(h.map_id), "id": h.map_id},
+        "matchType": matchtype_ref(h.match_type),
+        "map": map_ref(h.map_id),
     }
     if h.site:
         d["site"] = h.site
@@ -132,7 +132,7 @@ def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     if h.recording_profile_id:
         d["recordingProfileID"] = h.recording_profile_id
     d["additionalTags"] = h.additional_tags
-    d["gamemode"] = {"name": gamemode_name(h.game_mode), "id": h.game_mode}
+    d["gamemode"] = gamemode_ref(h.game_mode)
     d["roundsPerMatch"] = h.rounds_per_match
     d["roundsPerMatchOvertime"] = h.rounds_per_match_overtime
     d["roundNumber"] = h.round_number

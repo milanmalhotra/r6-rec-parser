@@ -775,6 +775,270 @@
       "detail": "player='AnnieFlankYa13' ours='SolidSnake' ref='Operator(444310693746)'",
       "verdict": "reference-bug",
       "note": "the frozen reference's operator table has no entry for this id and emits a raw Operator(<id>) placeholder; we resolve the real operator."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 3,
+      "field": "teams[0].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 3,
+      "field": "teams[1].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 3,
+      "field": "teams[1].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 4,
+      "field": "teams[0].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 4,
+      "field": "teams[0].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-11_19-00-42-14148",
+      "round": 4,
+      "field": "teams[1].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 1,
+      "field": "teams[0].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 1,
+      "field": "teams[1].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 1,
+      "field": "teams[1].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 3,
+      "field": "teams[0].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 3,
+      "field": "teams[0].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 3,
+      "field": "teams[1].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 4,
+      "field": "teams[0].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 4,
+      "field": "teams[0].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-10-00-21844",
+      "round": 4,
+      "field": "teams[1].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 1,
+      "field": "teams[0].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 1,
+      "field": "teams[1].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 1,
+      "field": "teams[1].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 3,
+      "field": "teams[0].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 3,
+      "field": "teams[1].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_16-32-09-21844",
+      "round": 3,
+      "field": "teams[1].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 5,
+      "field": "teams[0].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 5,
+      "field": "teams[0].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_16-56-02-21844",
+      "round": 5,
+      "field": "teams[1].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 5,
+      "field": "teams[0].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 5,
+      "field": "teams[0].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 5,
+      "field": "teams[1].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 8,
+      "field": "teams[0].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 8,
+      "field": "teams[0].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_17-21-40-21844",
+      "round": 8,
+      "field": "teams[1].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "teams[0].winCondition",
+      "detail": "ours='DefusedBomb' ref=None",
+      "verdict": "reference-bug",
+      "note": "DefusedBomb is an ATTACKER win. recparser places the win condition on the score-derived winner and reads the condition off that team's role, so it can never contradict won (issue #24)."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "teams[1].won",
+      "detail": "ours=False ref=True",
+      "verdict": "reference-bug",
+      "note": "reference sets won=true from the team of the player its defuser event names, on top of the score-derived winner, leaving BOTH teams won in 18 of the 113 reference rounds. recparser derives the winner from starting scores alone (issue #24, recparser/round.py derive_round_outcome)."
+    },
+    {
+      "match": "Match-2026-07-12_18-08-08-21844",
+      "round": 8,
+      "field": "teams[1].winCondition",
+      "detail": "ours=None ref='DefusedBomb'",
+      "verdict": "reference-bug",
+      "note": "reference stamps the win condition on the team of the player its defuser event names. That player is always Players[0] - a defender in all 113 reference rounds - so the attacker win condition landed on the defending team in every plant round (issue #24)."
     }
   ]
 }

@@ -236,24 +236,53 @@ Y9S4 = 8673114
 MIN_SUPPORTED_CODE = Y9S4
 
 
-def _stringer(table: dict[int, str], type_name: str, value: int) -> str:
-    return table.get(value, f"{type_name}({value})")
+def _named(table: dict[int, str], value: int) -> dict:
+    """Serialized {"name", "id"} pair for an id, carrying "unresolved": True
+    when the id is absent from `table`.
+
+    This used to fall back to a literal "Operator(<id>)" / "Map(<id>)" string.
+    A consumer cannot tell that apart from a real name, so a table that had not
+    caught up with a new season was undetectable downstream - one such
+    placeholder reached a player as an operator name. An unresolved id is now a
+    null name plus an explicit flag, and the numeric id is always present.
+    """
+    name = table.get(value)
+    d: dict = {"name": name, "id": value}
+    if name is None:
+        d["unresolved"] = True
+    return d
 
 
-def operator_name(op_id: int) -> str:
-    return _stringer(OPERATORS, "Operator", op_id)
+def operator_ref(op_id: int) -> dict:
+    return _named(OPERATORS, op_id)
 
 
-def map_name(map_id: int) -> str:
-    return _stringer(MAPS, "Map", map_id)
+def map_ref(map_id: int) -> dict:
+    return _named(MAPS, map_id)
 
 
-def gamemode_name(gid: int) -> str:
-    return _stringer(GAME_MODES, "GameMode", gid)
+def gamemode_ref(gid: int) -> dict:
+    return _named(GAME_MODES, gid)
 
 
-def matchtype_name(mid: int) -> str:
-    return _stringer(MATCH_TYPES, "MatchType", mid)
+def matchtype_ref(mid: int) -> dict:
+    return _named(MATCH_TYPES, mid)
+
+
+def operator_name(op_id: int) -> str | None:
+    return OPERATORS.get(op_id)
+
+
+def map_name(map_id: int) -> str | None:
+    return MAPS.get(map_id)
+
+
+def gamemode_name(gid: int) -> str | None:
+    return GAME_MODES.get(gid)
+
+
+def matchtype_name(mid: int) -> str | None:
+    return MATCH_TYPES.get(mid)
 
 
 def role_of(op_id: int) -> str | None:

@@ -38,22 +38,65 @@ def test_outcome_from_starting_scores():
     assert st.header.teams[0].win_condition == ""  # Y9S4+: no condition unless defuser
 
 
-def test_outcome_defuser_disabled_overrides():
-    st = _state()
-    st.header.players = [HeaderPlayer(username="d", team_index=1)]
-    st.match_feedback.append(MatchUpdate(type="DefuserDisableComplete", username="d"))
-    derive_round_outcome(st)
-    assert st.header.teams[1].won is True
-    assert st.header.teams[1].win_condition == "DisabledDefuser"
-
-
-def test_outcome_planted_and_exploded():
-    st = _state()
+def _plant_state(attack_score, attack_start, defense_score, defense_start):
+    """Team 0 attacks, team 1 defends, and a plant completed."""
+    h = Header(teams=[Team(score=attack_score, starting_score=attack_start,
+                           role="Attack"),
+                      Team(score=defense_score, starting_score=defense_start,
+                           role="Defense")])
+    st = RoundState(header=h)
     st.header.players = [HeaderPlayer(username="a", team_index=0)]
-    st.match_feedback.append(MatchUpdate(type="DefuserPlantComplete", username="a"))
+    st.match_feedback.append(MatchUpdate(type="DefuserPlantComplete",
+                                         username="a"))
+    return st
+
+
+def test_outcome_plant_that_stood_gives_attackers_defusedbomb():
+    st = _plant_state(attack_score=1, attack_start=0,
+                      defense_score=0, defense_start=0)
     derive_round_outcome(st)
-    assert st.header.teams[0].won is True
     assert st.header.teams[0].win_condition == "DefusedBomb"
+    assert st.header.teams[1].win_condition == ""
+
+
+def test_outcome_plant_that_was_disabled_gives_defenders_disableddefuser():
+    # DefusedBomb is an ATTACKER win and must never sit on the defending
+    # team. The score, not the defuser event's player, decides.
+    st = _plant_state(attack_score=0, attack_start=0,
+                      defense_score=1, defense_start=0)
+    derive_round_outcome(st)
+    assert st.header.teams[1].win_condition == "DisabledDefuser"
+    assert st.header.teams[0].win_condition == ""
+
+
+def test_outcome_never_marks_both_teams_won():
+    # 18 of the 113 reference rounds had won=true on both teams, because
+    # the defuser event set won on top of the score-derived winner.
+    for defense_score in (0, 1):
+        st = _plant_state(attack_score=1 - defense_score, attack_start=0,
+                          defense_score=defense_score, defense_start=0)
+        derive_round_outcome(st)
+        assert sum(t.won for t in st.header.teams) == 1
+
+
+def test_outcome_disable_without_a_plant_sets_no_condition():
+    st = _state()
+    st.header.teams[0].role, st.header.teams[1].role = "Attack", "Defense"
+    st.header.players = [HeaderPlayer(username="d", team_index=1)]
+    st.match_feedback.append(MatchUpdate(type="DefuserDisableComplete",
+                                         username="d"))
+    derive_round_outcome(st)
+    assert [t.win_condition for t in st.header.teams] == ["", ""]
+
+
+def test_outcome_underived_roles_leave_condition_unset():
+    # derive_team_roles needs all 10 players; without roles there is no
+    # honest way to place the condition, so it stays empty.
+    st = _plant_state(attack_score=1, attack_start=0,
+                      defense_score=0, defense_start=0)
+    st.header.teams[0].role = st.header.teams[1].role = ""
+    derive_round_outcome(st)
+    assert [t.win_condition for t in st.header.teams] == ["", ""]
 
 
 def test_round_to_dict_shape():

@@ -2,6 +2,59 @@
 
 ## Unreleased
 
+### Defuser plant attribution and win-condition placement (2026-08-22, issues #24, #25)
+
+- Every `DefuserPlantComplete` named a defender, and the attacker win condition
+  `DefusedBomb` was stamped on the defending team. Root cause: `read_defuser_timer`
+  read a player id at a fixed `skip(34)` and matched it against each player's
+  `dissect_id`. Across the 201-round local corpus that lookup resolved **0 of
+  11,652** times, so no Start event was ever emitted and `lastDefuserPlayerIndex`
+  never moved off its zero value - every plant and every disable was attributed to
+  `Players[0]`, a defender in all 113 reference rounds.
+- The id sits two bytes later than Go reads it and is the player's `handle`, not
+  `dissect_id` - the same field confusion `read_atk_op_swap` already had to
+  correct. That alone is not enough: the completion record carries no handle, so
+  the acting player is now resolved through the defuser entity itself. The
+  countdown property is not defuser-exclusive (a round can carry a second entity
+  counting down an interrupted disable), so the owning entity is recovered from
+  its `23`-form header, then matched against the held-item property `27c08dca` to
+  find who was carrying it.
+- Corpus result: **26 of 26** plants now resolve to an attacker and **3 of 3**
+  observed disables to a defender, from 0 of 26 and 0 of 4.
+- A third fault: one round retransmits its final `"0.002"` tick 18KB later, and
+  the sticky `planted` flag turned that duplicate into a phantom
+  `DefuserDisableComplete`. Completions are now deduplicated per entity.
+- `winCondition` is no longer taken from the defuser event's player. A completed
+  plant is decided by whether it was disabled, and the scores already record that,
+  so the condition follows the score-derived winner's role. This also ends the
+  double-winner rounds: Go set `won = true` on top of the score-derived winner,
+  leaving BOTH teams won in 18 of the 113 reference rounds. Corpus now reports
+  **0** double-winner rounds across 201, with `DefusedBomb` on Attack (22) and
+  `DisabledDefuser` on Defense (4). The rule is also more robust than event
+  detection: one round's disable is interrupted 0.025s from completion with the
+  final tick never recorded, and the score still names the defenders correctly.
+- `Defuser*Start` events are still not emitted. They would belong on a channel's
+  first tick, but `st.time` is stale at those records often enough that 14 of 29
+  would date a start after its own completion. That staleness also affects the
+  existing completion timestamps and matches the reference exactly, so it is
+  filed separately rather than papered over here.
+- Unresolved ids no longer serialize as a literal `Operator(<id>)` / `Map(<id>)`
+  string. A consumer cannot tell that apart from a real name, so a table that had
+  not caught up with a new season was undetectable downstream, and one such
+  placeholder reached a player as an operator name. The `{name, id}` pair now
+  carries `"name": null` plus `"unresolved": true`, matching the shape `cause`
+  already used. **Breaking for consumers that read `.name` as a string.** The
+  reported id `444310693746` (Solid Snake) has resolved since v0.2.4; the corpus
+  emits zero placeholders today, so this closes the class, not an instance.
+- `eval/compare.py` now compares `winCondition`, which was uncovered - which is
+  how an attacker win condition sat on the defending team in every plant round
+  without the gate noticing. 33 new reviewed `reference-bug` triage entries, each
+  verified against its own round's rosters and scores before being written.
+- Eval: raw 95.78% (denominator grew with `winCondition`), **net 100.0%**,
+  unexplained 0, orphaned 0, coverage 14/14 against the floor.
+- `PARSER_VERSION` 0.2.7 -> 0.2.8: output changes.
+
+
 ### Differential eval restored as a regression gate (2026-08-12, issue #21)
 
 - `eval/run_eval.py` reported 96.71% while the roadmap claimed 100.0%, and had
