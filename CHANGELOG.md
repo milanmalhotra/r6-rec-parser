@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### Non-combat HP changes are no longer hits (2026-08-23, issues #30, #31)
+
+A second controlled recording, this one built around DBNO states (Doc revive, an
+environmental fall death, and a bleed-out), found three real defects and falsified one
+earlier claim. Ground truth was written down before parsing, as with the first.
+
+- **HP increases were being reported as hits.** A Doc stim took the victim from 11.8 to
+  130 HP and that increase was emitted as a hit; corpus-wide **302 of 3370 hits were
+  increases** - revives, stims, Rook plates. A hit is damage, so an increase is never
+  one. Dropped.
+- **Doc overheal decay was being reported as hits.** After the stim the overheal decayed
+  130, 129, 128 ... 122, one point per second, and every tick became a hit. That single
+  round went from 13 real hits to 22. Records above the player's own base max HP that
+  fall by exactly one are now dropped; real damage while overhealed is a weapon-sized
+  drop and is kept. 34 such ticks corpus-wide.
+  - Subtlety worth recording: the base max must be the **minimum** `maxHp` across a
+    victim's records, not the maximum. An overheal record carries the raised max as its
+    own `maxHp` (130 against a real 110), so taking the maximum makes the overheal its
+    own baseline and nothing ever looks overhealed.
+- **Environmental deaths were flagged as downs.** A player who fell to their death
+  produces a `Death` feed event, not a `Kill`, and it names the victim in `username`
+  rather than `target`. The DBNO check consulted only `Kill`, so a real death was
+  reported as a DBNO. Both event types now count.
+- **A death after a down had no hit record.** The recording has a player downed at 40s
+  who bled out at 3s, 37 seconds apart. Derived fatal hits were skipped for any victim
+  holding a zero-HP record anywhere in the round, so the death went unrepresented - 68
+  corpus kills with it. The check is now scoped to the kill's own moment, and the state
+  timestamp is only trusted when it belongs to that kill rather than to the earlier down.
+- **Correction to the issue #31 claim that revives return at exactly 20.0 HP.** That
+  holds for the 23 ordinary revives in the corpus but not in general: a Doc stim returns
+  130. `isDBNO` never depended on it - it is derived from the kill feed - but the
+  supporting evidence was overstated and is corrected here.
+- Measured over the corpus: kills fully accounted **91.8% to 95.3%**, kills with no fatal
+  record at all **0.9% to 0.7%**, and `kills > hits` rows **38 to 24** of 646.
+- The recording now decodes exactly against its written ground truth in all three rounds,
+  including the down, the stim revive, the fall death and the bleed-out.
+- Evals: r6-dissect unchanged at raw 95.78% / net 100.0%, triage not regenerated. r6data
+  raw agreement 28.01% -> 28.17%.
+- `PARSER_VERSION` 0.2.12 -> 0.2.13: `hits[]` loses non-combat records and gains derived
+  deaths after downs, so Siege Coach must re-ingest.
+
 ### Shot counting: a decrease of N rounds is N shots (2026-08-23)
 
 - First ground truth this project has had for shot counts. A controlled 1v1 custom game
