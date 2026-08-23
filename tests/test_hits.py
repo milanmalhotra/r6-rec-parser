@@ -304,6 +304,7 @@ def test_basic_hit_resolves_victim_damage_and_shooter():
         + _kill_event_record(ALICE_WEAPON)
         + _shooter_name_record("alice")
         + _victim_name_record("someone_else")
+        + _ammo_event_record(ALICE_WEAPON, 30)  # the killing trigger pull itself
         + _clock(BOB_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 29)  # fires right at the kill above
         + _clock(BOB_TRACKER, 50000)
@@ -408,6 +409,7 @@ def test_bracket_tolerance_exactly_at_boundary_still_attributes():
         + _kill_event_record(ALICE_WEAPON)
         + _shooter_name_record("alice")
         + _victim_name_record("someone_else")
+        + _ammo_event_record(ALICE_WEAPON, 2)  # the killing trigger pull itself
         + _clock(BOB_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 1)
         + _clock(BOB_TRACKER, 99800)  # exactly 100ms after the ammo event's ms
@@ -443,6 +445,7 @@ def test_ammo_events_within_gap_threshold_form_one_burst():
         + _kill_event_record(ALICE_WEAPON)
         + _shooter_name_record("alice")
         + _victim_name_record("someone_else")
+        + _ammo_event_record(ALICE_WEAPON, 3)  # the killing trigger pull itself
         + _clock(BOB_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 2)
         + _clock(BOB_TRACKER, 98000)  # 1900ms later - within the 2500ms continuation gap
@@ -1047,6 +1050,7 @@ def test_non_fatal_hit_still_uses_weapon_timing_path_unchanged():
         + _kill_event_record(ALICE_WEAPON)
         + _shooter_name_record("alice")
         + _victim_name_record("someone_else")
+        + _ammo_event_record(ALICE_WEAPON, 6)  # the killing trigger pull itself
         + _clock(BOB_TRACKER, 99950)
         + _ammo_event_record(ALICE_WEAPON, 5)
         + _clock(BOB_TRACKER, 99900)

@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+### Weapon-to-shooter attribution rebuilt (2026-08-23, issue #28)
+
+- Issue #28 was filed as "hit events are undercounted against shot events". That
+  premise does not hold, and the investigation is recorded in the 2026-08-23 spec.
+  Hit decoding is complete: every in-region `252676c9` occurrence decodes and
+  resolves to a rostered player, nothing is dropped by any filter. Hit records are
+  one bullet each - exact damages (from `hpBefore`, no chaining) span 12 to 49, no
+  non-fatal HP drop anywhere exceeds 70, and total HP damage per round tracks the
+  kill count. The externally-cited match cross-checks clean: r6.tracker.network
+  reports 2 kills at 100% headshots, and the parser records 2 kills, 2 headshots
+  and 2 hits, exactly the minimum those kills require. The "1 hit" row that
+  prompted the issue came from an older parser version.
+- The real defect was `build_weapon_shooter_map`. It walked the kill anchors and
+  gave each one every still-unassigned weapon entity whose burst merely BRACKETED
+  the anchor's ms. Bracketing tolerates `BURST_GAP_MS` between readings, so a
+  victim still firing as they died sat inside their killer's window and had their
+  entire round of gunfire credited to the killer. Measured over the 181-round
+  local corpus: 74% of entity pairs sharing a shooter were firing simultaneously,
+  which one player cannot do, and only 3.1 of 10 players per round got any weapon.
+- Nothing in the packet stream names a weapon's owner. Seven structural avenues
+  were ruled out and are listed in the spec so they are not re-derived: no property
+  carries a weapon handle as its value, weapon entities carry only four properties
+  and none is an owner, there are no `[u64 id][flags][handle]` binding records for
+  weapons (unlike pawns), handle ranges are disjoint from pawn handles, no fixed
+  relative byte offset holds, no `1b`-form relation touches a weapon, and the
+  loadout block carries GIDs rather than handles.
+- Two physical constraints replace the bracketing rule. A kill is caused by a
+  bullet fired at essentially the same moment, so the killer's weapon must have a
+  real trigger pull within `KILL_MS_TOLERANCE` of the anchor. The window is
+  symmetric: both timestamps come off the same 70-140ms round clock, and
+  quantization routinely puts the shot on the tick after the anchor. Measured over
+  161 rounds, a one-sided window leaves 25.8% of anchors with no candidate at all
+  against 8.9% symmetric, and symmetric isolates a single weapon more often (58.9%
+  vs 46.4%). Second, one player cannot fire two weapons at once, so an assignment
+  overlapping an entity that shooter already holds is refused.
+- Neither constraint names an owner alone, since a firefight has several guns
+  going off within 100ms of any kill. Confident anchors are resolved first: an
+  anchor with exactly one candidate names that candidate's owner, and each entity
+  so named then explains away its coincidental appearances at other anchors,
+  iterated to a fixpoint. An entity that is the sole remaining explanation for two
+  different shooters' kills is contradictory evidence and is claimed by neither.
+  Border R01 is the worked example: BallCradler's total drops from a contaminated
+  186 to 106, which is his own gun as identified by direct entity inspection, and
+  the 80-shot entity that was his victim's no longer lands on him.
+- Measured effect over 181 rounds: simultaneous-fire violations 394 to 0, and
+  `kills > shots` rows 1 to 0. Independent corroboration from the r6data
+  differential eval, which compares per-player counts against a separate source:
+  raw agreement 25.0% to 27.82%, with 3462 fewer unexplained mismatches. The
+  r6-dissect differential eval is unchanged at raw 95.78% / net 100.0%; the triage
+  file was not regenerated.
+- Honest cost, recorded rather than hidden: entity coverage falls from 47.3% to
+  25.3% and players credited a weapon from 3.13 to 2.72 of 10, because the old
+  coverage was substantially wrong rather than merely generous. `kills > hits`
+  rows also rise from 64 to 75 of 675, since non-fatal hits that used to borrow a
+  leaked weapon mapping now resolve to an honest unknown. That residue is a
+  different mechanism - fatal-hit attribution runs through the killstats bridge,
+  which drops anchors it cannot resolve - and is not addressed here. It is not
+  explained by gadget, melee or ability kills: those rows are 64.4% gun-caused
+  against 62.9% for normal rows, so the two populations are indistinguishable.
+- `PARSER_VERSION` 0.2.8 -> 0.2.9: per-player `shots[]` and `hits[]` attribution
+  changes, so Siege Coach must re-ingest.
+
 ### Packaging version derived from PARSER_VERSION (2026-08-23)
 
 - `pyproject.toml` carried `version = "0.1.0"`, untouched since Phase 0, while

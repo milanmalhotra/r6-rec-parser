@@ -350,16 +350,121 @@ def _burst_brackets(burst: list[AmmoEvent], ms: int) -> bool:
     return min(ms_values) - KILL_MS_TOLERANCE <= ms <= max(ms_values) + KILL_MS_TOLERANCE
 
 
+def _shot_times(bursts: list[list[AmmoEvent]]) -> list[int]:
+    """ms of every trigger pull across this entity's bursts. Same 1-10
+    decrease filter shots.py applies; burst boundaries are irrelevant to
+    reload detection so the sequence is flattened first."""
+    events = [ev for burst in bursts for ev in burst]
+    return [cur.ms for prev, cur in zip(events, events[1:])
+            if cur.ms is not None and 1 <= prev.mag - cur.mag <= 10]
+
+
+def _fires_near(shot_ms: list[int], anchor_ms: int) -> bool:
+    """A trigger pull within KILL_MS_TOLERANCE of the kill, either side.
+    Physically the shot precedes the kill, but both timestamps are read off
+    the same ~70-140ms round clock, so quantization routinely puts the shot
+    on the tick after the anchor. Measured over 161 rounds: a one-sided
+    window leaves 25.8% of anchors with no candidate at all, symmetric only
+    8.9%, and symmetric also isolates a single weapon more often (58.9% vs
+    46.4%)."""
+    return any(abs(m - anchor_ms) <= KILL_MS_TOLERANCE for m in shot_ms)
+
+
+def _burst_intervals(bursts: list[list[AmmoEvent]]) -> list[tuple[int, int]]:
+    """(start, end) per burst, in countdown ms so start >= end."""
+    out = []
+    for b in bursts:
+        ms = [e.ms for e in b if e.ms is not None]
+        if ms:
+            out.append((max(ms), min(ms)))
+    return out
+
+
+def _intervals_overlap(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> bool:
+    return any(min(s1, s2) - max(e1, e2) > 0 for s1, e1 in a for s2, e2 in b)
+
+
 def build_weapon_shooter_map(
     kill_anchors: list[dict], bursts_by_entity: dict[bytes, list[list[AmmoEvent]]],
 ) -> dict[bytes, str]:
+    """weapon entity -> the username that fired it, or absent when the
+    evidence does not single one out (GitHub issue #28).
+
+    Until 2026-08-23 this walked the anchors and gave each one every
+    still-unassigned entity whose burst merely BRACKETED the anchor's ms.
+    Bracketing tolerates BURST_GAP_MS between readings, so a victim still
+    shooting as they died sat inside their own killer's window and had their
+    entire round of gunfire credited to the killer (the Border
+    BallCradler/Xquiset leak). Corpus measurement over 181 rounds: 74% of
+    entity pairs sharing a shooter were firing simultaneously, which one
+    player cannot do, and only 3.1 of 10 players per round got any weapon.
+
+    Nothing in the packet stream names a weapon's owner - seven structural
+    avenues were ruled out (see the 2026-08-23 spec) - so ownership can only
+    be inferred, and the inference has to be conservative.
+
+    A kill is caused by a bullet fired at essentially the same moment, so the
+    killer's weapon must have a real trigger pull within KILL_MS_TOLERANCE of
+    the anchor, not merely a burst spanning it. That alone does not identify
+    an owner, because a firefight has several guns going off within 100ms of
+    any kill. What breaks the tie is resolving the confident anchors first:
+    an anchor with exactly one candidate names that candidate's owner
+    outright, and each entity so named then explains away its own coincidental
+    appearances at other anchors. Iterating that to a fixpoint recovers the
+    true owner in cases a one-shot majority vote throws away as ambiguous -
+    Border R01's BallCradler is the worked example, where his real 106-shot
+    weapon also fires within 100ms of refrag..'s kill.
+
+    An anchor that already has a candidate belonging to its own shooter is
+    considered explained and yields nothing further, which is what stops a
+    second, unrelated weapon being swept in behind the real one. One player
+    also cannot fire two weapons at once, so an assignment overlapping an
+    entity that shooter already holds is refused. Anything still unresolved is
+    left absent: an honest unknown, never a guess."""
+    shot_ms = {e: _shot_times(b) for e, b in bursts_by_entity.items()}
+    intervals = {e: _burst_intervals(b) for e, b in bursts_by_entity.items()}
+    # Deterministic anchor order; ms descends with real time (clock counts down).
+    anchors = sorted(kill_anchors, key=lambda a: (-a["ms"], a["shooter"], a["victim"]))
+    candidates = {
+        id(a): sorted(e for e in bursts_by_entity if _fires_near(shot_ms[e], a["ms"]))
+        for a in anchors
+    }
     weapon_to_shooter: dict[bytes, str] = {}
-    for anchor in kill_anchors:
-        for entity, bursts in bursts_by_entity.items():
-            if entity in weapon_to_shooter:
+
+    def claim(entity: bytes, shooter: str) -> bool:
+        if any(held == shooter and _intervals_overlap(intervals[entity], intervals[other])
+               for other, held in weapon_to_shooter.items()):
+            return False
+        weapon_to_shooter[entity] = shooter
+        return True
+
+    def unexplained(a: dict) -> bool:
+        return not any(weapon_to_shooter.get(e) == a["shooter"]
+                       for e in candidates[id(a)])
+
+    def sole_free_candidate(a: dict) -> bytes | None:
+        free = [e for e in candidates[id(a)] if e not in weapon_to_shooter]
+        return free[0] if len(free) == 1 else None
+
+    changed = True
+    while changed:
+        changed = False
+        for a in anchors:
+            if not unexplained(a):
                 continue
-            if any(_burst_brackets(b, anchor["ms"]) for b in bursts):
-                weapon_to_shooter[entity] = anchor["shooter"]
+            entity = sole_free_candidate(a)
+            if entity is None:
+                continue
+            # The same weapon cannot have fired the killing shot for two
+            # different players. If it is the only explanation left for
+            # rival shooters' kills too, the evidence contradicts itself and
+            # nothing is claimed.
+            rivals = {b["shooter"] for b in anchors
+                      if unexplained(b) and sole_free_candidate(b) == entity}
+            if len(rivals) > 1:
+                continue
+            if claim(entity, a["shooter"]):
+                changed = True
     return weapon_to_shooter
 
 
