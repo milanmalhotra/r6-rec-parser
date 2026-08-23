@@ -65,6 +65,7 @@ def _hit_to_dict(h: Hit) -> dict:
         "hpBefore": h.hp_before, "hpAfter": h.hp_after, "maxHp": h.max_hp,
         "damage": h.damage, "headshot": h.headshot, "isKill": h.is_kill,
         "shooterUnknownReason": h.shooter_unknown_reason, "derived": h.derived,
+        "isDBNO": h.is_dbno,
     }
 
 

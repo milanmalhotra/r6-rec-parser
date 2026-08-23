@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### hpAfter == 0 means downed-or-dead: new isDBNO flag (2026-08-23, issue #31)
+
+- `hpAfter == 0` was treated throughout as "died". It is not: it covers DBNO downs too,
+  and a down is revivable. Proven from the corpus - 23 zero-HP records are followed by
+  the same victim's HP going positive again, at **exactly 20.0 every time**, which is
+  Siege's revive value. A further 4 apparent revivals return 37/66/85/92 and do have a
+  feed kill at the zero; those are tracker-handle reuse after death, the same recycling
+  `_build_identity_chain` already guards against, and not revivals. The split between
+  the two is completely clean.
+- New `isDBNO` field on every hit, true when the kill feed does not corroborate a death
+  for that victim at that moment. Corpus-wide: 1090 zero-HP records, 983 deaths, 107
+  downs.
+- `DBNO_KILL_TOLERANCE_S = 3.0` is budgeted rather than fitted: `KILL_BRIDGE_MAX_LAG_MS`
+  already establishes that a kill-confirm trails its terminal hit by up to 2s, and the
+  kill feed truncates its time to whole seconds, adding up to 1s more. An initial 1.5s
+  value fitted to the raw gap histogram was wrong and is recorded as such in the code -
+  it split 36 real deaths whose records sit 1.7-2.2s from the feed entry.
+- Fixed a latent correctness bug this exposed: `is_kill` matched `(shooter, victim)`
+  anywhere in the round with **no time scoping**, so a down whose victim was finished
+  much later by the same shooter was reported as the kill itself. A record that the feed
+  does not corroborate as a death at that moment is now never `isKill`. Contradictory
+  records (both `isDBNO` and `isKill`) go from 36 to **0**, and an integration test pins
+  the invariant.
+- The `e788f6a5` state property was investigated as a possible DBNO marker and
+  deliberately **not** used. It does not discriminate: value 4 accompanies death in 215
+  of 289 cases but also appears on revivals and on players never killed, and value 3
+  appears in both populations. Corpus distribution `{0: 38, 2: 73, 3: 138, 4: 926}`,
+  meanings still unknown.
+- The r6-dissect differential eval is unchanged at raw 95.78% / net 100.0%; the triage
+  file was not regenerated. The r6data eval is unchanged at 27.72%, as expected - that
+  reference's own `isDBNO` is documented as fabricated, so it carries no signal here.
+- Note on corpus measurements: Siege rotates its `MatchReplay` folder at 30 entries, and
+  a new recording landed mid-session, so raw corpus totals taken hours apart differ by a
+  round or two. The differential evals read a committed fixed reference set and are
+  unaffected.
+- `PARSER_VERSION` 0.2.10 -> 0.2.11: `hits[]` gains `isDBNO` and some `isKill` values
+  change, so Siege Coach must re-ingest.
+
 ### Derived fatal hits for kills the stream never records (2026-08-23, issues #30, #7)
 
 - About a fifth of kills carried no `hpAfter == 0` record at all: 202 of 1055 across the

@@ -372,10 +372,14 @@ def test_kill_hit_marks_is_kill_and_headshot_from_match_feedback():
         + _clock(BOB_TRACKER, 99900)
         + _hit_event_record(BOB_TRACKER, hp_after=0)
     )
-    match_feedback = [MatchUpdate(type="Kill", username="alice", target="bob", headshot=True)]
+    # time_in_seconds must match the hit: a zero-HP record the feed does not
+    # corroborate at that moment is a down, not the kill (issue #31).
+    match_feedback = [MatchUpdate(type="Kill", username="alice", target="bob",
+                                  headshot=True, time_in_seconds=99.9)]
     hits = read_hits(stream, match_feedback, strict=True, errors=[])
     (h,) = hits
     assert h.is_kill is True
+    assert h.is_dbno is False
     assert h.headshot is True
     assert h.shooter == "alice"
     assert h.hp_after == 0.0
@@ -400,6 +404,7 @@ def test_dbno_then_revive_hp_zero_without_kill_stays_not_a_kill():
     (h,) = hits
     assert h.hp_after == 0.0
     assert h.is_kill is False
+    assert h.is_dbno is True   # now named explicitly, not just "not a kill"
 
 
 def test_bracket_tolerance_exactly_at_boundary_still_attributes():
@@ -1337,6 +1342,7 @@ def test_border_r01_hits_match_footage():
 # of 202 such kills and supplies a precise timestamp when present.
 
 STATE_PROP = bytes.fromhex("e788f6a5")
+BORDER_MATCH = BORDER.parent
 
 
 def _state_record(tracker: bytes, value: int = 4) -> bytes:
@@ -1422,3 +1428,122 @@ def test_no_derived_hit_for_a_victim_who_was_never_killed():
     )
     hits = read_hits(stream, [], strict=True, errors=[])
     assert [h.derived for h in hits] == [False]
+
+
+# --- DBNO: hpAfter==0 means downed-or-dead (GitHub issue #31) ---
+# 921 zero-HP records in the corpus, but only ~812 have a feed kill on that
+# victim at the same moment. 23 are provably revived downs - the victim's HP
+# goes positive again afterwards, at exactly 20.0 every time, which is Siege's
+# revive value. (4 further "revivals" return 37/66/85/92 and DO have a feed
+# kill at the zero; those are tracker-handle reuse after death, the same
+# recycling _build_identity_chain already guards against, not revives.)
+# The feed rounds its time to whole seconds, so a real death's record sits
+# within ~1.2s of it; past that elbow the record is a down.
+
+
+def test_zero_hp_without_a_feed_kill_is_flagged_dbno():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.hp_after == 0.0
+    assert h.is_dbno is True      # downed: nothing in the feed confirms a death
+    assert h.is_kill is False
+
+
+def test_zero_hp_with_a_feed_kill_at_the_same_moment_is_a_death():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 100.0)], strict=True, errors=[])
+    (h,) = hits
+    assert h.is_dbno is False
+
+
+def test_zero_hp_long_before_the_feed_kill_is_a_down_not_the_death():
+    # Downed at 100s, finished at 80s (clock counts down). The down is not the
+    # kill: 68 corpus records sit past the rounding elbow like this.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 80.0)], strict=True, errors=[])
+    (h,) = [x for x in hits if not x.derived]
+    assert h.is_dbno is True
+
+
+def test_feed_rounding_slack_still_counts_as_a_death():
+    # The feed truncates to whole seconds, so a real death's record lands up to
+    # ~1.2s away. 0.9s must not be misread as a down.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100900)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 100.0)], strict=True, errors=[])
+    (h,) = hits
+    assert h.is_dbno is False
+
+
+def test_non_fatal_hit_is_never_dbno():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=71, frac_after=0.71, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.is_dbno is False
+
+
+def test_derived_fatal_hit_is_never_dbno():
+    # A derived hit exists precisely because the feed reports a death.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=71, frac_after=0.71, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 99.0)], strict=True, errors=[])
+    (d,) = [h for h in hits if h.derived]
+    assert d.is_dbno is False
+
+
+def test_a_down_is_never_also_reported_as_the_kill():
+    # is_kill matched (shooter, victim) anywhere in the round, with no time
+    # scoping, so a down whose victim was killed by the SAME shooter much
+    # later was reported as the kill itself - 36 corpus records were flagged
+    # both isDBNO and isKill, which cannot both be true of one record.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(BOB_TRACKER, 98900)
+        + _ammo_event_record(ALICE_WEAPON, 29)
+    )
+    # alice downs bob at 100s and only finishes him at 60s.
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 60.0)], strict=True, errors=[])
+    down = [h for h in hits if not h.derived and h.hp_after == 0]
+    assert down, "the decoded down should still be reported"
+    for h in down:
+        assert not (h.is_dbno and h.is_kill)
+    assert down[0].is_dbno is True
+    assert down[0].is_kill is False
+
+
+@pytest.mark.skipif(not BORDER_MATCH.exists(), reason="Border match not present")
+def test_no_hit_is_both_a_down_and_the_kill():
+    # A record cannot be both a DBNO down and the kill itself. 36 corpus
+    # records were, because is_kill matches (shooter, victim) anywhere in the
+    # round while is_dbno is time-scoped - see DBNO_KILL_TOLERANCE_S.
+    for rec in sorted(BORDER_MATCH.glob("*.rec")):
+        d = parse_round(rec, strict=False)
+        for h in d["hits"]:
+            assert not (h["isDBNO"] and h["isKill"]), (rec.name, h)
