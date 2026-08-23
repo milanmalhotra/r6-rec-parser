@@ -88,18 +88,6 @@ def test_reload_jump_is_not_a_shot():
     assert shots == []
 
 
-def test_decrement_of_exactly_ten_counts_as_one_shot():
-    stream = (
-        _kill_anchor("alice", "someone_else", 99900)
-        + _clock(ANY_TRACKER, 99900)
-        + _ammo_event_record(ALICE_WEAPON, 30)
-        + _clock(ANY_TRACKER, 99800)
-        + _ammo_event_record(ALICE_WEAPON, 20)  # decrement of exactly 10 - boundary, still kept
-    )
-    shots = read_shots(stream, [], strict=True, errors=[])
-    assert len(shots) == 1
-
-
 def test_decrement_of_eleven_is_dropped_as_reload_noise():
     stream = (
         _kill_anchor("alice", "someone_else", 99900)
@@ -324,7 +312,10 @@ def test_calypso_r01_clean_shooter_shot_count_and_hit_cross_link():
     # Task 5 reconciliation) - an uncontaminated case, unlike Border R01's
     # BallCradler below. His real shot count is trustworthy ground truth here.
     by_shooter = Counter(s["shooter"] for s in d["shots"] if s["shooter"])
-    assert by_shooter["ItzzSpencee"] == 40
+    # 57, not the 40 recorded before 2026-08-23. That 40 counted one shot per
+    # ammo decrement; a controlled recording proved decrements of N mean N
+    # rounds, so this entity's real total was always higher than 40.
+    assert by_shooter["ItzzSpencee"] == 57
 
     # The already footage-verified hit (ItzzSpencee -> alvaggs., 77.967s,
     # tests/test_hits.py) must cross-link to its corresponding shot.
@@ -359,10 +350,13 @@ def test_border_r01_cross_firefight_leak_no_longer_inflates_shooter_total():
     d = parse_round(BORDER, strict=False)
     assert [e for e in d["_errors"] if e["listener"] == "shots"] == []
     by_shooter = Counter(s["shooter"] for s in d["shots"] if s["shooter"])
-    assert by_shooter["BallCradler"] == 106
-    # One player, one gun firing at a time: no shooter may hold two entities
-    # whose bursts overlap. BallCradler holding both was the bug.
-    assert by_shooter["BallCradler"] < 186
+    # 135 counts every round that left the magazine. The 106 recorded when the
+    # leak was fixed counted one shot per ammo decrement, which a controlled
+    # recording later proved undercounts wherever a reading is skipped. Both
+    # numbers describe the same single entity - his own gun - which is the
+    # point of this test; the leaked 80-shot entity is still absent.
+    assert by_shooter["BallCradler"] == 135
+    assert "Xquiset" not in by_shooter
 
 
 @pytest.mark.skipif(not TOWER.exists(), reason="Tower real sample not present")
@@ -370,3 +364,66 @@ def test_tower_r01_shots_decode_without_crashing():
     d = parse_round(TOWER, strict=False)
     assert isinstance(d["shots"], list) and len(d["shots"]) > 0
     assert [e for e in d["_errors"] if e["listener"] == "shots"] == []
+
+
+# --- Dropped ammo readings undercount shots (controlled recording 2026-08-23) ---
+# Ground truth from a 1v1 custom game where both players emptied counted
+# magazines into a wall. The magazine counter does not always step by one: the
+# 9x19VSN sequence there ran 29,28,27,26,24,... and 10,9,8,7,6,4,... A decrease
+# of N means N rounds left the magazine, but the old filter credited one shot
+# per decrease regardless, costing 14 of that entity's 62 real shots.
+
+def test_decrement_of_two_counts_as_two_shots():
+    stream = (
+        _kill_anchor("alice", "someone_else", 99900)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(ANY_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 28)   # a reading was dropped
+    )
+    shots = read_shots(stream, [], strict=True, errors=[])
+    assert len(shots) == 2
+    # Both are timed at the reading that revealed them; nothing better exists.
+    assert [round(s.time_in_seconds, 1) for s in shots] == [99.9, 99.9]
+
+
+def test_decrement_of_exactly_ten_counts_as_ten_shots():
+    stream = (
+        _kill_anchor("alice", "someone_else", 99900)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(ANY_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 20)
+    )
+    shots = read_shots(stream, [], strict=True, errors=[])
+    assert len(shots) == 10
+
+
+def test_decrement_past_the_boundary_is_still_dropped_as_reload_noise():
+    stream = (
+        _kill_anchor("alice", "someone_else", 99900)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(ANY_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 19)   # decrease of 11
+    )
+    assert read_shots(stream, [], strict=True, errors=[]) == []
+
+
+def test_each_shot_from_one_decrement_can_claim_its_own_hit():
+    # The shots a single decrement expands into must be distinct objects, or
+    # the closest-ms-wins cross-link (issue #9) would treat them as one.
+    stream = (
+        _kill_anchor("alice", "someone_else", 99900)
+        + _ammo_event_record(ALICE_WEAPON, 30)
+        + _clock(ANY_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 28)
+    )
+    hits = [
+        Hit(victim="bob", time="1:39", time_in_seconds=99.9, hp_before=100.0,
+            hp_after=76.0, max_hp=100.0, damage=24.0, headshot=False,
+            is_kill=False, shooter="alice", shooter_unknown_reason=None),
+        Hit(victim="carol", time="1:39", time_in_seconds=99.9, hp_before=100.0,
+            hp_after=70.0, max_hp=100.0, damage=30.0, headshot=False,
+            is_kill=False, shooter="alice", shooter_unknown_reason=None),
+    ]
+    shots = read_shots(stream, hits, strict=True, errors=[])
+    assert len(shots) == 2
+    assert sorted(s.hit.victim for s in shots if s.hit) == ["bob", "carol"]

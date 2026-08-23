@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Shot counting: a decrease of N rounds is N shots (2026-08-23)
+
+- First ground truth this project has had for shot counts. A controlled 1v1 custom game
+  was recorded to order (Border, two rounds), with both players emptying counted
+  magazines into a wall and every engagement written down beforehand.
+- **Hits validated exactly.** 5 hits in round 1 and 3 in round 2, matching the recorded
+  breakdown on victim, ordering and timing to within a second of a stopwatch, including
+  the round-2 headshot kill and its attribution. Kill counts matched too (0 and 1).
+- **Shots were undercounting, from two separate causes.** The magazine counter does not
+  always step by one - the recorded 9x19VSN ran `29,28,27,26,24,...` and
+  `10,9,8,7,6,4,...` - and each skipped value is a real round that left the magazine.
+  Crediting one shot per decrease cost 14 of that entity's 62 known shots. A decrease of
+  N now yields N shots, sharing the timestamp of the reading that revealed them, as
+  distinct objects so the closest-ms-wins cross-link still keys on `id()` correctly.
+- Measured against the recording: round totals go from 122 to 125 of a true 130, and
+  from 91 to 102 of a true 108. Error improves from -6.2% and -15.7% to -3.8% and -5.6%.
+- **Known residual, deliberately not corrected.** The remaining ~4% is one untracked
+  shot per magazine: the counter excludes the chambered round. Adding one per magazine
+  start lands within 1 of truth on all five known entities but overshoots on two, which
+  is a guess about weapon mechanics rather than a measurement, so it is documented in
+  `_extract_shot_events` instead of applied.
+- **Format finding.** The recording's reload targets are 30, 20 and 8, while the corpus
+  shows 31 and 21 for the same weapons. That is Siege's tactical-versus-dry reload:
+  reloading with a round chambered refills to magazine+1, reloading from empty refills
+  to magazine only. The recorded sizes (30+1, 20+1, 8+1) confirm it, and it explains why
+  every corpus-derived capacity came out one above the real magazine.
+- Two real-data test counts move as a result, both describing the same entities as
+  before: Calypso R01 ItzzSpencee 40 -> 57, Border R01 BallCradler 106 -> 135. The old
+  figures counted decrements, not rounds. The superseded test asserting a decrease of 10
+  is a single shot is retired - its premise is falsified by the recording.
+- Evals: r6-dissect unchanged at raw 95.78% / net 100.0%, triage not regenerated. r6data
+  raw agreement 27.72% -> 28.01%.
+- `PARSER_VERSION` 0.2.11 -> 0.2.12: `shots[]` counts change, so Siege Coach must
+  re-ingest.
+
 ### hpAfter == 0 means downed-or-dead: new isDBNO flag (2026-08-23, issue #31)
 
 - `hpAfter == 0` was treated throughout as "died". It is not: it covers DBNO downs too,

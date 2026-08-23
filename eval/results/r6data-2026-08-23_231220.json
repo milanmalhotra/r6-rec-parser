@@ -1,0 +1,1310 @@
+{
+  "timestamp": "2026-08-23_231220",
+  "rawPct": 28.01,
+  "netPct": 28.09,
+  "r6dataBugCount": 70,
+  "oursBugCount": 56,
+  "unexplainedCount": 16903,
+  "unexplained": [
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('BLACKEXPO', 'cursedmedusa', None, True, False, True) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): (None, 'ster.V2', None, False, True, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit missing (ref only): ('BLACKEXPO', 'cursedmedusa', 100, True, False, True) t=148.75414078674947"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('Tan_expo', 'ster.V2', None, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('Tan_expo', 'PinkExpo', None, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('GreasyJam', 'Dr.GregHouse..', None, True, False, True) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): (None, 'vvsCuban', None, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit missing (ref only): ('BLACKEXPO', 'cursedmedusa', 95, False, True, True) t=148.75414078674947"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit missing (ref only): ('GreasyJam', 'Dr.GregHouse..', 100, True, False, True) t=32.766419294990726"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('vvsCuban', 'Xquiset', None, True, False, True) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('Tan_expo', 'GreasyJam', 39.99999672174464, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): (None, 'PinkExpo', 45.99999695894675, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('vvsCuban', 'cxvey-', None, True, False, True) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit missing (ref only): ('GreasyJam', 'Dr.GregHouse..', 95, False, True, True) t=32.766419294990726"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('Tan_expo', 'GreasyJam', None, True, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('Tan_expo', 'vvsCuban', 27.000000936644426, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): (None, 'BLACKEXPO', None, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "hits",
+      "detail": "hit extra (ours only): ('Tan_expo', 'GreasyJam', None, False, False, False) t=None"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count GreasyJam: ours=38 ref=97"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count BLACKEXPO: ours=36 ref=25"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count Tan_expo: ours=53 ref=4"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count vvsCuban: ours=50 ref=0"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    },
+    {
+      "matchId": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "round": 0,
+      "field": "shots",
+      "detail": "shots count cursedmedusa: ours=0 ref=14"
+    }
+  ],
+  "matches": [
+    {
+      "match": "02e2899b-f986-4b38-9591-85c4f1aacb05",
+      "folder": "Match-2026-07-11_18-37-35-14148",
+      "points": 467.0,
+      "possible": 1449.0,
+      "pct": 32.23
+    },
+    {
+      "match": "1359d5b2-c24d-46ab-a817-b06d1459763c",
+      "folder": "Match-2026-07-12_18-08-08-21844",
+      "points": 834.0,
+      "possible": 2979.0,
+      "pct": 28.0
+    },
+    {
+      "match": "1ce5f6cf-98d9-4f75-aa6a-76ff926d3907",
+      "folder": "Match-2026-07-12_19-21-59-21844",
+      "points": 539.0,
+      "possible": 1446.0,
+      "pct": 37.28
+    },
+    {
+      "match": "424b0a76-59c1-4d3f-8994-6ae58494d6d9",
+      "folder": "Match-2026-07-12_15-49-41-21844",
+      "points": 686.0,
+      "possible": 1685.0,
+      "pct": 40.71
+    },
+    {
+      "match": "4403c0d6-40e1-460c-bb0a-9e6242b94464",
+      "folder": "Match-2026-07-12_16-32-09-21844",
+      "points": 664.0,
+      "possible": 1784.0,
+      "pct": 37.22
+    },
+    {
+      "match": "45d476e7-1b73-44c7-9e51-581e077ec869",
+      "folder": "Match-2026-07-11_19-00-42-14148",
+      "points": 316.0,
+      "possible": 1779.0,
+      "pct": 17.76
+    },
+    {
+      "match": "4ff4976e-df24-43c7-9950-efae589fb017",
+      "folder": "Match-2026-07-12_17-21-40-21844",
+      "points": 634.0,
+      "possible": 2559.0,
+      "pct": 24.78
+    },
+    {
+      "match": "63f88904-fd62-44bf-add4-b4605cdd2413",
+      "folder": "Match-2026-07-11_18-26-33-14148",
+      "points": 275.0,
+      "possible": 1317.0,
+      "pct": 20.88
+    },
+    {
+      "match": "73ff0b6e-30b9-4046-bff1-af8f76229bd7",
+      "folder": "Match-2026-07-11_18-09-55-14148",
+      "points": 322.0,
+      "possible": 1474.0,
+      "pct": 21.85
+    },
+    {
+      "match": "a3e58861-8764-4cd9-a9e3-5740ebe2ac1c",
+      "folder": "Match-2026-07-11_19-40-20-14148",
+      "points": 299.0,
+      "possible": 1113.0,
+      "pct": 26.86
+    },
+    {
+      "match": "bc22ca8d-b481-4e4b-9397-f79a98cf2d0b",
+      "folder": "Match-2026-07-12_16-10-00-21844",
+      "points": 353.0,
+      "possible": 1367.0,
+      "pct": 25.82
+    },
+    {
+      "match": "c25811a6-c660-4c1a-a4ba-53d703a03e6d",
+      "folder": "Match-2026-07-12_18-55-16-21844",
+      "points": 416.0,
+      "possible": 1935.0,
+      "pct": 21.5
+    },
+    {
+      "match": "da214a10-e06d-4958-a894-730c2f1e8a81",
+      "folder": "Match-2026-07-11_19-22-40-14148",
+      "points": 322.0,
+      "possible": 1287.0,
+      "pct": 25.02
+    },
+    {
+      "match": "ef31b4d4-4f54-4704-ad78-f3c9d97c1210",
+      "folder": "Match-2026-07-12_16-56-02-21844",
+      "points": 499.0,
+      "possible": 1481.0,
+      "pct": 33.69
+    }
+  ]
+}
