@@ -39,10 +39,24 @@ class Shot:
 
 def _extract_shot_events(bursts: list[list[AmmoEvent]]) -> list[AmmoEvent]:
     """One entry per real trigger pull: a decrease of 1-10 from the previous
-    reading in this weapon's chronological event sequence (session 7's
-    validated filter, applied as-is - not retuned this slice). Increases and
-    larger decreases are reload transitions, dropped. The kept event is the
-    LATER reading in each pair - its ms is the shot's timestamp.
+    reading in this weapon's chronological event sequence. Increases and
+    larger decreases are reload transitions, dropped.
+
+    A decrease of N yields N shots, not one. Readings are not always
+    consecutive - a controlled 1v1 recording (2026-08-23) with counted
+    magazines showed sequences stepping 29,28,27,26,24 and 10,9,8,7,6,4 - and
+    each skipped value is a real round that left the magazine. Crediting one
+    shot per decrease cost 14 of that entity's 62 known shots. The expanded
+    shots share the timestamp of the reading that revealed them, which is the
+    best available: they all landed between it and the previous reading. They
+    are distinct objects because shots.py's cross-link keys on id().
+
+    Known residual, deliberately not corrected here: the magazine counter
+    excludes the chambered round, so one real shot per magazine is never
+    observed. Against the same recording that leaves totals ~4% low (125 of
+    130, 102 of 108). Adding one per magazine start lands within 1 of truth on
+    all five known entities but overshoots on two of them, which is a guess
+    about weapon mechanics rather than a measurement.
 
     `bursts` (already split on 2500ms gaps by proplog.extract_ammo_bursts,
     for hit/kill bracketing purposes) is flattened back into one
@@ -51,7 +65,12 @@ def _extract_shot_events(bursts: list[list[AmmoEvent]]) -> list[AmmoEvent]:
     compared here - only the ammo VALUE tells you whether a reload
     happened, not the time gap between readings."""
     events = [ev for burst in bursts for ev in burst]
-    return [cur for prev, cur in zip(events, events[1:]) if 1 <= prev.mag - cur.mag <= 10]
+    shots: list[AmmoEvent] = []
+    for prev, cur in zip(events, events[1:]):
+        fired = prev.mag - cur.mag
+        if 1 <= fired <= 10:
+            shots.extend(AmmoEvent(ms=cur.ms, mag=cur.mag) for _ in range(fired))
+    return shots
 
 
 def _resolve_cross_links(
