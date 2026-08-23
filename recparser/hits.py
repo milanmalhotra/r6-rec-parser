@@ -28,6 +28,15 @@ HIT_PROP = bytes.fromhex("252676c9")
 # marker on its own: it also fires on 280 of 385 kills that DO record zero HP,
 # and on 12 players never killed at all (downed, then revived).
 STATE_PROP = bytes.fromhex("e788f6a5")
+# How far a zero-HP record may sit from its kill-feed entry and still be that
+# death. Budgeted, not fitted: KILL_BRIDGE_MAX_LAG_MS already establishes that
+# a kill-confirm trails its terminal hit by up to 2s (a DBNO down IS that
+# terminal hit - see attribute_kill_shooter), and the kill feed truncates its
+# time to whole seconds, adding up to 1s more. An earlier 1.5s cut fitted to
+# the raw gap histogram was wrong: it split 36 real deaths whose records sit
+# 1.7-2.2s from the feed entry, flagging them as downs while is_kill still
+# called them kills.
+DBNO_KILL_TOLERANCE_S = 3.0
 FRAC_AFTER_PROP = bytes.fromhex("08bf9dfb")
 FRAC_BEFORE_PROP = bytes.fromhex("dd7b52c9")
 UUID_PROP = bytes.fromhex("8a509bd0")
@@ -52,6 +61,10 @@ class Hit:
     # hit reconstructed from the kill feed because the source stream never
     # emitted one (issue #30) - such a hit has no measured `damage`.
     derived: bool = False
+    # hp_after==0 means downed-or-dead, not died (issue #31). True when the
+    # kill feed confirms no death for this victim at this moment, so the
+    # record is a DBNO down: revivable, and 23 corpus cases provably were.
+    is_dbno: bool = False
 
 
 @dataclass
@@ -270,6 +283,10 @@ def read_hits(
     )
     kill_shooters = resolve_kill_shooters(kill_anchors, killstats_bridge)
     kill_pairs = {(u.username, u.target) for u in match_feedback if u.type == "Kill"}
+    kill_times: dict[str, list[float]] = {}
+    for u in match_feedback:
+        if u.type == "Kill" and u.target:
+            kill_times.setdefault(u.target, []).append(u.time_in_seconds)
     headshot_by_pair = {
         (u.username, u.target): bool(u.headshot)
         for u in match_feedback if u.type == "Kill"
@@ -300,13 +317,22 @@ def read_hits(
         else:
             shooter, reason = attribute_shooter(raw.ms, victim, bursts_by_entity, weapon_to_shooter)
         pair = (shooter, victim)
-        is_kill = raw.hp_after == 0 and shooter is not None and pair in kill_pairs
+        secs = (raw.ms / 1000) if raw.ms is not None else 0.0
+        # A record the feed does not corroborate as a death at this moment is
+        # a down, and a down is never itself the kill. kill_pairs alone is not
+        # time-scoped, so without this a down whose victim was finished much
+        # later by the same shooter was reported as the kill.
+        is_dbno = raw.hp_after == 0 and not any(
+            abs(t - secs) <= DBNO_KILL_TOLERANCE_S for t in kill_times.get(victim, ()))
+        is_kill = (raw.hp_after == 0 and shooter is not None
+                   and pair in kill_pairs and not is_dbno)
         headshot = headshot_by_pair.get(pair, False) if is_kill else False
         hits.append(Hit(
             victim=victim, time=format_time(raw.ms),
             time_in_seconds=(raw.ms / 1000) if raw.ms is not None else 0.0,
             hp_before=hp_before, hp_after=float(raw.hp_after), max_hp=max_hp, damage=damage,
-            headshot=headshot, is_kill=is_kill, shooter=shooter, shooter_unknown_reason=reason,
+            headshot=headshot, is_kill=is_kill, shooter=shooter,
+            shooter_unknown_reason=reason, is_dbno=is_dbno,
         ))
     hits.extend(_derive_missing_fatal_hits(
         stream, clock, hits, match_feedback, tracker_to_username, kill_shooters,
