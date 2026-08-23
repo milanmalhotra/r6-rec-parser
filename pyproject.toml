@@ -4,12 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "r6-rec-parser"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Reverse-engineered parser for Rainbow Six Siege .rec match replays"
 requires-python = ">=3.14"
 
 [tool.setuptools]
 packages = ["recparser"]
+
+# Single source of truth: the packaging version IS the parser output version.
+[tool.setuptools.dynamic]
+version = {attr = "recparser.PARSER_VERSION"}
 
 [project.optional-dependencies]
 research = ["numpy>=2.0", "Pillow>=11.0"]

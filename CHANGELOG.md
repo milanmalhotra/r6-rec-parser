@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Packaging version derived from PARSER_VERSION (2026-08-23)
+
+- `pyproject.toml` carried `version = "0.1.0"`, untouched since Phase 0, while
+  `recparser.PARSER_VERSION` had moved on to `0.2.8`. The two had drifted by seven
+  releases. Harmless so far only because Siege Coach installs this package editable
+  and reads the constant directly (`current_parser_version()` imports
+  `recparser.PARSER_VERSION`), so re-ingestion gating never consulted the packaging
+  metadata. A built wheel, or anyone pinning a version, would have shipped `0.1.0`.
+- The static version is gone. `pyproject.toml` now declares `dynamic = ["version"]`
+  with `[tool.setuptools.dynamic] version = {attr = "recparser.PARSER_VERSION"}`, so
+  the packaging version is derived rather than duplicated and the two cannot diverge.
+  setuptools reads the attribute statically (AST, no import), so the build does not
+  need the package importable.
+- `tests/test_packaging.py` guards it: one test asserts no static `version` key and
+  that `version` is declared dynamic, the other resolves the attr path named in
+  `pyproject.toml` and asserts it equals `PARSER_VERSION`. The second catches the
+  constant being renamed or moved, not just a hardcoded number reappearing.
+- Siege Coach's venv had stale `r6-rec-parser-0.1.0` metadata; reinstalled editable,
+  now reports `0.2.8`. Future `PARSER_VERSION` bumps leave that metadata stale until
+  the next `pip install -e`, which is cosmetic because the re-ingest gate reads
+  the constant, not the distribution version.
+- No `PARSER_VERSION` bump: no parser output changes.
+
 ### Defuser plant attribution and win-condition placement (2026-08-22, issues #24, #25)
 
 - Every `DefuserPlantComplete` named a defender, and the attacker win condition
