@@ -283,10 +283,15 @@ def read_hits(
     )
     kill_shooters = resolve_kill_shooters(kill_anchors, killstats_bridge)
     kill_pairs = {(u.username, u.target) for u in match_feedback if u.type == "Kill"}
+    # A "Death" feed event is a death with no killer - falling, or otherwise
+    # self-inflicted - and it names the victim in `username`, not `target`
+    # (see events.read_match_feedback). It must count here, or an
+    # environmental death gets flagged as a down.
     kill_times: dict[str, list[float]] = {}
     for u in match_feedback:
-        if u.type == "Kill" and u.target:
-            kill_times.setdefault(u.target, []).append(u.time_in_seconds)
+        victim_name = u.target if u.type == "Kill" else u.username
+        if u.type in ("Kill", "Death") and victim_name:
+            kill_times.setdefault(victim_name, []).append(u.time_in_seconds)
     headshot_by_pair = {
         (u.username, u.target): bool(u.headshot)
         for u in match_feedback if u.type == "Kill"
@@ -334,10 +339,49 @@ def read_hits(
             headshot=headshot, is_kill=is_kill, shooter=shooter,
             shooter_unknown_reason=reason, is_dbno=is_dbno,
         ))
+    hits = _drop_non_combat(hits)
     hits.extend(_derive_missing_fatal_hits(
         stream, clock, hits, match_feedback, tracker_to_username, kill_shooters,
     ))
     return hits
+
+
+def _drop_non_combat(hits: list[Hit]) -> list[Hit]:
+    """Remove HP changes that are not damage (issue found by the 2026-08-23
+    controlled Doc recording).
+
+    A hit is damage, so an HP INCREASE is never one: it is a revive, a Doc
+    stim, a Rook plate. Corpus-wide 302 of 3370 records were increases. Above
+    a player's own max HP, Doc's overheal also decays one point at a time, and
+    each tick was being reported as a hit as well - 34 corpus records, but 8
+    in a single round of the recording, which alone took that round from ~14
+    real hits to 23.
+
+    Only those two shapes are dropped. Real damage while overhealed is kept:
+    it is a normal weapon-sized drop, not a 1-point tick. Small damage-over-
+    time ticks below max HP (gas, gu mines) are real damage and stay."""
+    by_victim: dict[str, list[Hit]] = {}
+    for h in hits:
+        by_victim.setdefault(h.victim, []).append(h)
+    dropped: set[int] = set()
+    for victim, hs in by_victim.items():
+        hs = sorted(hs, key=lambda h: -h.time_in_seconds)   # chronological
+        # MINIMUM, not maximum: an overheal record carries the raised max as
+        # its own max_hp (a Doc stim reported 130 against a real 110), so
+        # taking the max makes the overheal its own baseline and nothing ever
+        # looks overhealed. Only healing raises it, so the floor is the base.
+        max_hp = min((h.max_hp for h in hs if h.max_hp), default=None)
+        prev = max_hp
+        for h in hs:
+            if prev is not None and h.hp_after > prev:
+                dropped.add(id(h))
+                prev = h.hp_after       # the heal still moved their real HP
+                continue
+            if (max_hp is not None and prev is not None
+                    and h.hp_after > max_hp and prev - h.hp_after == 1):
+                dropped.add(id(h))
+            prev = h.hp_after
+    return [h for h in hits if id(h) not in dropped]
 
 
 def _last_state_ms(stream: bytes, clock: ClockTable, tracker: bytes) -> int | None:
@@ -380,7 +424,19 @@ def _derive_missing_fatal_hits(
     exclude it. Shooter resolution still prefers the killstats bridge over the
     feed's displayed name, matching attribute_kill_shooter's policy on DBNO
     kills (the bridge credits the downer, footage-confirmed)."""
-    already_fatal = {h.victim for h in decoded if h.hp_after == 0}
+    # Scoped to the kill's own moment, not the whole round. A victim can hold
+    # a zero-HP record that is a DOWN rather than the death (issue #31): the
+    # controlled recording has one downed at 40s who bled out at 3s, 37s
+    # apart. Keying on "has any zero-HP record" left that death unrepresented,
+    # and 68 corpus kills with it.
+    fatal_times: dict[str, list[float]] = {}
+    for h in decoded:
+        if h.hp_after == 0:
+            fatal_times.setdefault(h.victim, []).append(h.time_in_seconds)
+
+    def already_recorded(victim: str, at: float) -> bool:
+        return any(abs(t - at) <= DBNO_KILL_TOLERANCE_S
+                   for t in fatal_times.get(victim, ()))
     tracker_of = {name: t for t, name in tracker_to_username.items()}
     last_hp: dict[str, float] = {}
     max_hp: dict[str, float] = {}
@@ -391,13 +447,20 @@ def _derive_missing_fatal_hits(
 
     out: list[Hit] = []
     for u in match_feedback:
-        if u.type != "Kill" or not u.target or u.target in already_fatal:
+        if u.type != "Kill" or not u.target:
+            continue
+        if already_recorded(u.target, u.time_in_seconds):
             continue
         if u.target not in tracker_to_username.values():
             continue      # victim never resolved to a tracker; nothing to anchor
-        already_fatal.add(u.target)     # a repeated feed entry must not double up
+        # A repeated feed entry must not double up.
+        fatal_times.setdefault(u.target, []).append(u.time_in_seconds)
         tracker = tracker_of.get(u.target)
         ms = _last_state_ms(stream, clock, tracker) if tracker else None
+        # Only trust the state timestamp when it belongs to THIS kill; after a
+        # down the last transition can sit a long way from the death.
+        if ms is not None and abs(ms / 1000 - u.time_in_seconds) > DBNO_KILL_TOLERANCE_S:
+            ms = None
         secs = (ms / 1000) if ms is not None else u.time_in_seconds
         shooter = None
         if ms is not None:

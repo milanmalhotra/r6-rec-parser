@@ -1111,9 +1111,16 @@ def test_calypso_r01_hits_match_footage():
     d = parse_round(CALYPSO, strict=False)
     assert d["_errors"] == []
     hits = d["hits"]
-    assert len(hits) == 12
-    assert sum(1 for h in hits if not h["derived"]) == 11
+    assert len(hits) == 11
+    assert sum(1 for h in hits if not h["derived"]) == 10
     assert sum(1 for h in hits if h["derived"]) == 1
+
+    # One record that used to be counted here was YoJansen going 0 -> 20 HP at
+    # t=12.493: his revive after the down at 51.791, not damage. Dropped since
+    # 2026-08-23, so the decoded count is 10 rather than 11.
+    (yo_down,) = [h for h in hits if h["victim"] == "YoJansen" and h["hpAfter"] == 0]
+    assert yo_down["isDBNO"] is True
+    assert not any(h["victim"] == "YoJansen" and h["hpAfter"] == 20 for h in hits)
 
     h = _find(hits, "alvaggs.", 77.967)
     assert h["shooter"] == "ItzzSpencee"
@@ -1547,3 +1554,105 @@ def test_no_hit_is_both_a_down_and_the_kill():
         d = parse_round(rec, strict=False)
         for h in d["hits"]:
             assert not (h["isDBNO"] and h["isKill"]), (rec.name, h)
+
+
+# --- Non-combat HP changes are not hits (controlled DBNO recording 2026-08-23) ---
+# A Doc round exposed three problems at once. The stim revive took the victim
+# from 11.8 to 130 HP and that INCREASE was reported as a hit; the overheal
+# then decayed 130,129,128...122 and each 1-point tick was reported as a hit
+# too, inflating one round from ~14 real hits to 23. Corpus-wide, 302 of 3370
+# hits are HP increases (revives, stims, Rook plates) and 34 are decay ticks.
+# Separately, a player who fell to their death produced a "Death" feed event
+# rather than a "Kill", which the DBNO check did not consult, so a real death
+# was flagged as a down.
+
+
+def test_hp_increase_is_not_a_hit():
+    # 11.8 -> 130 is a Doc stim revive, not damage.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=20, frac_after=0.2, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _hit_event_record(BOB_TRACKER, hp_after=96)
+    )
+    hits = [h for h in read_hits(stream, [], strict=True, errors=[]) if not h.derived]
+    assert [h.hp_after for h in hits] == [20.0]
+
+
+def test_overheal_decay_ticks_are_not_hits():
+    # Above the player's own max HP, a 1-point drop per tick is Doc overheal
+    # decaying, not someone shooting. A real hit there would be far larger.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=50, frac_after=0.5, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _hit_event_record(BOB_TRACKER, hp_after=130)   # stim: increase, dropped
+        + _clock(BOB_TRACKER, 98000)
+        + _hit_event_record(BOB_TRACKER, hp_after=129)   # decay
+        + _clock(BOB_TRACKER, 97000)
+        + _hit_event_record(BOB_TRACKER, hp_after=128)   # decay
+        + _clock(BOB_TRACKER, 96000)
+        + _hit_event_record(BOB_TRACKER, hp_after=108)   # a real hit, 20 damage
+    )
+    hits = [h for h in read_hits(stream, [], strict=True, errors=[]) if not h.derived]
+    assert [h.hp_after for h in hits] == [50.0, 108.0]
+
+
+def test_real_damage_while_overhealed_is_still_a_hit():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=50, frac_after=0.5, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _hit_event_record(BOB_TRACKER, hp_after=130)
+        + _clock(BOB_TRACKER, 98000)
+        + _hit_event_record(BOB_TRACKER, hp_after=115)   # 15 damage, still overhealed
+    )
+    hits = [h for h in read_hits(stream, [], strict=True, errors=[]) if not h.derived]
+    assert [h.hp_after for h in hits] == [50.0, 115.0]
+
+
+def test_environmental_death_is_not_flagged_dbno():
+    # Falling to your death emits a "Death" feed event, not a "Kill" - there is
+    # no killer. It is still a death, so the zero-HP record is not a down.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    feed = [MatchUpdate(type="Death", username="bob", time_in_seconds=100.0)]
+    hits = [h for h in read_hits(stream, feed, strict=True, errors=[]) if not h.derived]
+    (h,) = hits
+    assert h.hp_after == 0.0
+    assert h.is_dbno is False
+
+
+def test_death_after_a_down_still_gets_its_own_fatal_hit():
+    # Controlled recording R03: downed at 40s, bled out at 3s. The down is a
+    # real record but it is NOT the death - 37s apart. Deriving was previously
+    # skipped for any victim holding a zero-HP record anywhere in the round,
+    # so the death went unrepresented (68 such kills corpus-wide).
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 40.0)], strict=True, errors=[])
+    down = [h for h in hits if not h.derived]
+    death = [h for h in hits if h.derived]
+    assert len(down) == 1 and down[0].is_dbno is True and down[0].is_kill is False
+    assert len(death) == 1
+    assert death[0].is_kill is True and death[0].is_dbno is False
+    assert death[0].time_in_seconds == 40.0
+
+
+def test_a_death_already_recorded_is_not_derived_twice():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 100.0)], strict=True, errors=[])
+    assert [h.derived for h in hits] == [False]
