@@ -425,6 +425,7 @@ def test_round_to_dict_includes_hits():
         "shooter": "alice", "victim": "bob", "timeSecs": 140.0,
         "hpBefore": 100.0, "hpAfter": 0.0, "maxHp": 100.0, "damage": 100.0,
         "headshot": True, "isKill": True, "shooterUnknownReason": None,
+        "derived": False,
     }]
 
 

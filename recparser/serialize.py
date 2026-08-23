@@ -64,7 +64,7 @@ def _hit_to_dict(h: Hit) -> dict:
         "shooter": h.shooter, "victim": h.victim, "timeSecs": h.time_in_seconds,
         "hpBefore": h.hp_before, "hpAfter": h.hp_after, "maxHp": h.max_hp,
         "damage": h.damage, "headshot": h.headshot, "isKill": h.is_kill,
-        "shooterUnknownReason": h.shooter_unknown_reason,
+        "shooterUnknownReason": h.shooter_unknown_reason, "derived": h.derived,
     }
 
 

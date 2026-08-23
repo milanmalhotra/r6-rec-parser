@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+### Derived fatal hits for kills the stream never records (2026-08-23, issues #30, #7)
+
+- About a fifth of kills carried no `hpAfter == 0` record at all: 202 of 1055 across the
+  local corpus. Diagnosed as a gap in the source, not the decoder. Corpus-wide **every one
+  of 3576 in-region `252676c9` occurrences is 23-form / type `0x04` and already decoded**,
+  with no form or type-byte variant anywhere, so nothing was being skipped. The victim's HP
+  trace runs right up to the kill - 186 of 193 such victims have their last hit within 5s of
+  the kill-feed death - and simply stops at a nonzero value, anywhere from 1-9 up to 70-79.
+- Three other candidate causes were measured and ruled out before concluding that. The
+  killstats bridge resolves 1022 of 1022 kill anchors, so it drops nothing. Replication
+  relevance does not explain it: fatal-record presence is 82.6% for kills involving the
+  recording player, 80.3% for their team and 100% for neither, which is no difference.
+  Gadget, melee and ability kills do not explain it either: affected rows are 64.4%
+  gun-caused against 62.9% for normal rows.
+- Fix: one fatal `Hit` is now derived per kill whose victim never got a zero-HP record. This
+  is not guessing at whether the blow landed - the kill feed independently establishes the
+  death and the killer - it only fills in a record the stream withheld. The parts that are
+  genuinely not measured stay absent: `damage` is `null`, because the missing span can cover
+  several bullets, and `hpBefore` carries the last HP actually observed. Every such hit is
+  flagged with a new `derived` field so consumers can exclude them; decoded hits report
+  `derived: false`.
+- A new `STATE_PROP` (`e788f6a5`), a per-player state transition, supplies a precise death
+  timestamp where present, in place of the kill feed's whole-second rounding. It fires within
+  0-1s of the death in 189 of the 202 affected kills. It is deliberately NOT used as a death
+  marker on its own: it also fires on 280 of 385 kills that do record zero HP, and on 12
+  players never killed at all. A derived hit is only ever emitted for a kill the feed reports.
+- Shooter resolution for derived hits still prefers the killstats bridge over the feed's
+  displayed name, matching `attribute_kill_shooter`'s existing policy on DBNO kills, where
+  the bridge credits the downer.
+- Measured effect over 181 rounds: kills fully accounted **73.6% to 91.8%**, kills with no
+  fatal record at all **202 to 9** (0.9%, all victims whose tracker never resolved), and
+  `kills > hits` rows **75 to 39** of 675 - below the 64 that predated the issue #28 work.
+  The r6-dissect differential eval is unchanged at raw 95.78% / net 100.0%; the triage file
+  was not regenerated.
+- The r6data differential eval moved 27.82% to 27.72% raw. That reference is documented as
+  incomplete on `hits[]` (it missed 6 of 9 kills in the ground-truth set), so adding
+  genuinely-correct fatal hits that r6data itself lacks reduces agreement with it. Recorded
+  rather than smoothed over, but not treated as a regression.
+- Both footage-verified cases this was documented against now resolve: Border R01
+  GreasyJam -> wiseIdea and Calypso R01 ItzzSpencee -> Konqcr, both headshots. Issue #7,
+  open since phase 2 as a known limitation, is closed by this.
+- Not addressed, split out as issue #31: there are 955 zero-HP records but only 853 kills
+  matched to one, and 34 lost to unresolved trackers. The surplus is likely DBNO downs that
+  were later revived, which would mean `hpAfter == 0` does not strictly mean "died".
+- `PARSER_VERSION` 0.2.9 -> 0.2.10: `hits[]` gains entries and a new `derived` field, so
+  Siege Coach must re-ingest.
+
 ### Weapon-to-shooter attribution rebuilt (2026-08-23, issue #28)
 
 - Issue #28 was filed as "hit events are undercounted against shot events". That

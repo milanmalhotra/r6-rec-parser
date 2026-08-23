@@ -1106,24 +1106,38 @@ def test_calypso_r01_hits_match_footage():
     d = parse_round(CALYPSO, strict=False)
     assert d["_errors"] == []
     hits = d["hits"]
-    assert len(hits) == 11
+    assert len(hits) == 12
+    assert sum(1 for h in hits if not h["derived"]) == 11
+    assert sum(1 for h in hits if h["derived"]) == 1
 
     h = _find(hits, "alvaggs.", 77.967)
     assert h["shooter"] == "ItzzSpencee"
     assert h["hpAfter"] == 76.0
     assert h["isKill"] is False
 
-    # Known limitation (GitHub issue #7): match_feedback (trusted phase-1
-    # kill-feed) reports ItzzSpencee -> Konqcr (headshot) as a real kill,
-    # but no hp_after=0 record exists anywhere in the stream for Konqcr's
-    # tracker - only the single non-lethal hit below. Confirmed the same
-    # failure class as Border R01's GreasyJam->wiseIdea gap (the signal
-    # itself is absent, not a decode bug) - not asserted as isKill=True
-    # here since that would misrepresent what this decoder actually found.
+    # Issues #7 / #30: the kill feed reports ItzzSpencee -> Konqcr (headshot)
+    # as a real kill, but no hp_after=0 record exists anywhere in the stream
+    # for Konqcr's tracker - the signal is absent, not mis-decoded. The
+    # non-lethal hit is still all the stream actually carries, so it stays
+    # isKill=False; the kill itself is now represented by a derived hit.
     h = _find(hits, "Konqcr", 157.482)
     assert h["shooter"] == "ItzzSpencee"
     assert h["hpAfter"] == 76.0
-    assert h["isKill"] is False  # known gap, see GitHub issue #7
+    assert h["isKill"] is False
+    assert h["derived"] is False
+
+    (konqcr_kill,) = [h for h in hits if h["victim"] == "Konqcr" and h["derived"]]
+    assert konqcr_kill["shooter"] == "ItzzSpencee"
+    assert konqcr_kill["isKill"] is True
+    assert konqcr_kill["headshot"] is True
+    assert konqcr_kill["hpAfter"] == 0.0
+    assert konqcr_kill["hpBefore"] == 76.0   # last HP the stream did record
+    assert konqcr_kill["damage"] is None     # missing span may be several bullets
+
+    # Every kill the feed reports is now represented.
+    feed_kills = sum(1 for m in d["matchFeedback"]
+                     if (m.get("type") or {}).get("name") == "Kill")
+    assert sum(1 for h in hits if h["isKill"]) == feed_kills == 4
 
     h = _find(hits, "GodIyWrx", 51.502)
     assert h["shooter"] == "alvaggs."
@@ -1229,21 +1243,26 @@ def test_tower_r01_hits_match_footage():
 def test_border_r01_hits_match_footage():
     d = parse_round(BORDER, strict=False)
     hits = d["hits"]
-    assert len(hits) == 23
+    assert len(hits) == 24
+    assert sum(1 for h in hits if not h["derived"]) == 23
+    assert sum(1 for h in hits if h["derived"]) == 1
 
     kills = [h for h in hits if h["isKill"]]
-    assert len(kills) == 8
+    assert len(kills) == 9
 
-    # This round's trusted phase-1 kill-feed (match_feedback, already
-    # 100%-eval-scored) reports 9 real kills; the remaining gap is fully
-    # accounted for by one known, distinct limitation (never a silent
-    # drop):
-    #  - GreasyJam -> wiseIdea (headshot, ~134s): no hp_after=0 record
-    #    exists anywhere in the stream for wiseIdea's tracker at all - not a
-    #    decode bug, the signal itself is absent (GitHub issue #7).
-    # The second known gap here (Yuusha_440 -> xXnice_NinjaXx getting the
-    # wrong shooter's name, BallCradler) is FIXED (GitHub issue #6,
-    # 2026-07-30) - the killstats bridge now resolves this correctly.
+    # This round's trusted phase-1 kill-feed reports 9 real kills, and all 9
+    # are now represented. The gap used to be 8: GreasyJam -> wiseIdea
+    # (headshot, ~134s) has no hp_after=0 record anywhere in the stream for
+    # wiseIdea's tracker - the signal is absent, not mis-decoded (issues #7 /
+    # #30) - so that kill is now a derived hit rather than a silent omission.
+    # The other former gap here (Yuusha_440 -> xXnice_NinjaXx credited to
+    # BallCradler) was fixed by the killstats bridge (issue #6, 2026-07-30).
+    (wise,) = [h for h in hits if h["derived"]]
+    assert wise["victim"] == "wiseIdea"
+    assert wise["shooter"] == "GreasyJam"
+    assert wise["headshot"] is True
+    assert wise["hpAfter"] == 0.0
+    assert wise["damage"] is None
     h = _find(hits, "xXnice_NinjaXx", 70.972)
     assert h["shooter"] == "Yuusha_440"
     assert h["hpAfter"] == 0.0
@@ -1304,3 +1323,102 @@ def test_border_r01_hits_match_footage():
     # task-4-investigation-report-3.md.
     hit_errors = [e for e in d["_errors"] if e["listener"] == "hits"]
     assert len(hit_errors) == 1
+
+
+# --- Derived fatal hits (GitHub issue #30) ---
+# About 20% of kills carry no hpAfter==0 record at all. This is a source-data
+# gap, not a decode gap: corpus-wide every one of 3576 in-region 252676c9
+# occurrences is 23-form/type 0x04 and already decoded, and the victim's HP
+# trace runs right up to the kill (186 of 193 within 5s) before stopping at a
+# nonzero value. The kill feed independently establishes that a fatal blow
+# landed and who landed it, so a fatal Hit is derived from it - flagged
+# `derived=True`, with `damage` left None because the missing span may cover
+# several bullets. STATE_PROP (e788f6a5) fires within 0-1s of the death in 189
+# of 202 such kills and supplies a precise timestamp when present.
+
+STATE_PROP = bytes.fromhex("e788f6a5")
+
+
+def _state_record(tracker: bytes, value: int = 4) -> bytes:
+    return _full_form(tracker, STATE_PROP, 0x04, value.to_bytes(4, "little"))
+
+
+def _kill_feed(shooter: str, victim: str, secs: float, headshot: bool = False):
+    return MatchUpdate(type="Kill", username=shooter, target=victim,
+                       headshot=headshot, time_in_seconds=secs)
+
+
+def test_kill_without_zero_hp_record_yields_a_derived_fatal_hit():
+    # bob is damaged to 71 and then killed, but no hpAfter==0 record is ever
+    # emitted - the real-world shape this fix addresses.
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=71, frac_after=0.71, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _state_record(BOB_TRACKER, 4)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 99.0)], strict=True, errors=[])
+    decoded = [h for h in hits if not h.derived]
+    derived = [h for h in hits if h.derived]
+    assert len(decoded) == 1 and decoded[0].hp_after == 71.0
+    (d,) = derived
+    assert d.victim == "bob"
+    assert d.shooter == "alice"
+    assert d.hp_after == 0.0
+    assert d.is_kill is True
+    # The missing span may be several bullets, so per-bullet damage is unknown.
+    assert d.damage is None
+    # hpBefore is the last HP actually observed, which IS known.
+    assert d.hp_before == 71.0
+    # Timed off the state record, not the kill feed's whole-second rounding.
+    assert d.time_in_seconds == 99.0
+
+
+def test_kill_with_a_zero_hp_record_is_not_duplicated():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=0, frac_after=0.0, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 100.0)], strict=True, errors=[])
+    assert [h.derived for h in hits] == [False]
+
+
+def test_derived_hit_carries_the_feeds_headshot_flag():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=71, frac_after=0.71, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _state_record(BOB_TRACKER, 4)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 99.0, headshot=True)],
+                     strict=True, errors=[])
+    (d,) = [h for h in hits if h.derived]
+    assert d.headshot is True
+
+
+def test_derived_hit_falls_back_to_feed_time_without_a_state_record():
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=71, frac_after=0.71, frac_before=1.0)
+    )
+    hits = read_hits(stream, [_kill_feed("alice", "bob", 97.5)], strict=True, errors=[])
+    (d,) = [h for h in hits if h.derived]
+    assert d.time_in_seconds == 97.5
+
+
+def test_no_derived_hit_for_a_victim_who_was_never_killed():
+    # A state transition alone must not manufacture a death: 12 corpus cases
+    # show state=4 on a player with no kill against them (downed then revived).
+    stream = (
+        _init_region()
+        + _clock(BOB_TRACKER, 100000)
+        + _hit_event_record(BOB_TRACKER, hp_after=71, frac_after=0.71, frac_before=1.0)
+        + _clock(BOB_TRACKER, 99000)
+        + _state_record(BOB_TRACKER, 4)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    assert [h.derived for h in hits] == [False]
