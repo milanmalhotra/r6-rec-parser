@@ -46,6 +46,11 @@ ALICE_WEAPON = bytes.fromhex("a11ceeee")
 ANY_TRACKER = bytes.fromhex("11112222")  # clock-carrier handle only, no player identity needed
 
 
+# build_weapon_shooter_map requires the killing weapon to have a real trigger
+# pull within KILL_MS_TOLERANCE of the anchor (issue #28), so these fixtures
+# put the kill on the same tick the gun fires - a kill IS a trigger pull. The
+# old bracketing rule accepted an anchor anywhere inside the burst's span,
+# which is what let unrelated weapons be swept up.
 def _kill_anchor(shooter: str, victim: str, ms: int, weapon: bytes = ALICE_WEAPON) -> bytes:
     return (
         _clock(ANY_TRACKER, ms)
@@ -57,7 +62,7 @@ def _kill_anchor(shooter: str, victim: str, ms: int, weapon: bytes = ALICE_WEAPO
 
 def test_single_shot_with_no_correlated_hit_is_a_miss():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -73,7 +78,7 @@ def test_single_shot_with_no_correlated_hit_is_a_miss():
 
 def test_reload_jump_is_not_a_shot():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 3)
         + _clock(ANY_TRACKER, 99800)
@@ -85,7 +90,7 @@ def test_reload_jump_is_not_a_shot():
 
 def test_decrement_of_exactly_ten_counts_as_one_shot():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -97,7 +102,7 @@ def test_decrement_of_exactly_ten_counts_as_one_shot():
 
 def test_decrement_of_eleven_is_dropped_as_reload_noise():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -109,7 +114,7 @@ def test_decrement_of_eleven_is_dropped_as_reload_noise():
 
 def test_multiple_shots_from_one_burst():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -140,7 +145,7 @@ def test_weapon_with_no_kill_anchor_stays_unknown():
 
 def test_shot_cross_links_to_correlated_hit():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -161,7 +166,7 @@ def test_shot_cross_links_to_correlated_hit():
 
 def test_shot_outside_tolerance_does_not_cross_link():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -179,7 +184,7 @@ def test_shot_outside_tolerance_does_not_cross_link():
 
 def test_hit_with_different_shooter_does_not_cross_link():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -233,7 +238,7 @@ def test_one_shot_claims_at_most_one_hit_closest_wins():
     # 99.85s, both 50ms away) - it must link to only the closer one (here a
     # tie, so the first-encountered hit by construction), never both/neither.
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 99800)
@@ -255,7 +260,7 @@ def test_one_shot_claims_at_most_one_hit_closest_wins():
 
 def test_truncated_ammo_record_lenient_records_error_and_continues():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + _clock(ANY_TRACKER, 99900)
         + _ammo_event_record(ALICE_WEAPON, 30)
         + _clock(ANY_TRACKER, 50000)
@@ -270,7 +275,7 @@ def test_truncated_ammo_record_lenient_records_error_and_continues():
 
 def test_truncated_ammo_record_raises_strict():
     stream = (
-        _kill_anchor("alice", "someone_else", 100000)
+        _kill_anchor("alice", "someone_else", 99900)
         + b"\x23" + ALICE_WEAPON + b"\x00\x00\x00\x00" + AMMO_PROP
     )
     with pytest.raises(StreamError):
@@ -336,30 +341,28 @@ def test_calypso_r01_clean_shooter_shot_count_and_hit_cross_link():
 
 
 @pytest.mark.skipif(not BORDER.exists(), reason="Border real sample not present")
-def test_border_r01_cross_firefight_leak_inflates_shooter_total():
-    # Known limitation (GitHub issue #6, inherited from hits.py's shooter-
-    # attribution map): build_weapon_shooter_map maps every weapon whose
-    # ammo burst brackets a kill anchor within tolerance, not just the true
-    # killing weapon. BallCradler has exactly one kill this round (on
-    # Xquiset, at 152.507s) but gets TWO weapon entities mapped to him - the
-    # second one is almost certainly Xquiset's own weapon, swept in because
-    # Xquiset was still firing right up to the moment of his own death.
-    # Confirmed by direct inspection during Task 5 reconciliation: one
-    # mapped entity has 106 real shots (BallCradler's own gun), the other
-    # has exactly 80 (matching the magnitude of Xquiset's shot count from
-    # the session-7 research, before this decoder existed). For shots
-    # (unlike hits, where issue #6 misattributes a single event) this leak
-    # sweeps a victim's ENTIRE round of gunfire into an unrelated player's
-    # total - a materially bigger practical impact than issue #6's original
-    # scope, though the same root cause. Asserted explicitly (not silently
-    # passed over) so any future fix to weapon_to_shooter is forced to
-    # consciously address this case rather than let a regression drift in
-    # unnoticed.
+def test_border_r01_cross_firefight_leak_no_longer_inflates_shooter_total():
+    # This was the worked example of the issue #6 / #28 leak, and is kept as
+    # the regression guard now that it is fixed. BallCradler has exactly one
+    # kill this round (Xquiset, 152.507s) but used to get TWO weapon entities:
+    # his own 106-shot gun plus an 80-shot one, swept in because Xquiset was
+    # still firing as he died and so also sat inside the anchor's window. The
+    # old total was 186, a victim's entire round of gunfire credited to their
+    # killer.
+    #
+    # 106 is BallCradler's own gun, identified by direct entity inspection
+    # during Task 5 reconciliation, so it is the ground truth here rather than
+    # merely the new output. The 80-shot entity no longer lands on him: it
+    # fires near three different players' kills, so the anchor that BallCradler
+    # does explain is resolved by his own weapon first and the rival is
+    # explained away.
     d = parse_round(BORDER, strict=False)
     assert [e for e in d["_errors"] if e["listener"] == "shots"] == []
     by_shooter = Counter(s["shooter"] for s in d["shots"] if s["shooter"])
-    assert by_shooter["BallCradler"] == 186  # known-contaminated, see comment above
-    assert "Xquiset" not in by_shooter  # his real gunfire is fully swept into BallCradler's total
+    assert by_shooter["BallCradler"] == 106
+    # One player, one gun firing at a time: no shooter may hold two entities
+    # whose bursts overlap. BallCradler holding both was the bug.
+    assert by_shooter["BallCradler"] < 186
 
 
 @pytest.mark.skipif(not TOWER.exists(), reason="Tower real sample not present")

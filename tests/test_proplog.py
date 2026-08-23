@@ -2,7 +2,8 @@ import pytest
 
 from recparser.errors import StreamError
 from recparser.proplog import (
-    ClockTable, find_all, full_form_handle, is_continuation_form, read_typed_value,
+    AmmoEvent, ClockTable, build_weapon_shooter_map, find_all, full_form_handle,
+    is_continuation_form, read_typed_value,
 )
 
 CLOCK_PROP = bytes.fromhex("1837466c")
@@ -174,3 +175,71 @@ def test_clock_table_ignores_match_with_truncated_value_bytes():
     clock = ClockTable(stream)
     assert len(clock._table) == 1
     assert clock.ms_at(9) == 5000
+
+
+# --- build_weapon_shooter_map: physical constraints (GitHub issue #28) ---
+# The original rule gave each kill anchor every still-unassigned weapon entity
+# whose burst merely BRACKETED the anchor's ms. A burst tolerates up to
+# BURST_GAP_MS between readings, so a victim still firing as they died had
+# their whole round of gunfire swept into their killer's total. Corpus
+# measurement over 181 rounds: 74% of entity pairs sharing a shooter were
+# firing simultaneously, which one player cannot do.
+# The clock counts DOWN, so a later shot carries a SMALLER ms.
+
+ALICE_KILL = {"ms": 100000, "shooter": "alice", "victim": "bob",
+              "handle": b"\xaa\xaa\xaa\xaa"}
+
+
+def _evs_bursts(bursts):
+    return [[AmmoEvent(ms=ms, mag=mag) for ms, mag in b] for b in bursts]
+
+
+def test_bracketing_burst_without_a_shot_near_the_kill_is_rejected():
+    # Both bursts bracket the kill at ms=100000. Only `near` has a trigger
+    # pull just before it; `far` straddles the moment with a long quiet gap,
+    # firing well before and well after but not at the kill. The old
+    # bracketing test accepted both.
+    bursts = {
+        b"near": _evs_bursts([[(100300, 30), (100120, 29), (100050, 28), (99900, 27)]]),
+        b"far": _evs_bursts([[(101800, 30), (101730, 29), (99400, 28), (99330, 27)]]),
+    }
+    wmap = build_weapon_shooter_map([ALICE_KILL], bursts)
+    assert wmap.get(b"near") == "alice"
+    assert b"far" not in wmap
+
+
+def test_one_shooter_never_gets_two_simultaneously_firing_weapons():
+    # The Border BallCradler/Xquiset leak in miniature: the victim was still
+    # shooting as they died, so their weapon also has a trigger pull inside
+    # the killer's window. Both cannot belong to alice.
+    bursts = {
+        b"killer": _evs_bursts([[(100300, 30), (100120, 29), (100050, 28), (99900, 27)]]),
+        b"victim": _evs_bursts([[(100280, 25), (100110, 24), (100040, 23), (99890, 22)]]),
+    }
+    wmap = build_weapon_shooter_map([ALICE_KILL], bursts)
+    assert sum(1 for s in wmap.values() if s == "alice") <= 1
+
+
+def test_ambiguous_entity_is_left_unattributed_rather_than_guessed():
+    # One entity sits in the window of two different shooters' kills and
+    # nothing separates them, so the honest answer is absence.
+    carol_kill = {"ms": 100000, "shooter": "carol", "victim": "dave",
+                  "handle": b"\xcc\xcc\xcc\xcc"}
+    bursts = {b"shared": _evs_bursts([[(100300, 30), (100120, 29), (99900, 28)]])}
+    wmap = build_weapon_shooter_map([ALICE_KILL, carol_kill], bursts)
+    assert b"shared" not in wmap
+
+
+def test_entity_covering_more_of_one_shooters_kills_wins():
+    # `alice_gun` is in the window of both of alice's kills; `other` coincides
+    # with only the second. Consistency across a shooter's anchors is what
+    # separates a real owner from a one-off coincidence.
+    second = {"ms": 60000, "shooter": "alice", "victim": "dave",
+              "handle": b"\xaa\xaa\xaa\xaa"}
+    bursts = {
+        b"alice_gun": _evs_bursts([[(100300, 30), (100120, 29), (99900, 28)],
+                                   [(60300, 27), (60120, 26), (59900, 25)]]),
+        b"other": _evs_bursts([[(60290, 20), (60110, 19), (59890, 18)]]),
+    }
+    wmap = build_weapon_shooter_map([ALICE_KILL, second], bursts)
+    assert wmap.get(b"alice_gun") == "alice"
