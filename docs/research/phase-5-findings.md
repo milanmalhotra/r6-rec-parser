@@ -11,7 +11,8 @@ be softened after results arrive).
 
 **Outcome: a candidate passed the correlation gate.** A per-shot record in
 the movement section carries the shot's world origin point, a unit aim
-direction, and two raycast hit distances. It fires exactly once per trigger
+direction, and two distance fields (measured as distances; interpreted
+below, with the evidence, as raycast hit distances). It fires exactly once per trigger
 pull, including the first-of-magazine shot that the shipped ammo-decrement
 mechanism cannot emit. Seven candidates were run through the gate; five
 failed, two readings of this record passed.
@@ -73,6 +74,149 @@ the already-known ammo tick packet:
    traversing any 256-count range in about 1.8 s, wholly inside a 2 s
    window. Same coincidence class as family 1.
 
+Ranked tables, top 40 by enrichment at each window (verbatim
+`recoil_census.py` output, preserved here because the scratch copies are
+ephemeral; the three-family classification above can be re-checked against
+these lines):
+
+Window 150 ms:
+
+```
+shots: 13 | candidate signatures in count band: 8552
+  1a002377  total=   9  in_window=   9  frac=1.000  baseline=0.002  enrich=461.53
+  12000000  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  00001f33  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  dd3d0000  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  d33d0000  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  e23d0000  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  00ce3d00  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  0000c216  total=   1  in_window=   1  frac=1.000  baseline=0.002  enrich=461.53
+  000077ca  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  00002240  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  0022400a  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  22400ac8  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  400ac829  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  0ac82904  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  0077ca96  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  77ca96de  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  ca96de04  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  002377e1  total=  14  in_window=  13  frac=0.929  baseline=0.002  enrich=428.57
+  77e102f0  total=  15  in_window=  13  frac=0.867  baseline=0.002  enrich=400.00
+  2377e102  total=  15  in_window=  13  frac=0.867  baseline=0.002  enrich=400.00
+  411a0000  total=   7  in_window=   6  frac=0.857  baseline=0.002  enrich=395.60
+  6f1a0000  total=   7  in_window=   4  frac=0.571  baseline=0.002  enrich=263.73
+  f01a0000  total=   7  in_window=   4  frac=0.571  baseline=0.002  enrich=263.73
+  00005000  total=  22  in_window=  12  frac=0.545  baseline=0.002  enrich=251.75
+  00500000  total=  22  in_window=  12  frac=0.545  baseline=0.002  enrich=251.75
+  0000043f  total=  24  in_window=  12  frac=0.500  baseline=0.002  enrich=230.77
+  00043f00  total=  24  in_window=  12  frac=0.500  baseline=0.002  enrich=230.77
+  ef1a0000  total=   8  in_window=   4  frac=0.500  baseline=0.002  enrich=230.77
+  ce190000  total=   8  in_window=   4  frac=0.500  baseline=0.002  enrich=230.77
+  c93d0000  total=   2  in_window=   1  frac=0.500  baseline=0.002  enrich=230.77
+  13000000  total=   2  in_window=   1  frac=0.500  baseline=0.002  enrich=230.77
+  8a000000  total=   2  in_window=   1  frac=0.500  baseline=0.002  enrich=230.77
+  84e40903  total=  26  in_window=  12  frac=0.462  baseline=0.002  enrich=213.02
+  e4090300  total=  26  in_window=  12  frac=0.462  baseline=0.002  enrich=213.02
+  043f0000  total=  27  in_window=  12  frac=0.444  baseline=0.002  enrich=205.13
+  09030000  total=  27  in_window=  12  frac=0.444  baseline=0.002  enrich=205.13
+  2d1a0000  total=   9  in_window=   4  frac=0.444  baseline=0.002  enrich=205.13
+  50000000  total=  29  in_window=  12  frac=0.414  baseline=0.002  enrich=190.98
+  561a0000  total=   8  in_window=   3  frac=0.375  baseline=0.002  enrich=173.07
+  0e000000  total=   3  in_window=   1  frac=0.333  baseline=0.002  enrich=153.84
+```
+
+Window 500 ms:
+
+```
+shots: 13 | candidate signatures in count band: 8552
+  1a002377  total=   9  in_window=   9  frac=1.000  baseline=0.007  enrich=138.46
+  561a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  f11a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  ef1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  581a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  401a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  2b1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  161a0000  total=   8  in_window=   8  frac=1.000  baseline=0.007  enrich=138.46
+  cf190000  total=   7  in_window=   7  frac=1.000  baseline=0.007  enrich=138.46
+  421a0000  total=   7  in_window=   7  frac=1.000  baseline=0.007  enrich=138.46
+  6f1a0000  total=   7  in_window=   7  frac=1.000  baseline=0.007  enrich=138.46
+  001b0000  total=   7  in_window=   7  frac=1.000  baseline=0.007  enrich=138.46
+  12000000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  00001f33  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  8d3d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  f63d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  0a3e0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  dd3d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  d33d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  e23d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  00ce3d00  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  fb3d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  00002e42  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  053e0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  f13d0000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  bd060000  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  0000c216  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  00002d00  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  00008616  total=   1  in_window=   1  frac=1.000  baseline=0.007  enrich=138.46
+  000077ca  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  00002240  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  0022400a  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  22400ac8  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  400ac829  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  0ac82904  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  0077ca96  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  77ca96de  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  ca96de04  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  002377e1  total=  14  in_window=  13  frac=0.929  baseline=0.007  enrich=128.57
+  2d1a0000  total=   9  in_window=   8  frac=0.889  baseline=0.007  enrich=123.08
+```
+
+Window 1000 ms:
+
+```
+shots: 13 | candidate signatures in count band: 8552
+  11000034  total=  50  in_window=  50  frac=1.000  baseline=0.014  enrich= 69.23
+  0b000034  total=  49  in_window=  49  frac=1.000  baseline=0.014  enrich= 69.23
+  22000034  total=  48  in_window=  48  frac=1.000  baseline=0.014  enrich= 69.23
+  26000034  total=  48  in_window=  48  frac=1.000  baseline=0.014  enrich= 69.23
+  b0190000  total=   9  in_window=   9  frac=1.000  baseline=0.014  enrich= 69.23
+  1a002377  total=   9  in_window=   9  frac=1.000  baseline=0.014  enrich= 69.23
+  ab190000  total=   9  in_window=   9  frac=1.000  baseline=0.014  enrich= 69.23
+  561a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  881a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  8d1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  f11a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  2e1b0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  291b0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  ef1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  df1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  da1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  cf1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  ca1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  581a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  431a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  401a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  3e1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  2b1a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  161a0000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  cb190000  total=   8  in_window=   8  frac=1.000  baseline=0.014  enrich= 69.23
+  1a1a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  ac190000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  b1190000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  cf190000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  151a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  291a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  2e1a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  421a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  6f1a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  c91a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  ce1a0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  001b0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  281b0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  2d1b0000  total=   7  in_window=   7  frac=1.000  baseline=0.014  enrich= 69.23
+  12000000  total=   1  in_window=   1  frac=1.000  baseline=0.014  enrich= 69.23
+```
+
 The full shot tick packet was then accounted for byte by byte across all 14
 occurrences: `18 <handle> 1837466c 04 <clock ms u32>`, then
 `23 77e102f0 00000000 77ca96de 04 <magazine u32> 22 400ac829 04 <pool u32>`,
@@ -86,19 +230,26 @@ the GT 1792 shot the parser reports as missing: the timestamp of the
 first-of-magazine shot is present at the record level, and only the
 decrement derivation loses it.
 
-Gate results for the Lens A fields (all FAIL, verbatim `AxisReport`):
+Gate results for the Lens A fields (all FAIL, verbatim `AxisReport`). The
+first pass read the pool with its type byte included and the counter four
+bytes early (A2/A3 below); the corrected extraction was then re-gated and
+its actual output follows (A1c/A2c/A3c). Every variant fails.
 
 ```
-A1 ammo magazine u32   AxisReport(up_mean=16.0, down_mean=21.0, level_mean=17.778, level_spread=11.0, separation=5.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
-A2 ammo pool u32       AxisReport(up_mean=36100.0, down_mean=37380.0, level_mean=36555.1, level_spread=2816.0, separation=1280.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
-A3 frame counter u32   AxisReport(up_mean=872415279.5, down_mean=872415256.5, level_mean=872415269.3, level_spread=49.0, separation=23.0, ordered=True, passes=False, n_up=2, n_down=2, n_level=9)
+A1 ammo magazine u32   AxisReport(up_mean=16.0, down_mean=21.0, level_mean=17.77777777777778, level_spread=11.0, separation=5.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
+A2 ammo pool u32       AxisReport(up_mean=36100.0, down_mean=37380.0, level_mean=36555.11111111111, level_spread=2816.0, separation=1280.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
+A3 frame counter u32   AxisReport(up_mean=872415279.5, down_mean=872415256.5, level_mean=872415269.3333334, level_spread=49.0, separation=23.0, ordered=True, passes=False, n_up=2, n_down=2, n_level=9)
 A4 prop 1784e409 value AxisReport(up_mean=3.0, down_mean=3.0, level_mean=3.0, level_spread=0.0, separation=0.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
 ```
 
-(A1/A2 values from an early extraction pass that read the pool with its
-type byte included; the corrected pool values 150..137 are equally
-monotonic and equally failing. A3's counter values in corrected form are
-1197..16982.)
+Corrected extraction (magazine at sig+5, pool value at sig+15, frame
+counter at sig+31, verbatim):
+
+```
+A1c ammo magazine u32  AxisReport(up_mean=16.0, down_mean=21.0, level_mean=17.77777777777778, level_spread=11.0, separation=5.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
+A2c ammo pool u32      AxisReport(up_mean=141.0, down_mean=146.0, level_mean=142.77777777777777, level_spread=11.0, separation=5.0, ordered=False, passes=False, n_up=2, n_down=2, n_level=9)
+A3c frame counter u32  AxisReport(up_mean=12331.5, down_mean=6395.5, level_mean=9623.111111111111, level_spread=12511.0, separation=5936.0, ordered=True, passes=False, n_up=2, n_down=2, n_level=9)
+```
 
 ### Lens B, unit-direction reading: empty in the live region
 
@@ -135,7 +286,7 @@ tick; the anchor is an occurrence of ctr-4..ctr+4 with a -5 predecessor and
 the player's x/y whose z varied with the labeled vertical aim, plus known
 static map points.
 
-### The record: origin point, unit aim direction, two hit distances
+### The record: origin point, unit aim direction, two distance fields
 
 Entry layout (50-byte stride within a burst):
 
@@ -144,8 +295,10 @@ Entry layout (50-byte stride within a burst):
 +12  f32      1.0
 +16  f32 x3   unit aim direction (norm 1.0)
 +28  f32      0.0
-+32  f32      hit distance (500.20 when nothing within range)
-+36  f32      second hit distance, always the first minus 0.66
++32  f32      distance (interpretation: raycast hit distance; 500.20
+              appears to be a no-hit sentinel, see open question 3)
++36  f32      second distance, always the first minus 0.66 (same
+              interpretation caveat)
 +40  u32      1  (histogram over all entries: {1: 108, 0: 1})
 +44  bytes    03 10 00 …  separator to the next entry
 ```
@@ -242,7 +395,7 @@ at target 1, 20.05/20.14 at target 2). The second float is the first minus
 |---|---|---|
 | A1 ammo magazine u32 | Lens A | FAIL (not ordered, spread 11.0 > sep 5.0) |
 | A2 ammo pool u32 | Lens A | FAIL (not ordered, spread > sep) |
-| A3 frame counter u32 | Lens A | FAIL (sep 23.0 < spread 49.0) |
+| A3 frame counter u32 | Lens A | FAIL (sep < spread in both extractions: 23.0 < 49.0 and 5936.0 < 12511.0) |
 | A4 prop `1784e409` value | Lens A | FAIL (constant 3, separation 0) |
 | B1 unit-triple z, live region | Lens B unit | FAIL (zero samples in any window) |
 | C1 aim-ray direction z | Lens B impact-point | **PASS** (sep 1.932, spread 0.231) |
