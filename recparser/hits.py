@@ -269,6 +269,7 @@ def _extract_hit_events(
 
 def read_hits(
     stream: bytes, match_feedback: list[MatchUpdate], strict: bool, errors: list[dict],
+    team_by_username: dict[str, int] | None = None,
 ) -> list[Hit]:
     clock = ClockTable(stream)
     identity = _build_identity_chain(stream)
@@ -320,7 +321,8 @@ def read_hits(
             # docstring for why there's no fallback.
             shooter, reason = attribute_kill_shooter(raw.ms, victim, kill_shooters)
         else:
-            shooter, reason = attribute_shooter(raw.ms, victim, bursts_by_entity, weapon_to_shooter)
+            shooter, reason = attribute_shooter(
+                raw.ms, victim, bursts_by_entity, weapon_to_shooter, team_by_username)
         pair = (shooter, victim)
         secs = (raw.ms / 1000) if raw.ms is not None else 0.0
         # A record the feed does not corroborate as a death at this moment is
