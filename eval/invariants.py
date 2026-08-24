@@ -1,0 +1,147 @@
+"""Tier 1 structural invariants over serialized round output.
+
+Every check takes a round dict from recparser/serialize.py's round_to_dict
+and returns (invariant_name, detail) pairs. Pure: no file or replay access,
+so each invariant is unit-testable against synthetic dicts.
+
+Within-module properties are deliberately absent. `damage` is defined as
+hp_before - hp_after and `isKill` as hp_after == 0 with a known shooter, so
+asserting either cannot fail. What ships here is cross-cutting only: the
+defects this project actually shipped were visible only when two modules
+were read together.
+"""
+
+from collections import Counter
+
+
+def _roster(round_d: dict) -> set[str]:
+    return {p["username"] for p in round_d.get("players", []) if p.get("username")}
+
+
+def check_referential_integrity(round_d: dict) -> list[tuple[str, str]]:
+    """Every username mentioned anywhere resolves to a roster player.
+
+    A null name is an honest unknown (an unattributed shooter), not a
+    dangling reference, so only non-empty names are checked.
+    """
+    roster = _roster(round_d)
+    out: list[tuple[str, str]] = []
+
+    def check(name, invariant: str, detail: str) -> None:
+        if name and name not in roster:
+            out.append((invariant, detail))
+
+    for h in round_d.get("hits") or []:
+        t = h.get("timeSecs")
+        check(h.get("shooter"), "hit.shooter-not-in-roster",
+              f"hit shooter={h.get('shooter')!r} t={t}")
+        check(h.get("victim"), "hit.victim-not-in-roster",
+              f"hit victim={h.get('victim')!r} t={t}")
+
+    for s in round_d.get("shots") or []:
+        t = s.get("timeSecs")
+        check(s.get("shooter"), "shot.shooter-not-in-roster",
+              f"shot shooter={s.get('shooter')!r} t={t}")
+        hit = s.get("hit")
+        if hit:
+            check(hit.get("victim"), "shot.hit-victim-not-in-roster",
+                  f"shot hit victim={hit.get('victim')!r} t={t}")
+
+    for lo in round_d.get("loadouts") or []:
+        check(lo.get("username"), "loadout.username-not-in-roster",
+              f"loadout username={lo.get('username')!r}")
+
+    for pp in (round_d.get("positions") or {}).get("players") or []:
+        check(pp.get("username"), "positions.username-not-in-roster",
+              f"positions username={pp.get('username')!r}")
+
+    return out
+
+
+def check_loadout_uniqueness(round_d: dict) -> list[tuple[str, str]]:
+    """A player carries one loadout per round."""
+    counts = Counter(lo.get("username") for lo in round_d.get("loadouts") or []
+                     if lo.get("username"))
+    return [("loadout.duplicate", f"{name!r} has {n} loadouts in one round")
+            for name, n in sorted(counts.items()) if n > 1]
+
+
+def check_death_uniqueness(round_d: dict) -> list[tuple[str, str]]:
+    """A player dies at most once per round.
+
+    Sourced from the kill feed, not hits: a DBNO down is a hit with hpAfter 0
+    and never a Kill event, so reading hits would flag every down, revive,
+    die sequence. A Kill with no resolved target is a coverage gap, not a
+    structural violation, and is skipped.
+    """
+    counts = Counter(
+        u.get("target") for u in round_d.get("matchFeedback") or []
+        if u.get("type", {}).get("name") == "Kill" and u.get("target"))
+    return [("kill.duplicate-victim",
+             f"{name!r} is the victim of {n} kill-feed events in one round")
+            for name, n in sorted(counts.items()) if n > 1]
+
+
+def check_team_consistency(round_d: dict) -> list[tuple[str, str]]:
+    """Exactly one winner, disjoint roles, and winCondition on the winner.
+
+    The last clause is the one that matters: a win condition belonging to the
+    losing team is invisible to every individual decoder and only shows up
+    when teams and conditions are read together.
+    """
+    teams = round_d.get("teams") or []
+    out: list[tuple[str, str]] = []
+
+    if len(teams) != 2:
+        out.append(("team.count", f"{len(teams)} teams, expected 2"))
+
+    winners = [t for t in teams if t.get("won")]
+    if len(winners) != 1:
+        out.append(("team.winner-count",
+                    f"{len(winners)} winning teams, expected exactly 1"))
+
+    roles = [t.get("role") for t in teams if t.get("role")]
+    if len(roles) == 2 and roles[0] == roles[1]:
+        out.append(("team.role-collision", f"both teams are {roles[0]!r}"))
+
+    for t in teams:
+        if t.get("winCondition") and not t.get("won"):
+            out.append(("team.wincondition-on-loser",
+                        f"team {t.get('name')!r} did not win but carries "
+                        f"winCondition={t['winCondition']!r}"))
+
+    return out
+
+
+def check_shot_kill_agreement(round_d: dict) -> list[tuple[str, str]]:
+    """A shot recorded as fatal has a matching kill-feed victim."""
+    victims = {u.get("target") for u in round_d.get("matchFeedback") or []
+               if u.get("type", {}).get("name") == "Kill" and u.get("target")}
+    out: list[tuple[str, str]] = []
+    for s in round_d.get("shots") or []:
+        hit = s.get("hit")
+        if not hit or not hit.get("isKill"):
+            continue
+        victim = hit.get("victim")
+        if victim and victim not in victims:
+            out.append(("shot.kill-without-killfeed",
+                        f"shot at t={s.get('timeSecs')} records {victim!r} "
+                        f"killed, but no Kill event names them"))
+    return out
+
+
+ALL_CHECKS = (
+    check_referential_integrity,
+    check_loadout_uniqueness,
+    check_death_uniqueness,
+    check_team_consistency,
+    check_shot_kill_agreement,
+)
+
+
+def check_round(round_d: dict) -> list[tuple[str, str]]:
+    """Every Tier 1 invariant, concatenated."""
+    out: list[tuple[str, str]] = []
+    for check in ALL_CHECKS:
+        out.extend(check(round_d))
+    return out

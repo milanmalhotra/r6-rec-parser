@@ -2,6 +2,86 @@
 
 ## Unreleased
 
+### Ground-truth doctrine: correctness comes from controlled recordings (2026-08-24)
+
+This branch changes what the project treats as ground truth. Correctness now
+comes from controlled recordings with the facts written down before parsing,
+gated by a new invariants eval. The two external references are reclassified:
+r6-dissect is a port-parity baseline for the ported subset, and the stored
+r6data responses are a name-string corpus only.
+
+**The r6data differential eval is retired.** Its last scored run measured raw
+28.17% / net 28.26% with 16768 unexplained mismatches. A 200-entry sample of
+the unexplained set found 181 `shots` entries and 19 `hits` entries, every one
+of them "ours only", meaning this parser emits data the reference simply lacks.
+That is a statement about the reference, not about the parser. The eval also
+never gated anything: its runner returned exit code 0 unconditionally. Its
+triage file held 889 entries, of which 763 were orphaned, and 637 of those
+carried the note "gadgets not in this slice's scope (session 7)". A reference
+that is mostly missing, a triage file that is mostly orphaned, and a gate that
+cannot fail is not ground truth. No r6data percentage will appear in future
+entries. `eval/reference-r6data/` is retained solely as the derivation corpus
+for `recparser/weapon_names.py` and `recparser/gadget_names.py`.
+
+**A two-tier invariants eval is the new primary gate**
+(`eval/run_eval_invariants.py`), scored over 44 unique match names (21 pinned,
+23 rotating). Tier 1 is five structural invariants gated at zero violations,
+and the whole corpus currently passes clean:
+
+- referential integrity: every username referenced by hits, shots, loadouts,
+  or positions resolves to a roster player
+- loadout cardinality: a player carries at most one loadout block per round
+- death cardinality: a player is the victim of at most one kill-feed Kill
+  event per round
+- team consistency: exactly two teams, exactly one winner, disjoint roles, and
+  the win condition sits on the winning team
+- shot-kill agreement: a shot recorded as fatal has a matching kill-feed victim
+
+Tier 2 is coverage floors, seeded at exactly the measured baseline over the
+pinned subset only (the MatchReplay directory rotates, and a rotating
+denominator would produce false failures): causeExtraction 100.0,
+loadoutAttribution 97.77, killsAccounted 96.59, positionAttribution 91.66,
+deathAlignment 76.86, causeResolution 67.27, shotAttribution 50.6. A floor may
+never be lowered, and a `knownViolations` count may never be raised, to make
+the gate green; both prohibitions are now hard rules in `CLAUDE.md`. Spawn
+plausibility deliberately stays in `eval/run_eval_positions.py`, reported but
+not gated, because it needs cross-player centroids that do not fit the
+per-round numerator/denominator shape the gated metrics share.
+
+**The r6-dissect parity eval is unchanged** at raw 95.78% / net 100.0%, with
+130 classified reference divergences, 0 unexplained and 0 orphaned. It is
+reframed, not rescored: every one of its 130 triage entries carries the
+verdict `reference-bug` and not one is `ours-bug`, so it measures parity with
+the ported subset rather than correctness. It still gates.
+
+**The README positions figures are refreshed, and two of the three also moved
+for a real reason.** The README still showed the 2026-07-20 figures
+(attribution 84.39%, death alignment 78.12%, spawn coherence 93.1%), so most
+of the movement is staleness. In addition, extracting the shared metrics into
+`eval/metrics.py` fixed a pre-existing bug in `eval/run_eval_positions.py`: a
+match carrying a nameless roster player let a targetless kill resolve to
+`by_name[""]`, pseudo-matching the nameless trace and counting a meaningless
+pairing as an aligned death. On the runner's current corpus that fix moved
+attribution from 90.18% to 90.21% and death alignment from 76.66% to 76.64%.
+Death alignment goes down because the old number counted meaningless pairings
+as aligned; that is an improvement in measurement accuracy, not a parser
+regression.
+
+A second measurement correction in the same runner:
+`eval/run_eval_positions.py` deduplicated its folder set by path rather than
+by name, so the 8 match names that sit under two roots (an archived copy
+alongside the live game directory) were scored twice, double-weighting those
+matches in every figure. Every other corpus runner already deduplicates by
+name; this one now does too. The README carries the figures from the
+deduplicated corpus: attribution 90.44% (up from the double-counted 90.21%),
+death alignment 76.64% (unchanged), and spawn coherence 93.26% (down from the
+double-counted 93.4%), dated 2026-08-24. This too is a measurement-accuracy
+correction, not a parser change.
+
+`PARSER_VERSION` is unchanged at 0.2.14: no parser output changed anywhere on
+this branch. The README usage example's stale `parserVersion` 0.2.8 is
+corrected to 0.2.14.
+
 ### Loadout slot order is not fixed, so blocks are bounded by signatures (2026-08-23, issue #32)
 
 Custom-game matches (`matchType` 4) produced no loadouts at all: `loadouts` was empty

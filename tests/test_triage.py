@@ -54,38 +54,6 @@ def test_unrecognised_verdict_is_unexplained_not_excused():
     assert out["unexplained"] == [_mm()]
 
 
-def test_r6data_adapter_preserves_its_contract():
-    from compare_r6data import apply_triage as r6
-
-    mms = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d"},
-           {"matchId": "u1", "round": 0, "field": "shots", "detail": "e"},
-           {"matchId": "u1", "round": 0, "field": "kills", "detail": "g"},
-           {"matchId": "u1", "round": 0, "field": "loadouts", "detail": "f"}]
-    entries = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d",
-                "verdict": "r6data-bug"},
-               {"matchId": "u1", "round": 0, "field": "kills", "detail": "g",
-                "verdict": "r6data-bug"},
-               {"matchId": "u1", "round": 0, "field": "shots", "detail": "e",
-                "verdict": "ours-bug"}]
-    out = r6(mms, entries)
-    assert out["r6dataBug"] == 2
-    assert out["oursBug"] == 1
-    assert out["unexplained"] == [mms[3]]
-
-
-def test_cross_vocabulary_verdict_does_not_vanish():
-    # A dissect-vocabulary verdict sitting in the r6data triage file must fall to
-    # unexplained, not disappear from every bucket.
-    from compare_r6data import apply_triage as r6
-
-    mms = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d"}]
-    entries = [{"matchId": "u1", "round": 0, "field": "hits", "detail": "d",
-                "verdict": "reference-bug"}]
-    out = r6(mms, entries)
-    assert out["r6dataBug"] == 0 and out["oursBug"] == 0
-    assert out["unexplained"] == mms
-
-
 def test_vanished_mismatch_leaves_orphaned_entries():
     # The direction the gate was blind to: if a deliberate fix is reverted, our
     # output re-agrees with the buggy reference, the expected mismatches stop

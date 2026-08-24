@@ -23,12 +23,14 @@ parser we can inspect, fix, and extend.
 |---|---|---|
 | 0 | Container (dissect magic + chunked zstd) + signature census | done |
 | 1 | Known-format port (header, players, kill feed, outcomes) + differential eval — **quota-independence milestone** | done (differential eval: raw 95.78%, net 100.0% with 130 classified reference divergences, coverage 14/29 with a floor of 14 - see issue #21) |
-| 2 | Crack shot/hit records (RE vs r6data's stored `hits`) | done — weapons/loadouts (incl. gadgets, 2026-07-16), hits (footage-validated, 2026-07-17), and shots (bullet-fired count/timing, 2026-07-17) all shipped; loadout attribution fixed 2026-07-23 (issue #18 — corpus-derived operator↔gadget-GID matching replaces positional zip); known limitations tracked as issues #4/#6/#7; kill cause (which weapon/gadget/ability caused each kill) shipped 2026-08-12 |
+| 2 | Crack shot/hit records (original reverse engineering; validated against recorded footage and controlled recordings) | done — weapons/loadouts (incl. gadgets, 2026-07-16), hits (footage-validated, 2026-07-17), and shots (bullet-fired count/timing, 2026-07-17) all shipped; loadout attribution fixed 2026-07-23 (issue #18 — corpus-derived operator↔gadget-GID matching replaces positional zip); known limitations tracked as issues #4/#6/#7; kill cause (which weapon/gadget/ability caused each kill) shipped 2026-08-12 |
 | 3 | Player positions (controlled recordings; novel research — nobody has this right) | done — traces/yaw/deaths shipped (eval: attribution 89.1%, death alignment 77.5%, 2026-07-20, after issue #11/#12 hardening); movement states deferred |
 | 4 | Siege Coach integration (tracked in Siege-Coach issue #66) | done — shipped v3.31 (2026-07-22, Siege-Coach PR #67): match/round/kill/weapon/loadout ingestion now sources from r6-rec-parser, replacing r6data's replay-upload endpoint entirely (quota-independent). Positions data (Phase 3) is not yet ingested — feeds a separate future spec for Siege-Coach issue #55's engagement map |
 
 Update the roadmap status column and `CHANGELOG.md` whenever a phase or scored eval
-run completes. Every version ends with a measured eval score — no exceptions.
+run completes. Every version ends with a measured run of both gates, the
+parity harness (`eval/run_eval.py`) and the invariants eval
+(`eval/run_eval_invariants.py`). No exceptions.
 
 ## Hard rules
 
@@ -39,10 +41,12 @@ run completes. Every version ends with a measured eval score — no exceptions.
 - **NEVER commit `.rec` files** or decompressed streams (large + contain other
   players' usernames). Test fixtures are synthetic bytes built in test code;
   integration tests `skipif` when the real sample is absent.
-- **Mirror r6-dissect faithfully** (pinned commit
-  `e6c2ca80f7f895e320ca0f8ded0f30136888ffac`), quirks included — the differential
-  eval measures parity. Deviate only where the Go is demonstrably buggy, with a
-  comment at the site.
+- **The r6-dissect ports are frozen; research supersedes them.** The ported code
+  (pinned commit `e6c2ca80f7f895e320ca0f8ded0f30136888ffac`, which still
+  identifies the revision ported) is a starting point, not an authority. Where
+  this project's own research contradicts the Go, the research wins. Every
+  divergence gets a reviewed entry in `eval/dissect-triage.json`; all 130
+  current entries are classified `reference-bug`.
 - **Parsers must not guess silently.** Strict mode raises with a byte offset;
   lenient mode records per-record errors. Unknown record types are census entries,
   not errors.
@@ -55,6 +59,9 @@ run completes. Every version ends with a measured eval score — no exceptions.
   Regenerating the triage file blesses whatever is currently broken. A new
   unexplained mismatch means either a real regression or a new divergence that
   needs a deliberately reviewed triage entry — never a regeneration.
+- **Never lower a Tier 2 floor, and never raise a `knownViolations` count, to
+  make the invariants eval green.** A metric that fell means a regression; a
+  violation count that rose means a new defect. Fix the parser, not the gate.
 - Subagent model floor: sonnet — never haiku, even for mechanical tasks.
 - **Confirm issue ownership before starting.** Issues span this repo and the sibling
   `Siege-Coach` repo. If an issue belongs to the other repo, say so and stop instead
@@ -76,12 +83,17 @@ feature. Keep `CHANGELOG.md` as the source of truth for what's shipped.
 
 ## Ground truth
 
-- Phases 0–1: patched r6-dissect build (`tools/build_dissect.ps1` — 2-line
-  panic fix) → reference JSONs in `eval/reference/` (committed).
-- Phase 2: r6data stored responses (Siege Coach repo,
-  `tests/fixtures/_replay_response.json` + DB `raw_response` rows). Their position
-  fields are known-wrong — never use as position ground truth.
-- Phase 3: controlled recordings with facts written down before parsing.
+- Correctness comes from controlled recordings with the facts written down
+  before parsing. That is the only accepted ground truth about match events.
+- `eval/run_eval_invariants.py` is the primary gate: Tier 1 structural
+  invariants gated at zero violations, plus Tier 2 coverage floors seeded from
+  measured baselines (`eval/invariant-floors.json`).
+- `eval/run_eval.py` is a port-parity regression harness for the ported subset,
+  not a correctness reference. All 130 of its triage entries are classified
+  `reference-bug`; not one is `ours-bug`.
+- `eval/reference-r6data/` is retained only as the derivation corpus for the
+  name tables in `recparser/weapon_names.py` and `recparser/gadget_names.py`,
+  never as ground truth about match events.
 
 ## Attribution
 

@@ -16,8 +16,7 @@ whatever happens to be broken the day it runs. Three constraints:
   3. Refuses to overwrite an existing triage file without --force, and reports
      how many entries the existing file holds.
 
-Dev-only, never imported by shipped code - same category as
-eval/generate_gadget_triage.py.
+Dev-only, never imported by shipped code.
 """
 import json
 import re
