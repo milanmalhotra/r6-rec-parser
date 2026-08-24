@@ -2,6 +2,55 @@
 
 ## Unreleased
 
+### Loadout slot order is not fixed, so blocks are bounded by signatures (2026-08-23, issue #32)
+
+Custom-game matches (`matchType` 4) produced no loadouts at all: `loadouts` was empty
+for every player in every round, so weapons, gadgets and reinforcement flags were all
+missing.
+
+The block was located by anchoring on the player's own `MeleeWeapon` slot and scanning
+forward, which assumed that slot comes first. It does not. **Four slot orders occur in
+the corpus**, and the melee slot is first in only two of them:
+
+| Order | Blocks | Melee slot |
+|---|---|---|
+| `MEL OPG REI SEG SEC PRI` | 738 | first |
+| `MEL REI SEC PRI SEG OPG` | 707 | first |
+| `SEC OPG REI PRI SEG MEL` | 68 | last (custom games) |
+| `SEC SEG MEL PRI OPG REI` | 11 | third |
+
+- **Custom games decoded nothing.** With the melee slot last, scanning forward from it
+  read only padding, so every field came back `None` and the block was discarded as
+  uninformative. This is the reported bug.
+- **Eleven matchmaking blocks decoded partially and silently**, which was not reported.
+  With the melee slot third, the two slots before it were dropped - a secondary weapon
+  and a secondary gadget went missing with no error.
+
+The block is now bounded by spawn signatures instead, and slot order is not assumed at
+all. The invariant that licenses this was measured across the whole corpus: **every one
+of the 1524 signature-bounded spans holds exactly one of each of the six slot tags** -
+never a partial set, never a doubled one. A second `MeleeWeapon` slot is therefore not
+a block boundary and no longer ends the scan.
+
+Measured effect across 178 corpus files: 17 files gain loadouts they previously lacked
+entirely, 4 gain fields that were being dropped, and 157 are byte-identical. **No file
+loses a field.** The differential eval is unchanged at raw 95.78% / net 100.0%, and the
+r6data eval is unchanged at raw 28.17% / net 28.26%.
+
+Verified against the two controlled recordings' written-down ground truth: all four
+1v1 loadouts (Ace/AK-12, Lesion/T-5 SMG, Twitch/417, Kapkan/9x19VSN+PMM) and all six
+DBNO-recording loadouts now resolve, with every operator gadget GID matching
+`OPERATOR_GADGET_IDS` so attribution runs its normal GID path rather than a fallback.
+
+A note on the earlier diagnosis: the 437-vs-117 anchor distance recorded on the issue is
+real, but it is a consequence of the reordering (the melee slot sits at the end of the
+block in custom games), not an independent cause. Widening the search window alone was
+measured to find the blocks and still decode every field as `None`.
+
+- `PARSER_VERSION` 0.2.13 -> 0.2.14: `loadouts[]` gains entries in custom-game rounds
+  and gains previously-dropped fields in 4 matchmaking rounds, so Siege Coach must
+  re-ingest.
+
 ### Non-combat HP changes are no longer hits (2026-08-23, issues #30, #31)
 
 A second controlled recording, this one built around DBNO states (Doc revive, an
