@@ -8,7 +8,8 @@ from recparser.errors import StreamError
 from recparser.events import MatchUpdate
 from recparser.hits import _build_identity_chain, read_hits
 from recparser.proplog import (
-    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, attribute_kill_shooter,
+    NO_GUNFIRE_CORRELATED, NO_KILL_ANCHOR, SAME_TEAM_ONLY, AmmoEvent,
+    attribute_kill_shooter, attribute_shooter,
     build_killstats_bridge, find_killstats_relations, resolve_kill_shooters,
 )
 from recparser.round import parse_round
@@ -1656,3 +1657,124 @@ def test_a_death_already_recorded_is_not_derived_twice():
     )
     hits = read_hits(stream, [_kill_feed("alice", "bob", 100.0)], strict=True, errors=[])
     assert [h.derived for h in hits] == [False]
+
+
+# --- Same-team candidate exclusion (issue #28) ---
+#
+# A hit's shooter is chosen from whichever mapped weapons were firing near
+# its ms, and that pool is the weapons we happened to identify, not the
+# plausible shooters. When the real shooter's weapon is unmapped, a
+# bystander who was firing at a wall wins by default. Ground truth from a
+# reviewed 10-player ranked match (0c3c0235-...): every one of the 13
+# same-team attributions the parser produced there was a misattribution,
+# none was real friendly fire.
+
+def test_same_team_candidate_excluded_falls_back_to_unknown():
+    # ALICE_WEAPON anchors to alice via her kill on someone_else, then its
+    # burst brackets a later hit on bob. With alice and bob on the same
+    # team, alice is not an admissible shooter for a hit on bob.
+    stream = (
+        _init_region_with_alice_and_bob()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 10)
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 9)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[],
+                     team_by_username={"alice": 0, "bob": 0})
+    (h,) = hits
+    assert h.victim == "bob"
+    assert h.shooter is None
+    assert h.shooter_unknown_reason == SAME_TEAM_ONLY
+
+
+def test_opposing_team_candidate_still_attributed():
+    # Same stream, alice and bob on opposite teams: unchanged behavior.
+    stream = (
+        _init_region_with_alice_and_bob()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 10)
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 9)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[],
+                     team_by_username={"alice": 0, "bob": 1})
+    (h,) = hits
+    assert h.victim == "bob"
+    assert h.shooter == "alice"
+    assert h.shooter_unknown_reason is None
+
+
+def test_no_team_map_leaves_attribution_unchanged():
+    # Callers that pass no team map (synthetic streams, older callers) must
+    # not lose attribution - the exclusion is skipped, not applied blindly.
+    stream = (
+        _init_region_with_alice_and_bob()
+        + _clock(BOB_TRACKER, 100000)
+        + _kill_event_record(ALICE_WEAPON)
+        + _shooter_name_record("alice")
+        + _victim_name_record("someone_else")
+        + _clock(BOB_TRACKER, 99950)
+        + _ammo_event_record(ALICE_WEAPON, 10)
+        + _clock(BOB_TRACKER, 99900)
+        + _ammo_event_record(ALICE_WEAPON, 9)
+        + _clock(BOB_TRACKER, 99900)
+        + _hit_event_record(BOB_TRACKER, hp_after=70, frac_after=0.7, frac_before=1.0)
+    )
+    hits = read_hits(stream, [], strict=True, errors=[])
+    (h,) = hits
+    assert h.shooter == "alice"
+
+
+def test_same_team_exclusion_falls_through_to_opposing_candidate():
+    # Unit-level: the exclusion drops same-team candidates from the pool
+    # rather than short-circuiting, so a hit that also had a real opponent
+    # firing still resolves to that opponent even when a teammate's weapon
+    # was closer in time. Built directly rather than from a synthetic stream
+    # because wiring a second mapped weapon through the identity chain is
+    # order-sensitive and incidental to what this asserts.
+    alice_gun = bytes.fromhex("a11c0001")
+    charlie_gun = bytes.fromhex("c4a20001")
+    bursts = {
+        alice_gun: [[AmmoEvent(ms=99900, mag=9)]],      # distance 0, same team as bob
+        charlie_gun: [[AmmoEvent(ms=99850, mag=9)]],    # distance 50, opposing
+    }
+    weapon_to_shooter = {alice_gun: "alice", charlie_gun: "charlie"}
+    teams = {"alice": 0, "bob": 0, "charlie": 1}
+
+    # Without the team map, the closer (same-team) weapon wins.
+    assert attribute_shooter(99900, "bob", bursts, weapon_to_shooter) == ("alice", None)
+    # With it, alice is dropped and charlie is used instead of unknown.
+    assert attribute_shooter(99900, "bob", bursts, weapon_to_shooter, teams) == ("charlie", None)
+
+
+def test_same_team_only_pool_returns_unknown_not_a_teammate():
+    alice_gun = bytes.fromhex("a11c0001")
+    bursts = {alice_gun: [[AmmoEvent(ms=99900, mag=9)]]}
+    weapon_to_shooter = {alice_gun: "alice"}
+    assert attribute_shooter(
+        99900, "bob", bursts, weapon_to_shooter, {"alice": 0, "bob": 0},
+    ) == (None, SAME_TEAM_ONLY)
+
+
+def test_unknown_team_candidate_is_not_excluded():
+    # A shooter missing from the team map must not be silently treated as a
+    # teammate and dropped; absence of team data is not evidence.
+    alice_gun = bytes.fromhex("a11c0001")
+    bursts = {alice_gun: [[AmmoEvent(ms=99900, mag=9)]]}
+    weapon_to_shooter = {alice_gun: "alice"}
+    assert attribute_shooter(
+        99900, "bob", bursts, weapon_to_shooter, {"bob": 0},
+    ) == ("alice", None)

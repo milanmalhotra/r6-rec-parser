@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+### Hit shooter attribution: exclude the victim's own team (2026-08-24, issue #28)
+
+`PARSER_VERSION` 0.2.15.
+
+Non-fatal hit records could name a shooter who did not fire the shot. Found by
+the project's first accuracy test against a real 10-player matchmaking game:
+a play-by-play was written from parser JSON alone, sealed, and then checked
+event by event against the in-game Match Replay viewer by the recording player
+(match `0c3c0235-...`, Chalet ranked, four of five rounds reviewed).
+
+**The kill path was already sound.** All 30 kills in the reviewed rounds are
+correct on killer, victim, time and headshot flag, and all 19 named kill causes
+are correct. Fatal hits resolve through `attribute_kill_shooter`, which is
+bridge-only and untouched here.
+
+**The non-fatal path was not.** `attribute_shooter` collects every weapon whose
+ammo burst brackets the hit's timestamp and returns whichever fired closest in
+time. The candidate pool is the weapons we managed to identify, not the
+plausible shooters, and `weapon_to_shooter` covers roughly a quarter of
+entities. When the real shooter's weapon is unmapped, a bystander's mapped
+weapon wins by default. In the reviewed match one player was credited with two
+other players' hits while he was shooting rotation holes in a wall, and another
+was credited with hits in *both* directions of a firefight he was not in, while
+shooting a jukebox elsewhere.
+
+Candidates on the victim's own team are now dropped from the pool, in the same
+shape as the existing self-exclusion. A pool that is entirely teammates returns
+`same_team_only` rather than naming one; a pool with a real opponent still
+resolves to that opponent. A shooter absent from the team map keeps its
+candidacy, since unknown is not the same as same-team.
+
+Measured on the reviewed match, against the 37 adjudicated records that carried
+a shooter:
+
+| | Before | After |
+|---|---|---|
+| Confirmed-correct attributions kept | 23 | **23** |
+| Confirmed-wrong attributions | 14 | **6** |
+| Precision on the adjudicated set | 62.2% | **79.3%** |
+| Same-team attributions | 13 | **0** |
+
+Corpus-wide (178 unique rounds, 2082 non-fatal hits) this removes 167 of 1241
+attributions, 13.5%. Both gates are unchanged: invariants passes with no Tier 1
+violations and every Tier 2 metric at its floor, and the parity harness holds at
+raw 95.78% / net 100.0% with 0 `ours-bug`. `shotAttribution` is unmoved at
+50.6%, because `shots.py` resolves an entity it already knows and never goes
+through this path.
+
+**What this does not fix**, recorded so it is not mistaken for solved:
+
+- Three of the nine confirmed misattributions were cross-team and survive.
+- Gadget damage-over-time is still attributed to live shooters (#34). One Gu
+  mine tick moved from a same-team wrong answer to a cross-team wrong answer,
+  which is *less* visible to the same-team check proposed in #35.
+- A blanket "refuse when any unidentified weapon was also firing" guard was
+  measured and **rejected**: it reaches 100% precision but destroys 13 of the 23
+  confirmed-correct records to catch the last three errors, and the
+  bracketing-to-mapped profiles of correct and incorrect records overlap too
+  heavily to separate on a threshold.
+
 ### Ground-truth doctrine: correctness comes from controlled recordings (2026-08-24)
 
 This branch changes what the project treats as ground truth. Correctness now

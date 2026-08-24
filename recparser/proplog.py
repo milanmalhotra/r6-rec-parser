@@ -153,6 +153,11 @@ KILL_BRIDGE_MAX_LAG_MS = 2000
 
 NO_GUNFIRE_CORRELATED = "no_gunfire_correlated"
 NO_KILL_ANCHOR = "no_kill_anchor"
+# Every weapon that could have caused the hit belongs to the victim's own
+# team. Real friendly fire exists, but the candidate pool is the weapons we
+# managed to identify rather than the plausible shooters, so a same-team
+# result is far more often a bystander winning by default (issue #28).
+SAME_TEAM_ONLY = "same_team_only"
 
 
 @dataclass
@@ -481,6 +486,7 @@ def attribute_shooter(
     ms: int | None, victim: str | None,
     bursts_by_entity: dict[bytes, list[list[AmmoEvent]]],
     weapon_to_shooter: dict[bytes, str],
+    team_by_username: dict[str, int] | None = None,
 ) -> tuple[str | None, str | None]:
     if ms is None:
         return None, NO_GUNFIRE_CORRELATED
@@ -517,6 +523,19 @@ def attribute_shooter(
         candidates.append((_closest_event_ms_distance(bursts_by_entity[entity], ms), shooter))
     if not candidates:
         return None, NO_KILL_ANCHOR
+    # Same-team candidates are dropped after the pool is built, so a hit that
+    # had a real opponent firing still resolves to them; only a pool that is
+    # entirely teammates falls through to unknown.
+    if team_by_username:
+        victim_team = team_by_username.get(victim) if victim is not None else None
+        if victim_team is not None:
+            # A shooter absent from the map keeps its candidacy: unknown is
+            # not the same as same-team.
+            opposing = [c for c in candidates
+                        if team_by_username.get(c[1]) != victim_team]
+            if not opposing:
+                return None, SAME_TEAM_ONLY
+            candidates = opposing
     # Stable sort on distance alone: an exact tie between two DIFFERENT
     # shooters resolves by whichever entity came first in
     # bursts_by_entity's scan order, not a deliberate tie-break rule. Known,

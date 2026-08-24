@@ -210,7 +210,10 @@ def parse_round(path: str | Path, strict: bool = True,
                 raise
             errors.append({"listener": name, "offset": h.offset, "error": str(e)})
     try:
-        st.combat.hits = read_hits(stream, st.match_feedback, strict, errors)
+        st.combat.hits = read_hits(
+            stream, st.match_feedback, strict, errors,
+            team_by_username={p.username: p.team_index for p in header.players},
+        )
     except StreamError as e:
         # read_hits raises unconditionally (regardless of `strict`) when
         # ClockTable finds no round-clock entries at all - nothing in this
