@@ -51,8 +51,8 @@ from the eval field set.
   (centimeter-level) and real ranked rounds (10/10 attribution, kill-feed
   death alignment within +/-1 s). r6data's equivalent output is 4-12 m wrong.
   Fleet self-consistency eval (`eval/run_eval_positions.py`, all local
-  matches): attribution 90.21%, death alignment (±1 s) 76.64%, spawn
-  coherence 93.4% (2026-08-24).
+  matches): attribution 90.44%, death alignment (±1 s) 76.64%, spawn
+  coherence 93.26% (2026-08-24).
 
 ## Attribution
 

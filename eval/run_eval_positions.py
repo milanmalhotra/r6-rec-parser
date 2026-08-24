@@ -58,9 +58,17 @@ def eval_round(rd: dict, stats: dict) -> None:
 
 def main() -> int:
     roots = json.loads((REPO / "eval" / "roots.local.json").read_text())["roots"]
-    folders = sorted(
-        {f for root in roots for f in Path(root).glob("Match-*") if f.is_dir()},
-        key=lambda f: f.name)
+    # The same match folder can sit under two roots (a preserved copy
+    # alongside the live game directory). Counting it twice would inflate
+    # every figure this runner reports, so names are deduplicated.
+    seen_names: set[str] = set()
+    folders: list[Path] = []
+    for root in roots:
+        for f in Path(root).glob("Match-*"):
+            if f.is_dir() and f.name not in seen_names:
+                seen_names.add(f.name)
+                folders.append(f)
+    folders.sort(key=lambda f: f.name)
     if not folders:
         print("no match folders found in eval/roots.local.json roots")
         return 1
