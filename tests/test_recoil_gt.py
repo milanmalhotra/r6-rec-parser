@@ -11,6 +11,11 @@ GT_PATH = (Path(__file__).resolve().parents[1]
            / "2026-08-24-oregon-recoil.json")
 
 
+def _lab_at(clock_secs):
+    return LabeledShot(clock_secs=clock_secs, aim="level", target=None,
+                       ads=True, spot="P1", block=1)
+
+
 def test_labeled_shots_picks_only_shot_events():
     gt = load_ground_truth(GT_PATH)
     shots = labeled_shots(gt, "R01")
@@ -47,3 +52,12 @@ def test_align_does_not_reuse_one_file_shot_twice():
     matched, unmatched = align_shots(labeled, [100.5])
     assigned = [m.matched_secs for m in matched if m.matched_secs is not None]
     assert len(assigned) == 1
+
+
+def test_align_does_not_cascade_after_a_missing_shot():
+    labeled = [_lab_at(100), _lab_at(95), _lab_at(90)]
+    matched, unmatched = align_shots(labeled, [95.3, 90.2])
+    assert matched[0].matched_secs is None
+    assert matched[1].matched_secs == 95.3
+    assert matched[2].matched_secs == 90.2
+    assert unmatched == []
