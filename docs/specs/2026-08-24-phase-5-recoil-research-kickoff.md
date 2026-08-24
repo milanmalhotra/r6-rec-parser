@@ -190,16 +190,42 @@ ground truth was aligned against the parser's existing shot output first. Result
   the full PDW9 magazine, and 43 recorded inside the compensated burst against
   ground truth of 7 rounds remaining out of 50.
 
-Two anomalies surfaced by the same pass, both recorded rather than smoothed over,
-and both belonging to `shots.py` rather than to this research:
+One anomaly surfaced by the same pass, recorded rather than smoothed over, and
+belonging to `shots.py` rather than to this research:
 
 1. **R03 carries six shots sharing a single timestamp (1770.734), roughly 2.2 s
    after the compensated burst ended, which ground truth does not account for.**
    Consistent with a decrease-of-N expansion artifact around the reload. Candidate
    defect, needs its own investigation.
-2. **R02's two magazine dumps recorded 24 and 25 shots.** The R4-C magazine holds
-   30, but the R02 notes do not record rounds remaining, so how many were actually
-   fired is unknown and is not assumed here.
+
+A second apparent anomaly turned out to rest on an error in this document rather
+than on anything in the parser, and is recorded here because the correction is
+informative. R02's dumps recorded 24 and 25 shots, which looked like a large
+undercount against an assumed 30-round R4-C magazine. **That capacity was wrong.
+The R4-C holds 25 plus 1 chambered, and the PDW9 holds 50 plus 1.**
+
+Against the true capacities the recorded counts stop looking anomalous. The
+following reconstruction is **inferred, not measured**: the recorded counts and
+the magazine capacities are facts, but the "fired" column assumes each dump
+emptied its magazine, which the notes do not state.
+
+| Round | Magazine state | Fired (inferred) | Recorded (measured) | Missing |
+|---|---|---|---|---|
+| R02 hip-fire | full, 26 | 2 | 1 | 1, the chambered round |
+| R02 uncompensated | 24 left after the hip-fire pair | 24 | 24 | 0, the chambered round was already spent |
+| R02 compensated | reloaded to 26 | 26 | 25 | 1, the chambered round |
+| R03 uncompensated | full, 51 | 51 | 50 | 1, the chambered round |
+| R03 compensated | reloaded to 51, stopped with 7 showing | 44 | 43 | 1, the chambered round |
+
+On that reading R02 totals 1 + 24 + 25 = 50 recorded against 52 fired, exactly two
+chambered rounds for two magazine loads, and the undercount is one round per
+magazine LOAD rather than per magazine dumped, disappearing when a load's
+chambered round was already spent before the dump began.
+
+The reconstruction is a prediction, and the per-shot record found in phase 5
+tests it directly: counting that record's bursts in each dump measures the rounds
+actually fired, with no assumption about emptying. That measurement is part of the
+validation stage.
 
 ### Confirmation corpus
 

@@ -899,4 +899,5 @@ If Lens C also produces nothing, the research outcome is the documented failure 
 
 - Every task from 5 onward can legitimately end in a negative result. A negative result written down with real numbers is a completed task. A negative result dressed up as a partial success is a failed one.
 - Do not widen `align_shots`'s tolerance, lower `min_separation`, or edit the ground-truth file to make a candidate pass. The gate exists because this repo's recurring failure mode is the one-directional gate that blesses whatever is currently broken.
-- The two `shots.py` anomalies (six phantom shots at R03 ms 1770734, and R02's dumps recording 24 and 25) are recorded findings, not this plan's deliverable. If investigating them turns into real work, file an issue rather than expanding this plan.
+- The `shots.py` anomaly of six phantom shots at R03 ms 1770734 is a recorded finding, not this plan's deliverable. If investigating it turns into real work, file an issue rather than expanding this plan.
+- Magazine capacities, corrected after the plan was first written: the **R4-C holds 25 plus 1 chambered** and the **PDW9 holds 50 plus 1**. An earlier draft assumed a 30-round R4-C, which made R02's recorded counts of 24 and 25 look like a large undercount. They are not. Use the true capacities anywhere rounds fired are compared against rounds recorded.
