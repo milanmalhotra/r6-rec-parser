@@ -80,3 +80,68 @@ def check_death_uniqueness(round_d: dict) -> list[tuple[str, str]]:
     return [("kill.duplicate-victim",
              f"{name!r} is the victim of {n} kill-feed events in one round")
             for name, n in sorted(counts.items()) if n > 1]
+
+
+def check_team_consistency(round_d: dict) -> list[tuple[str, str]]:
+    """Exactly one winner, disjoint roles, and winCondition on the winner.
+
+    The last clause is the one that matters: a win condition belonging to the
+    losing team is invisible to every individual decoder and only shows up
+    when teams and conditions are read together.
+    """
+    teams = round_d.get("teams") or []
+    out: list[tuple[str, str]] = []
+
+    if len(teams) != 2:
+        out.append(("team.count", f"{len(teams)} teams, expected 2"))
+
+    winners = [t for t in teams if t.get("won")]
+    if len(winners) != 1:
+        out.append(("team.winner-count",
+                    f"{len(winners)} winning teams, expected exactly 1"))
+
+    roles = [t.get("role") for t in teams if t.get("role")]
+    if len(roles) == 2 and roles[0] == roles[1]:
+        out.append(("team.role-collision", f"both teams are {roles[0]!r}"))
+
+    for t in teams:
+        if t.get("winCondition") and not t.get("won"):
+            out.append(("team.wincondition-on-loser",
+                        f"team {t.get('name')!r} did not win but carries "
+                        f"winCondition={t['winCondition']!r}"))
+
+    return out
+
+
+def check_shot_kill_agreement(round_d: dict) -> list[tuple[str, str]]:
+    """A shot recorded as fatal has a matching kill-feed victim."""
+    victims = {u.get("target") for u in round_d.get("matchFeedback") or []
+               if u.get("type", {}).get("name") == "Kill" and u.get("target")}
+    out: list[tuple[str, str]] = []
+    for s in round_d.get("shots") or []:
+        hit = s.get("hit")
+        if not hit or not hit.get("isKill"):
+            continue
+        victim = hit.get("victim")
+        if victim and victim not in victims:
+            out.append(("shot.kill-without-killfeed",
+                        f"shot at t={s.get('timeSecs')} records {victim!r} "
+                        f"killed, but no Kill event names them"))
+    return out
+
+
+ALL_CHECKS = (
+    check_referential_integrity,
+    check_loadout_uniqueness,
+    check_death_uniqueness,
+    check_team_consistency,
+    check_shot_kill_agreement,
+)
+
+
+def check_round(round_d: dict) -> list[tuple[str, str]]:
+    """Every Tier 1 invariant, concatenated."""
+    out: list[tuple[str, str]] = []
+    for check in ALL_CHECKS:
+        out.extend(check(round_d))
+    return out
