@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
-from metrics import aggregate, round_metrics  # noqa: E402
+from metrics import aggregate, aggregate_counts, round_metrics  # noqa: E402
 
 
 def _round(**over):
@@ -134,3 +134,17 @@ def test_aggregate_sums_counts_not_percentages():
 
 def test_aggregate_reports_zero_denominator_as_zero():
     assert aggregate([{"killsAccounted": (0, 0)}])["killsAccounted"] == 0.0
+
+
+def test_aggregate_counts_returns_the_raw_sums():
+    a = {"killsAccounted": (1, 1)}
+    b = {"killsAccounted": (0, 9)}
+    assert aggregate_counts([a, b])["killsAccounted"] == (1, 10)
+
+
+def test_aggregate_counts_sees_denominator_movement_the_ratio_hides():
+    # 1 of 2 and 2 of 4 are the same 50%; only the raw counts reveal that
+    # half the denominator went missing.
+    before = aggregate_counts([{"killsAccounted": (2, 4)}])
+    after = aggregate_counts([{"killsAccounted": (1, 2)}])
+    assert before["killsAccounted"] != after["killsAccounted"]

@@ -39,9 +39,8 @@ def round_metrics(round_d: dict) -> dict[str, tuple[int, int]]:
     resolved = sum(1 for k in kills if (k.get("cause") or {}).get("name"))
 
     # Alignment reads the last trace timestamp, not the `death` field, and a
-    # victim with no trace is outside the denominator rather than a miss
-    # inside it. Both match run_eval_positions.py, whose published 77.5%
-    # this must not move.
+    # victim with no trace falls outside the denominator rather than counting
+    # as a miss inside it.
     aligned = alignable = 0
     for k in kills:
         victim = by_name.get(k.get("target", ""))
@@ -66,11 +65,20 @@ def round_metrics(round_d: dict) -> dict[str, tuple[int, int]]:
     }
 
 
+def aggregate_counts(per_round: list[dict[str, tuple[int, int]]]
+                     ) -> dict[str, tuple[int, int]]:
+    """Summed (numerator, denominator) per metric, before division.
+
+    Recorded alongside the percentages because a ratio alone hides
+    denominator movement: dropping hard cases out of a denominator raises
+    the percentage while both raw counts fall.
+    """
+    return {name: (sum(r.get(name, (0, 0))[0] for r in per_round),
+                   sum(r.get(name, (0, 0))[1] for r in per_round))
+            for name in METRIC_NAMES}
+
+
 def aggregate(per_round: list[dict[str, tuple[int, int]]]) -> dict[str, float]:
     """Sum counts across rounds, then divide. Never averages percentages."""
-    out: dict[str, float] = {}
-    for name in METRIC_NAMES:
-        num = sum(r.get(name, (0, 0))[0] for r in per_round)
-        den = sum(r.get(name, (0, 0))[1] for r in per_round)
-        out[name] = round(100 * num / den, 2) if den else 0.0
-    return out
+    return {name: round(100 * num / den, 2) if den else 0.0
+            for name, (num, den) in aggregate_counts(per_round).items()}

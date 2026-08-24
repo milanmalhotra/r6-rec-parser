@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO / "eval"))
 
 from invariant_gate import gate_failures  # noqa: E402
 from invariants import check_round  # noqa: E402
-from metrics import aggregate, round_metrics  # noqa: E402
+from metrics import aggregate, aggregate_counts, round_metrics  # noqa: E402
 from recparser.errors import RecParserError  # noqa: E402
 from recparser.match import parse_match  # noqa: E402
 
@@ -124,6 +124,7 @@ def main() -> int:
     pinned_rounds = [r for name, rounds in by_folder.items()
                      if name in pinned_names for r in rounds]
     scored = aggregate(pinned_rounds)
+    scored_counts = aggregate_counts(pinned_rounds)
 
     print("\nTier 1 (all folders):")
     if all_counts:
@@ -141,7 +142,9 @@ def main() -> int:
     reasons = gate_failures(metrics=scored,
                             floors=cfg.get("metrics", {}),
                             violations=dict(all_counts),
-                            known=cfg.get("knownViolations", {}))
+                            known=cfg.get("knownViolations", {}),
+                            pinned_count=len(pinned),
+                            pinned_floor=cfg["pinnedMatches"])
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
     out = REPO / "eval" / "results" / f"invariants-{stamp}.json"
@@ -150,6 +153,8 @@ def main() -> int:
         {"timestamp": stamp,
          "corpus": {"pinned": len(pinned), "rotating": len(rotating)},
          "violations": dict(all_counts), "metrics": scored,
+         "metricCounts": {name: {"numerator": num, "denominator": den}
+                          for name, (num, den) in scored_counts.items()},
          "gate": {"passed": not reasons, "reasons": reasons},
          "violationDetails": all_details[:200]}, indent=2), encoding="utf-8")
     print(f"\nwrote {out}")
