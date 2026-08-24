@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO))
 from recparser.cause_names import CAUSE_ID_TO_NAME  # noqa: E402
 from recparser.errors import RecParserError  # noqa: E402
 from recparser.match import parse_match  # noqa: E402
+from metrics import round_metrics  # noqa: E402
 
 
 def main() -> int:
@@ -65,18 +66,18 @@ def main() -> int:
             continue
         m_kills = m_id = m_named = 0
         for rd in ours["rounds"]:
+            m = round_metrics(rd)
+            extracted, round_kills = m["causeExtraction"]
+            m_kills += round_kills
+            m_id += extracted
+            m_named += m["causeResolution"][0]
+            # Research work-list, not a metric: ids seen but not yet named.
             for ev in (rd.get("matchFeedback") or []):
                 if ev.get("type", {}).get("name") != "Kill":
                     continue
-                m_kills += 1
                 cause = ev.get("cause") or {}
                 cause_id = cause.get("id")
-                if not cause_id:
-                    continue
-                m_id += 1
-                if cause.get("name"):
-                    m_named += 1
-                else:
+                if cause_id and not cause.get("name"):
                     unnamed[cause_id] += 1
         kills += m_kills
         with_id += m_id

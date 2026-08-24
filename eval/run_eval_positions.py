@@ -21,8 +21,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from recparser.match import parse_match  # noqa: E402
+from metrics import DEATH_ALIGN_S, round_metrics  # noqa: E402
 
-DEATH_ALIGN_S = 1.0
 SPAWN_RADIUS_M = 12.0
 
 
@@ -31,18 +31,13 @@ def eval_round(rd: dict, stats: dict) -> None:
     pp = rd.get("positions", {}).get("players", [])
     if not players:
         return
-    stats["roster"] += len(players)
-    stats["attributed"] += len(pp)
-    by_name = {p["username"]: p for p in pp}
-    for ev in rd.get("matchFeedback", []):
-        if ev["type"]["name"] != "Kill":
-            continue
-        victim = by_name.get(ev.get("target", ""))
-        if victim is None or not victim["trace"]:
-            continue
-        stats["kills"] += 1
-        if abs(victim["trace"][-1][0] - ev["timeInSeconds"]) <= DEATH_ALIGN_S:
-            stats["deaths_aligned"] += 1
+    m = round_metrics(rd)
+    attributed, roster = m["positionAttribution"]
+    aligned, alignable = m["deathAlignment"]
+    stats["roster"] += roster
+    stats["attributed"] += attributed
+    stats["kills"] += alignable
+    stats["deaths_aligned"] += aligned
     # spawn coherence: group attributed players by roster spawn label
     spawn_of = {p["username"]: p.get("spawn", "") for p in players}
     groups: dict[str, list] = {}
