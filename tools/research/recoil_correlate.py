@@ -22,6 +22,9 @@ class AxisReport:
     separation: float
     ordered: bool
     passes: bool
+    n_up: int
+    n_down: int
+    n_level: int
 
 
 def _mean(vals: list[float]) -> float:
@@ -37,8 +40,10 @@ def vertical_report(samples: list[tuple[LabeledShot, float]],
     spread = (max(level) - min(level)) if len(level) > 1 else 0.0
     sep = abs(up_m - down_m)
     ordered = bool(up and down) and up_m > down_m
-    passes = ordered and sep >= min_separation and sep > spread
-    return AxisReport(up_m, down_m, lvl_m, spread, sep, ordered, passes)
+    passes = (ordered and sep >= min_separation and sep > spread
+              and len(level) >= 2)
+    return AxisReport(up_m, down_m, lvl_m, spread, sep, ordered, passes,
+                      len(up), len(down), len(level))
 
 
 def yaw_agreement(samples: list[tuple[LabeledShot, float]],

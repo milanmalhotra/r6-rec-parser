@@ -41,6 +41,24 @@ def test_vertical_report_fails_when_ordering_is_inverted():
     assert r.passes is False
 
 
+def test_vertical_report_fails_when_level_noise_exceeds_separation():
+    samples = [(_lab("up-clamp", 100), 0.30), (_lab("down-clamp", 90), -0.30),
+               (_lab("level", 80, 1), 0.60), (_lab("level", 70, 2), -0.60)]
+    r = vertical_report(samples)
+    assert r.ordered is True
+    assert r.separation >= 0.5
+    assert r.level_spread > r.separation
+    assert r.passes is False
+
+
+def test_vertical_report_fails_with_too_few_level_samples():
+    samples = [(_lab("up-clamp", 100), 0.95), (_lab("down-clamp", 90), -0.95),
+               (_lab("level", 80, 1), 0.0)]
+    r = vertical_report(samples)
+    assert r.n_level == 1
+    assert r.passes is False
+
+
 def test_yaw_agreement_counts_only_level_shots():
     samples = [(_lab("level", 100, 1), 10.0), (_lab("level", 90, 2), 100.0),
                (_lab("up-clamp", 80), 999.0)]
