@@ -73,6 +73,15 @@ def test_missing_floor_for_a_reported_metric_fails():
     assert "no floor" in reasons[0].lower()
 
 
+def test_floor_without_a_reported_metric_fails():
+    # The mirror of the missing-floor check: a floor whose metric stopped
+    # being reported would otherwise pass silently forever.
+    reasons = gate_failures(metrics={}, floors={"killsAccounted": 91.8},
+                            violations={}, known={})
+    assert len(reasons) == 1
+    assert "killsAccounted" in reasons[0]
+
+
 def test_all_problems_are_reported_together():
     reasons = gate_failures(metrics={"killsAccounted": 70.0},
                             floors={"killsAccounted": 91.8},

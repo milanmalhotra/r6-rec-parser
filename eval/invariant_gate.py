@@ -29,6 +29,11 @@ def gate_failures(metrics: dict[str, float], floors: dict[str, float],
                 f"metric {name} is {metrics[name]}, below its recorded floor "
                 f"{floors[name]}")
 
+    for name in sorted(set(floors) - set(metrics)):
+        reasons.append(
+            f"floor {name} has no reported metric; a floor whose metric is "
+            f"never reported gates nothing, so retire it deliberately")
+
     for name in sorted(set(violations) | set(known)):
         found, expected = violations.get(name, 0), known.get(name, 0)
         if found == expected:
