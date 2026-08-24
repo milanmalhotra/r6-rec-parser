@@ -11,6 +11,8 @@ defects this project actually shipped were visible only when two modules
 were read together.
 """
 
+from collections import Counter
+
 
 def _roster(round_d: dict) -> set[str]:
     return {p["username"] for p in round_d.get("players", []) if p.get("username")}
@@ -54,3 +56,27 @@ def check_referential_integrity(round_d: dict) -> list[tuple[str, str]]:
               f"positions username={pp.get('username')!r}")
 
     return out
+
+
+def check_loadout_uniqueness(round_d: dict) -> list[tuple[str, str]]:
+    """A player carries one loadout per round."""
+    counts = Counter(lo.get("username") for lo in round_d.get("loadouts") or []
+                     if lo.get("username"))
+    return [("loadout.duplicate", f"{name!r} has {n} loadouts in one round")
+            for name, n in sorted(counts.items()) if n > 1]
+
+
+def check_death_uniqueness(round_d: dict) -> list[tuple[str, str]]:
+    """A player dies at most once per round.
+
+    Sourced from the kill feed, not hits: a DBNO down is a hit with hpAfter 0
+    and never a Kill event, so reading hits would flag every down, revive,
+    die sequence. A Kill with no resolved target is a coverage gap, not a
+    structural violation, and is skipped.
+    """
+    counts = Counter(
+        u.get("target") for u in round_d.get("matchFeedback") or []
+        if u.get("type", {}).get("name") == "Kill" and u.get("target"))
+    return [("kill.duplicate-victim",
+             f"{name!r} is the victim of {n} kill-feed events in one round")
+            for name, n in sorted(counts.items()) if n > 1]
