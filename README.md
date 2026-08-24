@@ -17,15 +17,22 @@ python -m recparser <Match-* folder or .rec file> -o out.json
 ```
 
 Pass `--lenient` to record per-record errors instead of failing on the first
-malformed record. Output is versioned JSON (`parserVersion` `0.2.8`).
+malformed record. Output is versioned JSON (`parserVersion` `0.2.14`).
 
 ## Accuracy
 
-Differentially evaluated against a patched
+The primary correctness gate is the invariants eval
+(`eval/run_eval_invariants.py`): five structural invariants gated at zero
+violations across every local replay, plus per-metric coverage floors seeded
+from measured baselines over a pinned corpus. Correctness itself is established
+by controlled recordings with the facts written down before parsing.
+
+Port parity is tracked separately against a patched
 [r6-dissect](https://github.com/redraskal/r6-dissect) build (pinned commit
 `e6c2ca8`): **raw 95.78% field parity (2954/3084), net 100.0%** across the 14
 reference matches that still have local replays (header, teams,
-players/operators, win conditions, and Kill/Death kill-feed fields). The 130 raw
+players/operators, win conditions, and Kill/Death kill-feed fields). This
+measures agreement with the ported subset, not correctness. The 130 raw
 mismatches are classified divergences where this parser is deliberately the
 correct side (reference map-name placeholders, the `atk_op_swap` operator fix,
 and the defuser attribution and win-condition placement fixes); net excludes
@@ -44,11 +51,11 @@ from the eval field set.
   (centimeter-level) and real ranked rounds (10/10 attribution, kill-feed
   death alignment within +/-1 s). r6data's equivalent output is 4-12 m wrong.
   Fleet self-consistency eval (`eval/run_eval_positions.py`, all local
-  matches): attribution 84.39%, death alignment (±1 s) 78.12%, spawn
-  coherence 93.1% (2026-07-20).
+  matches): attribution 90.21%, death alignment (±1 s) 76.64%, spawn
+  coherence 93.4% (2026-08-24).
 
 ## Attribution
 
 The container format and known event signatures were ported from
 [r6-dissect](https://github.com/redraskal/r6-dissect) (MIT, © redraskal),
-which this project uses as its ground-truth reference implementation.
+which serves as the format documentation for the ported parts.
