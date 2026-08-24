@@ -195,20 +195,25 @@ def test_read_loadout_spawn_gid_zero_not_treated_as_real_value():
     assert lo.operator_gadget_gid is None
 
 
-def test_read_loadout_spawn_stops_at_next_player_block():
-    # a second MeleeWeapon record ends the scan - a SecondaryWeapon slot
-    # placed after it must NOT be picked up.
+def test_read_loadout_spawn_does_not_treat_second_melee_slot_as_a_boundary():
+    # A second MeleeWeapon slot used to end the scan, on the assumption that
+    # it began the next player's block. Falsified 2026-08-23: slot order
+    # varies, and in two of the four corpus orders the melee slot is not
+    # first, so a melee tag says nothing about where a block starts. Every
+    # signature-bounded span holds exactly one melee tag, so a second one is
+    # not a boundary - only the next spawn signature is. Slots after it and
+    # before that signature still belong to this block.
     block = (_own_melee()
              + _slot(0x62BFAA4817, PRIMARY_AUX)
-             + _slot(0x1111111111, MELEE_AUX)  # next player's block starts here
-             + _slot(0x2222222222, SECONDARY_AUX))  # must be ignored
-    data = _spawn_record(494, block)
+             + _slot(0x1111111111, MELEE_AUX)
+             + _slot(0x62BFAA58FF, SECONDARY_AUX))
+    data = _spawn_record(494, block) + _next_spawn() + _TAIL
     st = RoundState(header=Header())
     st.combat = CombatState()
     read_loadout_spawn(ByteReader(data, 16), st)
     (lo,) = st.combat.loadouts
     assert lo.primary_weapon == "FMG-9"
-    assert lo.secondary_weapon is None
+    assert lo.secondary_weapon == "Glaive-12"
 
 
 def test_read_loadout_spawn_unresolved_gameid_is_none_not_guessed():
@@ -332,3 +337,68 @@ def test_read_loadout_spawn_never_captures_melee_off_zero():
     assert lo.operator_gadget is None
     assert lo.secondary_gadget is None
     assert lo.has_reinforcement is False
+
+
+def _next_spawn() -> bytes:
+    # Real streams always place another spawn signature immediately after a
+    # loadout block; that signature, not a second MeleeWeapon slot, is what
+    # bounds the block (verified corpus-wide: every one of 1524 spawn-bounded
+    # spans holds exactly one of each of the six slot tags).
+    return b"\x00" * 8 + (0).to_bytes(4, "little") + SPAWN_ARCHETYPE
+
+
+_TAIL = b"\x00" * 700  # keeps a bounded scan from running off the end of synthetic data
+
+
+def test_read_loadout_spawn_reads_block_with_melee_slot_last():
+    # Custom games (matchType 4) emit the slots in a different order, with
+    # this player's own MeleeWeapon slot LAST rather than first. Anchoring on
+    # the melee tag and scanning forward found nothing but padding, so every
+    # field came back None and the round had no loadouts at all.
+    block = (_slot(0x62BFAA58FF, SECONDARY_AUX)
+             + _slot(0x37802D170A, OPERATOR_GADGET_AUX)
+             + _slot(1, REINFORCEMENT_AUX)
+             + _slot(0x62BFAA4817, PRIMARY_AUX)
+             + _slot(0x37802D170C, SECONDARY_GADGET_AUX)
+             + _own_melee())
+    data = _spawn_record(494, block, padding=93) + _next_spawn() + _TAIL
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert (lo.primary_weapon, lo.secondary_weapon) == ("FMG-9", "Glaive-12")
+    assert lo.operator_gadget_gid == 0x37802D170A
+    assert lo.has_reinforcement is True
+
+
+def test_read_loadout_spawn_reads_block_with_melee_slot_in_middle():
+    # A third corpus order puts the melee slot third. Scanning forward from
+    # it silently dropped the two slots sitting before it rather than failing.
+    block = (_slot(0x62BFAA58FF, SECONDARY_AUX)
+             + _slot(0x37802D170C, SECONDARY_GADGET_AUX)
+             + _own_melee()
+             + _slot(0x62BFAA4817, PRIMARY_AUX)
+             + _slot(0x37802D170A, OPERATOR_GADGET_AUX)
+             + _slot(1, REINFORCEMENT_AUX))
+    data = _spawn_record(494, block) + _next_spawn() + _TAIL
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.secondary_weapon == "Glaive-12"
+    assert lo.secondary_gadget is not None
+
+
+def test_read_loadout_spawn_stops_at_next_spawn_signature():
+    # The block ends at the next spawn signature. A slot belonging to the
+    # following player's block must not be picked up.
+    block = _own_melee() + _slot(0x62BFAA4817, PRIMARY_AUX)
+    data = (_spawn_record(494, block) + _next_spawn()
+            + _slot(0x62BFAA58FF, SECONDARY_AUX)  # next player's - must be ignored
+            + _TAIL)
+    st = RoundState(header=Header())
+    st.combat = CombatState()
+    read_loadout_spawn(ByteReader(data, 16), st)
+    (lo,) = st.combat.loadouts
+    assert lo.primary_weapon == "FMG-9"
+    assert lo.secondary_weapon is None

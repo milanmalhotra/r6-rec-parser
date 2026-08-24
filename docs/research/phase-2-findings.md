@@ -1854,3 +1854,46 @@ issue #8. Reused the hits milestone's kill-anchored weapon→shooter map
 directly rather than re-deriving attribution, which is why this shipped as
 almost pure reuse instead of new research. This closes the last open item
 of the phase-2 roadmap row.
+
+## Session 14 (2026-08-23) — loadout slot order varies; the block is bounded by signatures
+
+Issue #32 reported that custom-game matches (`matchType` 4) yield no loadouts
+at all. The block itself was never missing: counting `MeleeWeapon` aux tags
+gives exactly one per player in custom games and in matchmaking alike.
+
+**The slot order inside a loadout block is not fixed.** Measured over the
+whole local corpus (203 `.rec` files, 1524 blocks), four orders occur:
+
+| Order | Blocks | Melee slot position |
+|---|---|---|
+| `MEL OPG REI SEG SEC PRI` | 738 | first |
+| `MEL REI SEC PRI SEG OPG` | 707 | first |
+| `SEC OPG REI PRI SEG MEL` | 68 | last (custom games) |
+| `SEC SEG MEL PRI OPG REI` | 11 | third |
+
+The decoder anchored on the block's own `MeleeWeapon` slot and scanned
+forward, which is correct only for the two melee-first orders. With the melee
+slot last it read padding and every field resolved to `None`; with the melee
+slot third it silently dropped the two slots sitting before it.
+
+**The invariant that replaces the anchor:** a loadout block is exactly the
+span between two consecutive spawn signatures (`617385fe`). Every one of the
+corpus's 1524 signature-bounded spans that contains any slot tag contains
+**exactly one of each of the six** — never a partial set, never a doubled
+one. So the six slots can be collected in any order within that span, and no
+assumption about their arrangement is needed. A second `MeleeWeapon` slot is
+consequently not a block boundary.
+
+Supporting geometry, all relative to the signature's first byte:
+
+- First slot tag sits at +101, +105, +117, +121, +133 or +137.
+- Last slot tag sits at most +437 (the melee-last order; +341 is typical).
+- The next signature sits at +506 in 915 spans and +520 in 303 more, which is
+  why the search cap is 640 rather than something tighter.
+
+The +437 figure is what earlier diagnosis recorded as "custom-game blocks sit
+437 bytes from the spawn signature versus 117 in matchmaking". That
+measurement is correct but describes a consequence: the melee tag moved to
+the end of the block, so the distance to it grew. Simply widening the search
+window was measured to locate the blocks and still decode every field as
+`None`, because the fields lie *before* the anchor, not after it.
