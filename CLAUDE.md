@@ -95,6 +95,31 @@ feature. Keep `CHANGELOG.md` as the source of truth for what's shipped.
   name tables in `recparser/weapon_names.py` and `recparser/gadget_names.py`,
   never as ground truth about match events.
 
+## Decodability: everything client-side is in the file
+
+By the end of this project we should be able to decode everything accurately.
+Siege itself consumes the `.rec` to re-render an entire match in its own engine
+(every player, position, animation, weapon and shot), so all client-side data is
+provably present in the file. Only server-side data is genuinely out of reach.
+
+**"Not recoverable from this format" is not a valid conclusion about client-side
+data.** The honest phrasing is "not yet decoded". A measured ceiling bounds the
+current approach, not the format.
+
+This matters because the repo's recurring failure is the one-directional gate:
+blessing whatever is currently broken so it stops being visible. Declaring
+something unrecoverable is the same failure in a different costume. It turns an
+unsolved decode problem into a permanent product limitation and stops anyone
+looking again. When a measurement produces a ceiling, record the ceiling and the
+approach it bounds, and keep the question open. Do not tell a downstream consumer
+to permanently drop a feature because of a decode gap.
+
+Known instance to revisit: issue #28 records that per-player bullet accuracy
+"should be treated as not recoverable from this format", on a measured ceiling
+plus nine ruled-out avenues for the weapon-entity-to-player ownership link. The
+game renders each player holding and firing their own weapon, so that link exists
+in the file. Nine ruled-out avenues means it has not been found.
+
 ## Attribution
 
 r6-dissect (redraskal, MIT) is the format documentation for the known parts —
