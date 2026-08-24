@@ -60,17 +60,23 @@ def test_dbno_down_then_revive_then_death_is_clean():
 
 
 def test_non_kill_feedback_entries_are_ignored():
+    # Both entries carry the same target: were the type filter to break,
+    # they would collide and emit a violation.
     r = _round(matchFeedback=[
         {"type": {"name": "DefuserPlantComplete", "id": 3},
-         "username": "Alice", "timeInSeconds": 60.0},
+         "username": "Alice", "target": "Bob", "timeInSeconds": 60.0},
         {"type": {"name": "PlayerLeave", "id": 9},
-         "username": "Bob", "timeInSeconds": 61.0}])
+         "username": "Alice", "target": "Bob", "timeInSeconds": 61.0}])
     assert check_death_uniqueness(r) == []
 
 
 def test_kill_without_a_target_is_ignored():
     # `target` is omitted when unresolved; that is a coverage gap, not a
-    # structural violation.
-    r = _round(matchFeedback=[{"type": {"name": "Kill", "id": 0},
-                               "username": "Alice", "timeInSeconds": 5.0}])
+    # structural violation. Two of them: were the missing targets counted
+    # instead of skipped, they would collide and emit a violation.
+    r = _round(matchFeedback=[
+        {"type": {"name": "Kill", "id": 0},
+         "username": "Alice", "timeInSeconds": 5.0},
+        {"type": {"name": "Kill", "id": 0},
+         "username": "Alice", "timeInSeconds": 9.0}])
     assert check_death_uniqueness(r) == []
