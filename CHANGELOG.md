@@ -63,19 +63,19 @@ match carrying a nameless roster player let a targetless kill resolve to
 `by_name[""]`, pseudo-matching the nameless trace and counting a meaningless
 pairing as an aligned death. On the runner's current corpus that fix moved
 attribution from 90.18% to 90.21% and death alignment from 76.66% to 76.64%.
-The README now reads attribution 90.21%, death alignment 76.64%, spawn
-coherence 93.4% (2026-08-24). Death alignment goes down because the old number
-counted meaningless pairings as aligned; that is an improvement in measurement
-accuracy, not a parser regression.
+Death alignment goes down because the old number counted meaningless pairings
+as aligned; that is an improvement in measurement accuracy, not a parser
+regression.
 
 A second measurement correction in the same runner:
 `eval/run_eval_positions.py` deduplicated its folder set by path rather than
 by name, so the 8 match names that sit under two roots (an archived copy
 alongside the live game directory) were scored twice, double-weighting those
 matches in every figure. Every other corpus runner already deduplicates by
-name; this one now does too. On the deduplicated corpus the figures are
-attribution 90.44% (from 90.21%), death alignment 76.64% (unchanged), and
-spawn coherence 93.26% (from 93.4%). This is a measurement-accuracy
+name; this one now does too. The README carries the figures from the
+deduplicated corpus: attribution 90.44% (up from the double-counted 90.21%),
+death alignment 76.64% (unchanged), and spawn coherence 93.26% (down from the
+double-counted 93.4%), dated 2026-08-24. This too is a measurement-accuracy
 correction, not a parser change.
 
 `PARSER_VERSION` is unchanged at 0.2.14: no parser output changed anywhere on
