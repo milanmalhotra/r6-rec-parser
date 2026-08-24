@@ -61,3 +61,11 @@ def test_align_does_not_cascade_after_a_missing_shot():
     assert matched[1].matched_secs == 95.3
     assert matched[2].matched_secs == 90.2
     assert unmatched == []
+
+
+def test_align_gives_a_contested_shot_to_the_closer_label():
+    labeled = [_lab_at(100), _lab_at(96)]
+    matched, unmatched = align_shots(labeled, [97.2])
+    assert matched[0].matched_secs is None
+    assert matched[1].matched_secs == 97.2
+    assert unmatched == []
