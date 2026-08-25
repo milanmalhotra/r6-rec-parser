@@ -27,9 +27,9 @@ handle with no shooter. The remaining limit is pawn to player naming (issue
 
 **Gates.** Invariants: Tier 1 clean including three new attribution-method
 checks (`ray.bad-attribution`, `ray.bad-unknown-reason`,
-`ray.handle-without-shooter`); `rayAttribution` re-seeded upward to 89.13%, new
-`rayHandleShare` 88.71% (share of attributed rays resolved by the link, not
-geometry). Parity harness unchanged at net 100.0%.
+`ray.handle-without-shooter`); `rayAttribution` re-seeded upward from 77.63% to
+89.13%, new `rayHandleShare` 88.71% (share of attributed rays resolved by the
+link, not geometry). pinnedMatches 22. Parity harness unchanged at net 100.0%.
 
 ### shotRays: one aim ray per bullet (2026-08-25, issue #39)
 
