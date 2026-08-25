@@ -184,8 +184,10 @@ chambered round, and it expands reloads.
 2. `parse_items(stream, record, errors, census)`: the item grammar above. Returns
    the ray entries. An unknown kind or a remainder after the counted items stops
    that record, files a census entry keyed by kind byte, and keeps the entries
-   parsed so far. Strict mode raises only on structural impossibilities (an item
-   overrunning the payload), with the byte offset.
+   parsed so far. An item overrunning the payload is the one structural
+   impossibility: a `StreamError` with the byte offset in strict mode, and a
+   per-record `_errors` entry plus an `overrunRecords` census count in lenient
+   mode.
 3. `group_bullets(entries_by_handle, bridge)`: consecutive identical direction per
    handle collapses to one `Bullet` (handle, ms, origin, direction, range, sample
    count). Zero-direction samples are not bullets; they are skipped without
@@ -205,10 +207,11 @@ lenient-degrade shape as the positions call applies: a `StreamError` becomes an
 `serialize.py` adds `_ray_to_dict` and `d["shotRays"]`. `RoundState` gains
 `rays: list[ShotRay]`.
 
-`scan.py`'s census gains the ray entries: tagged record count, ray item count,
-bullet count, unknown item kinds, remainder count, zero-direction item count
-(`zeroDirectionItems`), the exact max +32 value with its count, and the +106
-value per handle.
+The census gains the ray entries, attached in `round.py` under
+`_census.shotRays`: tagged record count, ray item count, bullet count, unknown
+item kinds, remainder count, overrun count (`overrunRecords`), zero-direction
+item count (`zeroDirectionItems`), the exact max +32 value with its bullet
+count, and the +106 value per handle.
 
 **`PARSER_VERSION` becomes 0.3.0.** A new top-level round key is a minor bump.
 

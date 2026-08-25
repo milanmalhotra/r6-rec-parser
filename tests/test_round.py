@@ -389,6 +389,8 @@ def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_stric
             "error": "no round-clock entries found in stream (offset=0)",
         },
     ]
+    # the lenient rays failure still leaves the full census key set in place
+    assert d["_census"]["shotRays"]["bullets"] == 0
 
     with pytest.raises(StreamError):
         parse_round(path, strict=True)

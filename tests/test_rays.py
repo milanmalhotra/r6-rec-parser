@@ -51,7 +51,7 @@ def _stream_for(payload: bytes, handle=H1) -> tuple[bytes, MovementRecord]:
 def test_idle_record_yields_no_entries_and_counts():
     stream, rec = _stream_for(_ray_payload([EMPTY] * 5 + [TAIL_ITEM]))
     census = RayCensus()
-    assert parse_ray_items(stream, rec, 500, census, strict=True) == []
+    assert parse_ray_items(stream, rec, 500, census, strict=True, errors=[]) == []
     assert census.tagged_records == 1
     assert census.ray_items == 0
     assert census.remainder_records == 0
@@ -63,7 +63,7 @@ def test_ray_item_decodes_fields_and_offset():
                             EMPTY, TAIL_ITEM])
     stream, rec = _stream_for(payload)
     census = RayCensus()
-    [e] = parse_ray_items(stream, rec, 700, census, strict=True)
+    [e] = parse_ray_items(stream, rec, 700, census, strict=True, errors=[])
     assert e.handle == H1 and e.frame == 700
     assert e.origin == (1.5, -2.5, 3.25)
     assert e.direction == (0.0, 0.0, 1.0)
@@ -79,7 +79,7 @@ def test_kind_02_is_sized_by_its_third_byte():
     payload = _ray_payload([quad, b"\x02\x04\x00", _ray_item(), TAIL_ITEM])
     stream, rec = _stream_for(payload)
     census = RayCensus()
-    assert len(parse_ray_items(stream, rec, 1, census, strict=True)) == 1
+    assert len(parse_ray_items(stream, rec, 1, census, strict=True, errors=[])) == 1
     assert census.remainder_records == 0
 
 
@@ -87,7 +87,7 @@ def test_kind_0a_is_twelve_bytes():
     item = b"\x0a\x05\x00" + b"\x00" * 4 + struct.pack("<ff", -82.2, 0.047)
     payload = _ray_payload([item, _ray_item(), TAIL_ITEM])
     stream, rec = _stream_for(payload)
-    assert len(parse_ray_items(stream, rec, 1, RayCensus(), strict=True)) == 1
+    assert len(parse_ray_items(stream, rec, 1, RayCensus(), strict=True, errors=[])) == 1
 
 
 def test_remainder_after_counted_items_is_census_not_error():
@@ -95,7 +95,7 @@ def test_remainder_after_counted_items_is_census_not_error():
     payload = _ray_payload([item], count=1) + struct.pack("<f", 1.0) + b"\x00" * 4
     stream, rec = _stream_for(payload)
     census = RayCensus()
-    assert parse_ray_items(stream, rec, 1, census, strict=True) == []
+    assert parse_ray_items(stream, rec, 1, census, strict=True, errors=[]) == []
     assert census.remainder_records == 1
 
 
@@ -103,7 +103,7 @@ def test_unknown_kind_stops_record_keeps_earlier_rays_and_is_census():
     payload = _ray_payload([_ray_item(), b"\x77\x00\x00", _ray_item()])
     stream, rec = _stream_for(payload)
     census = RayCensus()
-    entries = parse_ray_items(stream, rec, 1, census, strict=True)
+    entries = parse_ray_items(stream, rec, 1, census, strict=True, errors=[])
     assert len(entries) == 1
     assert census.unknown_item_kinds == {"0x77": 1}
     assert census.remainder_records == 0
@@ -115,17 +115,24 @@ def test_item_overrunning_payload_raises_in_strict_with_offset():
     payload = _ray_payload([EMPTY, truncated_ray], count=2)
     stream, rec = _stream_for(payload)
     with pytest.raises(StreamError) as ei:
-        parse_ray_items(stream, rec, 1, RayCensus(), strict=True)
-    assert ei.value.offset is not None
+        parse_ray_items(stream, rec, 1, RayCensus(), strict=True, errors=[])
+    overrun_at = rec.payload_start + ITEMS_AT + 1 + len(EMPTY)
+    assert ei.value.offset == overrun_at
     census = RayCensus()
-    assert parse_ray_items(stream, rec, 1, census, strict=False) == []
-    assert census.remainder_records == 1
+    errors: list[dict] = []
+    assert parse_ray_items(stream, rec, 1, census, strict=False, errors=errors) == []
+    [err] = errors
+    assert err["listener"] == "rays" and err["offset"] == overrun_at
+    assert "overruns" in err["error"]
+    assert census.overrun_records == 1
+    assert census.remainder_records == 0
+    assert census.to_dict()["overrunRecords"] == 1
 
 
 def test_short_payload_is_a_remainder_record_not_an_error():
     stream, rec = _stream_for(RAY_TAG + b"\x00" * 20)
     census = RayCensus()
-    assert parse_ray_items(stream, rec, 1, census, strict=True) == []
+    assert parse_ray_items(stream, rec, 1, census, strict=True, errors=[]) == []
     assert census.tagged_records == 1
     assert census.remainder_records == 1
     assert census.weapon_ids == {}
@@ -141,7 +148,7 @@ def test_extract_ray_entries_selects_only_tagged_records_in_order():
     groups = walk_movement(stream, 0, len(movement), True, [])
     assert [g.frame for g in groups] == [100, 105]
     census = RayCensus()
-    entries = extract_ray_entries(stream, groups, census, strict=True)
+    entries = extract_ray_entries(stream, groups, census, strict=True, errors=[])
     assert [(e.handle, e.frame) for e in entries] == [(H1, 100), (H2, 105)]
     assert census.tagged_records == 2
 
@@ -328,6 +335,19 @@ def test_range_within_output_precision_of_the_cap_is_none():
     # comparing below it.
     assert range_or_none(149.99996948242188) is None
     assert range_or_none(149.99) == 149.99
+
+
+def test_max_range_counts_bullets_not_samples():
+    a, b = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
+    entries = [_entry(H1, 100, 10, a, rng=40.0), _entry(H1, 100, 60, a, rng=40.0),
+               _entry(H1, 101, 110, a, rng=40.0),
+               _entry(H1, 102, 200, b, rng=40.0), _entry(H1, 102, 250, b, rng=40.0),
+               _entry(H2, 102, 300, a, rng=12.0)]
+    census = RayCensus()
+    bullets = group_bullets(entries, BRIDGE, census)
+    assert [x.samples for x in bullets] == [3, 2, 1]
+    assert census.max_range == 40.0
+    assert census.max_range_count == 2
 
 
 def test_zero_direction_sample_is_dropped_and_counted():

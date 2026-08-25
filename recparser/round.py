@@ -16,7 +16,7 @@ from .operator_gadget_ids import (
     SOLID_SNAKE_PLACEHOLDER_ID, STRIKER_ID,
 )
 from .positions import read_positions
-from .rays import read_rays
+from .rays import RayCensus, read_rays
 from .shots import read_shots
 from .scan import census, scan
 from .serialize import round_to_dict
@@ -248,7 +248,7 @@ def parse_round(path: str | Path, strict: bool = True,
             raise
         errors.append({"listener": "positions", "offset": None, "error": str(e)})
         st.positions = []
-    ray_census: dict = {}
+    ray_census = RayCensus().to_dict()
     try:
         st.rays, rc = read_rays(stream, st.positions, st.combat.shots, strict, errors)
         ray_census = rc.to_dict()

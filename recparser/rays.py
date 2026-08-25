@@ -46,6 +46,7 @@ class RayCensus:
     ray_items: int = 0
     bullets: int = 0
     remainder_records: int = 0
+    overrun_records: int = 0
     zero_direction_items: int = 0
     unknown_item_kinds: dict = field(default_factory=dict)
     max_range: float | None = None
@@ -61,6 +62,7 @@ class RayCensus:
     def to_dict(self) -> dict:
         return {"taggedRecords": self.tagged_records, "rayItems": self.ray_items,
                 "bullets": self.bullets, "remainderRecords": self.remainder_records,
+                "overrunRecords": self.overrun_records,
                 "zeroDirectionItems": self.zero_direction_items,
                 "unknownItemKinds": dict(self.unknown_item_kinds),
                 "maxRange": self.max_range, "maxRangeCount": self.max_range_count,
@@ -75,10 +77,12 @@ def _item_size(p: bytes, i: int) -> int | None:
 
 
 def parse_ray_items(stream: bytes, record: MovementRecord, frame: int,
-                    census: RayCensus, strict: bool) -> list[RayEntry]:
+                    census: RayCensus, strict: bool,
+                    errors: list[dict]) -> list[RayEntry]:
     """Ray entries of one tagged record. Unknown kinds and a remainder after
     the counted items stop the record and are counted, never raised; only an
-    item that overruns the payload is a structural error."""
+    item that overruns the payload is a structural error (raised in strict
+    mode, an errors entry plus overrun_records in lenient mode)."""
     p = stream[record.payload_start:record.payload_start + record.length]
     census.tagged_records += 1
     out: list[RayEntry] = []
@@ -102,7 +106,9 @@ def parse_ray_items(stream: bytes, record: MovementRecord, frame: int,
                               offset=record.payload_start + i)
             if strict:
                 raise err
-            census.remainder_records += 1
+            errors.append({"listener": "rays", "offset": record.payload_start + i,
+                           "error": str(err)})
+            census.overrun_records += 1
             return out
         if p[i] == RAY_KIND:
             ox, oy, oz, _one, dx, dy, dz, _zero, rng = struct.unpack_from(
@@ -112,7 +118,6 @@ def parse_ray_items(stream: bytes, record: MovementRecord, frame: int,
                                 origin=(ox, oy, oz), direction=(dx, dy, dz),
                                 direction_bytes=p[body + 16:body + 28], range=rng))
             census.ray_items += 1
-            census.note_range(rng)
         i = body + size
         got += 1
     if got < count or i != len(p):
@@ -121,12 +126,13 @@ def parse_ray_items(stream: bytes, record: MovementRecord, frame: int,
 
 
 def extract_ray_entries(stream: bytes, groups: list[TickGroup],
-                        census: RayCensus, strict: bool) -> list[RayEntry]:
+                        census: RayCensus, strict: bool,
+                        errors: list[dict]) -> list[RayEntry]:
     out: list[RayEntry] = []
     for g in groups:
         for r in g.records:
             if stream[r.payload_start:r.payload_start + 8] == RAY_TAG:
-                out.extend(parse_ray_items(stream, r, g.frame, census, strict))
+                out.extend(parse_ray_items(stream, r, g.frame, census, strict, errors))
     return out
 
 
@@ -147,7 +153,7 @@ def group_bullets(entries: list[RayEntry], bridge, census: RayCensus) -> list[Bu
     last_by_handle: dict[bytes, Bullet] = {}
     last_dir: dict[bytes, bytes] = {}
     for e in entries:
-        # A zero direction is a weapon with no bullet in flight, not a shot.
+        # Zero-direction samples appear between bullets; counted, never grouped.
         if e.direction == (0.0, 0.0, 0.0):
             census.zero_direction_items += 1
             continue
@@ -157,6 +163,7 @@ def group_bullets(entries: list[RayEntry], bridge, census: RayCensus) -> list[Bu
         b = Bullet(handle=e.handle, ms=bridge.ms_at_frame(e.frame), origin=e.origin,
                    direction=e.direction, range=e.range, samples=1)
         out.append(b)
+        census.note_range(b.range)
         last_by_handle[e.handle] = b
         last_dir[e.handle] = e.direction_bytes
     census.bullets = len(out)
@@ -259,12 +266,13 @@ def link_shots(rays: list[ShotRay], shots) -> None:
 def read_rays(stream: bytes, positions, shots, strict: bool,
               errors: list[dict]) -> tuple[list[ShotRay], RayCensus]:
     """Decode shotRays for one round. Same hard failures as read_positions
-    (no clock, no bridge table); the walk is cheap enough to repeat here."""
+    (no clock, no bridge table). Walks the movement section again; the walk
+    takes about 0.2 s on the 47 MB ranked stream."""
     clock = ClockTable(stream)
     bridge = build_bridge(stream, clock)
     groups = walk_movement(stream, 0, clock.region_start, strict, errors)
     census = RayCensus()
-    entries = extract_ray_entries(stream, groups, census, strict)
+    entries = extract_ray_entries(stream, groups, census, strict, errors)
     bullets = group_bullets(entries, bridge, census)
     rays: list[ShotRay] = []
     for b in bullets:
