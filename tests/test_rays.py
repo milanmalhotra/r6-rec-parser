@@ -247,9 +247,10 @@ def test_height_outside_tolerance_is_not_a_match():
     assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 4.0)), [a]) == (None, "no_trace_match")
 
 
-def test_trace_that_starts_after_the_bullet_is_not_a_candidate():
+def test_bullet_before_first_keyframe_uses_the_first_keyframe():
     a = _pp("A", [(90.0, 0.0, 0.0, 0.0)])
-    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == ("A", None)
+    assert attribute_bullet(_bullet(95000.0, (3.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
 
 
 def test_dead_player_is_not_a_candidate_after_death():

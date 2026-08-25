@@ -174,8 +174,9 @@ def range_or_none(value: float) -> float | None:
 
 
 def _position_at(pp, t_s: float) -> tuple | None:
-    """Last keyframe at or before t_s in real time. Traces are chronological,
-    so countdown t descends; the wanted sample is the last one with t >= t_s."""
+    """Last keyframe at or before t_s in real time, or the first keyframe for
+    a bullet earlier than the trace starts. Traces are chronological, so
+    countdown t descends; the wanted sample is the last one with t >= t_s."""
     trace = pp.trace
     if not trace:
         return None
@@ -183,9 +184,7 @@ def _position_at(pp, t_s: float) -> tuple | None:
         return None
     neg = [-e[0] for e in trace]
     i = bisect_right(neg, -t_s) - 1
-    if i < 0:
-        return None
-    return trace[i]
+    return trace[max(i, 0)]
 
 
 def attribute_bullet(bullet: Bullet, positions) -> tuple[str | None, str | None]:
