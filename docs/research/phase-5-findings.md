@@ -946,18 +946,29 @@ channel's +17 handle is a distinct per-weapon partner entity (ray 59e502f0 ->
 44e202f0) with its own `617385fe` creation record; it never appears inside a pawn
 record.
 
-The link lives in a different record: a `607385fe` record with sub-tag `f0140101`,
-owned by each ray channel, that carries both the ray entity handle and a pawn
-handle. In the dominant 175-byte form the pawn handle sits at payload offset +12
-(and again at +50) and the ray entity handle at +20. Extracting (ray, pawn) pairs
-from these records gives a unique map: on the ranked round, 13 ray handles onto 10
-pawns, every pawn covered, a player's primary and secondary sharing that player's
-pawn (4f0600f0 and 6a0600f0 both onto d60b00f0).
+The link lives in a different record: a `607385fe f014` ownership record, part of a
+sub-tag family (`f0140101`, `f0140001`, `f0140102` observed), owned by each ray-item
+channel. The record's own movement handle equals the handle the bullets are keyed by,
+so the map keys by it. The pawn handle appears twice in the payload (at +12 and +50 in
+the 146 and 175 byte forms, at +16 and +54 in the 196 byte form), and the decode takes
+the pawn as the handle that repeats at least twice, which is offset-independent and
+covers every sub-tag form. Extracting (ray, pawn) pairs from these records gives a
+unique map: on the ranked round, 13 ray handles onto 10 pawns, every pawn covered, a
+player's primary and secondary sharing that player's pawn (4f0600f0 and 6a0600f0 both
+onto d60b00f0).
+
+The initial fixed `+20` / single-`f0140101` reading was falsified on the Oregon solo
+round: its bullets are keyed by channel 59e502f0, whose own ownership record uses
+sub-tag `f0140001`, while the `f0140101` record there names the secondary weapon
+entity. That is why the shipped decode keys by the record's own handle over the whole
+`f014` family, and takes the twice-repeated pawn, rather than reading a fixed offset in
+a single sub-tag.
 
 Confirmed across 14 matches (Border sample, GT corpus, two MatchReplay setups):
 every ray handle received a pawn in all 14; all 10 pawns were covered in 13 of 14
 (the one 9-of-10 is a player who fired no ray-emitting weapon that round); the
-`(len 175, ray +20, pawn +12)` offset was the dominant form in every match. Internal
+record-own-handle key with the twice-repeated pawn resolved a single pawn per ray
+handle in every match. Internal
 consistency: where two confident-geometry handles share a linked pawn, they agree
 on the geometric shooter in every case tested (for example 8 of 8, 7 of 7 per
 round).
@@ -975,8 +986,8 @@ shooter attribution that needs no origin heuristic and covers pawns geometry and
 `positions` leave blank. The remaining weak link is pawn to player naming (issue
 #37), not ray to pawn.
 
-Undecoded in the `f0140101` record: the sub-tag's meaning, the two f32 pairs near
-+28 and +36, and the fields after +50.
+Undecoded in the `f014` ownership record: the sub-tag's meaning, the two f32 pairs
+near +28 and +36, and the fields after the second pawn copy.
 
 ### Spike 2: +106 is a per-instance id, not a weapon-type id (NEGATIVE)
 

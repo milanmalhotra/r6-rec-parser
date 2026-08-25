@@ -180,9 +180,10 @@ def build_ownership_map(stream: bytes, groups, census: RayCensus) -> dict[bytes,
     votes: dict[bytes, Counter] = {}
     for g in groups:
         for r in g.records:
-            p = stream[r.payload_start:r.payload_start + r.length]
-            if p[:4] != CHANNEL_TAG or p[4:6] != OWNER_SUBTAG_PREFIX:
+            s = r.payload_start
+            if stream[s:s + 4] != CHANNEL_TAG or stream[s + 4:s + 6] != OWNER_SUBTAG_PREFIX:
                 continue
+            p = stream[s:s + r.length]
             census.link_records += 1
             census.link_form_lengths[r.length] = census.link_form_lengths.get(r.length, 0) + 1
             pawn = _repeated_pawn(p, r.handle)
