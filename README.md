@@ -54,6 +54,13 @@ from the eval field set.
   matches): attribution 90.44%, death alignment (±1 s) 76.64%, spawn
   coherence 93.26% (2026-08-24).
 
+- **Shot rays (novel)**: one entry per bullet fired by any player, with firing
+  origin, unit direction, yaw and pitch, the ray's distance to level geometry
+  (never a body hit), a geometric shooter attribution and a link into
+  `shots[]`. Decoded from the weapon-state channel of the movement section.
+  Bullet counts are exact against a controlled recording with the counts
+  written down first (14, 51 and 94 bullets over three rounds).
+
 ## Attribution
 
 The container format and known event signatures were ported from

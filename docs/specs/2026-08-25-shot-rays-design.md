@@ -157,7 +157,9 @@ never a body hit and the documentation of the field says so. When the engine's
 trace finds nothing, the field holds a per-map cap: about 500.2 on Oregon (two
 float encodings occur, 500.2000732 and 500.1999207, so the cap is not bit-exact)
 and exactly 150.0 on Chalet. `rangeM` is null when the field is at or above
-150.0 m, a named constant in `rays.py`. No Siege map has a 150 m sightline, so
+150.0 m, a named constant in `rays.py`. The cap arrives as a float32 one or two
+ulps below 150.0 (149.99997, 149.99998), so the rule nulls any value that
+rounds to 150.00 rather than comparing the raw float. No Siege map has a 150 m sightline, so
 no real level distance is lost, and the rule needs no per-map table. The round
 census records the exact maximum +32 value and how many bullets carry it, so a
 map whose cap is below 150 m would be visible in output rather than silently
@@ -186,7 +188,8 @@ chambered round, and it expands reloads.
    overrunning the payload), with the byte offset.
 3. `group_bullets(entries_by_handle, bridge)`: consecutive identical direction per
    handle collapses to one `Bullet` (handle, ms, origin, direction, range, sample
-   count).
+   count). Zero-direction samples are not bullets; they are skipped without
+   touching the last direction and counted as `zeroDirectionItems` in the census.
 4. `attribute_bullets(bullets, positions)`: the geometric rule.
 5. `link_shots(bullets, shots)`: the `shotIndex` rule.
 6. `read_rays(stream, groups, bridge, positions, shots, strict, errors, census)`:
@@ -203,8 +206,9 @@ lenient-degrade shape as the positions call applies: a `StreamError` becomes an
 `rays: list[ShotRay]`.
 
 `scan.py`'s census gains the ray entries: tagged record count, ray item count,
-bullet count, unknown item kinds, remainder count, the exact max +32 value with
-its count, and the +106 value per handle.
+bullet count, unknown item kinds, remainder count, zero-direction item count
+(`zeroDirectionItems`), the exact max +32 value with its count, and the +106
+value per handle.
 
 **`PARSER_VERSION` becomes 0.3.0.** A new top-level round key is a minor bump.
 
