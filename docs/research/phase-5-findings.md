@@ -931,3 +931,82 @@ the shipped decoder later found it arriving one or two float32 ulps below
    `0a 05 00` item.
 4. The entry `+40` values 2, 3, 4 and 255 seen only in ranked.
 5. What the zero-direction samples are.
+
+## Session 5 (2026-08-25): the weapon-to-pawn ownership link, and two closed leads
+
+Three spikes after shotRays shipped (0.3.0), toward issue #28 (shooter ownership)
+and issue #39 Part 2 (firing origin as the attribution path). Reproduction scripts
+ran against the Border custom sample, the Saved GT Matches corpus and the live
+MatchReplay 5v5 rounds. No replay watching was involved.
+
+### Spike 1: the ownership link is in the file (FOUND)
+
+The +17 handle lead from session 4 is falsified as the pawn link. Each ray
+channel's +17 handle is a distinct per-weapon partner entity (ray 59e502f0 ->
+44e202f0) with its own `617385fe` creation record; it never appears inside a pawn
+record.
+
+The link lives in a different record: a `607385fe` record with sub-tag `f0140101`,
+owned by each ray channel, that carries both the ray entity handle and a pawn
+handle. In the dominant 175-byte form the pawn handle sits at payload offset +12
+(and again at +50) and the ray entity handle at +20. Extracting (ray, pawn) pairs
+from these records gives a unique map: on the ranked round, 13 ray handles onto 10
+pawns, every pawn covered, a player's primary and secondary sharing that player's
+pawn (4f0600f0 and 6a0600f0 both onto d60b00f0).
+
+Confirmed across 14 matches (Border sample, GT corpus, two MatchReplay setups):
+every ray handle received a pawn in all 14; all 10 pawns were covered in 13 of 14
+(the one 9-of-10 is a player who fired no ray-emitting weapon that round); the
+`(len 175, ray +20, pawn +12)` offset was the dominant form in every match. Internal
+consistency: where two confident-geometry handles share a linked pawn, they agree
+on the geometric shooter in every case tested (for example 8 of 8, 7 of 7 per
+round).
+
+Validation against the shipped geometric attribution (ranked R01): the link and
+geometry give the same shooter on all 9 ray handles where geometry is confident
+(5 or more bullets). The four apparent disagreements are never contradictions: two
+are a pawn (51e80ff0) that `positions` left unnamed while geometry and the link
+agree it fired, and two are handles with 1 to 2 bullets where geometry is
+indeterminate and the link names the same pawn its confident sibling resolved.
+
+Consequence for issue #28: the file carries ray-entity to pawn ownership directly,
+exactly, with no geometry. Combined with the existing pawn to player step this is a
+shooter attribution that needs no origin heuristic and covers pawns geometry and
+`positions` leave blank. The remaining weak link is pawn to player naming (issue
+#37), not ray to pawn.
+
+Undecoded in the `f0140101` record: the sub-tag's meaning, the two f32 pairs near
++28 and +36, and the fields after +50.
+
+### Spike 2: +106 is a per-instance id, not a weapon-type id (NEGATIVE)
+
+Joining each ray channel's +106 value to its attributed shooter's loadout across
+Oregon and the ranked round: every weapon that recurs carries a different +106 each
+time (MP7 three values; 9x19VSN, AK-12, K1A, M590A1, MP5K and Mk 14 EBR two each).
+The low 16 bits also collide across weapons. So +106 is a per-weapon-instance id,
+unique per entity per round. The session-4 observation that it matched (d39b6809)
+on both Oregon R4-C rounds was a within-session coincidence. The lead is moot in
+any case: the weapon per ray already follows from the ownership link
+(ray to pawn to player to `loadouts`), so +106 adds no decoding value.
+
+### Spike 3: Part 2 kill cross-check is bottlenecked by issue #37 (INCONCLUSIVE)
+
+For each Kill event (killer, victim, time) on the ranked round, take the
+link-attributed ray nearest the kill whose shooter is the killer, and test whether
+its direction from the firing origin passes within 1.5 m of the victim's traced
+position. Of 22 kills: 6 the ray points at the victim, 2 the ray misses, 10 blocked
+before the ray step because `positions` never named the killer's or victim's pawn
+(issue #37; R03 alone is 5 of 6 killers unnamed), 1 a genuine non-bullet kill
+(Nitro Cell) with correctly no ray, and about 3 named gun killers with no ray inside
+the 2 s window. So roughly half the kills cannot be evaluated at all for lack of a
+pawn name; where the chain runs, the ray points at the victim about 6 of 11 times.
+With only the server kill feed as truth (no hand-written ground truth on that
+round) this is suggestive, not validation.
+
+### Cross-spike conclusion
+
+The ray decode and the ownership link are solid and stable across the corpus. The
+limiting factor for a named-shooter attribution, and the reason Part 2 stalls, is
+the same: pawn to player naming (issue #37). +106 is a dead end. The productionizable
+result is the ownership link as the issue #28 attribution path; the geometric-origin
+path of Part 2 is weaker and need not be productionized on its own.
