@@ -24,11 +24,17 @@ Those stay as they are.
 
 ## What the link is, as confirmed in session 5
 
-Each ray channel (a weapon entity, tag `607385fe 38010100`) also owns a record with
-tag `607385fe` and sub-tag `f0140101`. That record carries, in one payload, the ray
-entity handle and the handle of the pawn that owns the weapon. In the dominant
-175-byte form the pawn handle is at payload offset +12 (and again at +50) and the
-ray entity handle is at +20.
+Each ray channel (a weapon entity, tag `607385fe 38010100`) also owns a record in
+the `607385fe f014` family (sub-tags `f0140101`, `f0140001`, `f0140102` observed).
+That record is owned by the ray-item channel handle itself, so its movement handle
+equals the handle the bullets are keyed by, and it carries the pawn handle repeated
+twice in the payload (at +12 and +50 in the 146 and 175 byte forms, +16 and +54 in
+the 196 byte form). The decode keys by the record's own handle and takes the pawn as
+the handle that appears at least twice, which is offset-independent and covers every
+sub-tag form. The earlier fixed `+20` reading matched only ranked, where the channel
+and the entity at +20 happen to be the same handle; on the Oregon solo round the
+f0140101 record names the secondary weapon entity, and the firing weapon's own
+record is `f0140001`.
 
 Extracting (ray handle, pawn handle) pairs from every such record and taking the
 majority pawn per ray handle gives a unique map from ray handles to pawns. Confirmed
