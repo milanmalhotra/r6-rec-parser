@@ -74,6 +74,18 @@ the already-known ammo tick packet:
    traversing any 256-count range in about 1.8 s, wholly inside a 2 s
    window. Same coincidence class as family 1.
 
+Two structural bounds on this lens, so its negative reads no broader than
+it is. First, `recoil_census.py` counts occurrences from
+`clock.region_start` upward, so the census is live-region-only by
+construction: its negative bounds the live property region (offsets
+5,723,778 and above here) and says nothing about the movement section below
+it, which is where the aim-ray record was later found. Second, the count
+band filters on whole-stream occurrence counts while the census counts
+in-region occurrences, so signatures with a single in-region occurrence tie
+at frac 1.000 and dilute the top-40 (the `total=1` rows in the tables
+below). The instrument stays as committed; these ranked tables are its
+verbatim output and stay valid against it.
+
 Ranked tables, top 40 by enrichment at each window (verbatim
 `recoil_census.py` output, preserved here because the scratch copies are
 ephemeral; the three-family classification above can be re-checked against
@@ -300,7 +312,7 @@ Entry layout (50-byte stride within a burst):
 +36  f32      second distance, always the first minus 0.66 (same
               interpretation caveat)
 +40  u32      1  (histogram over all entries: {1: 108, 0: 1})
-+44  bytes    03 10 00 …  separator to the next entry
++44  bytes    03 10 00 ...  separator to the next entry
 ```
 
 Extraction filter used (movement section, offsets 0..5723778): f32 triple
@@ -379,6 +391,20 @@ difference between atan2-from-x and the shipped `b802` yaw convention (the
 same class of fixed offset phase 3's visual overlay needed); it is one
 constant for all shots, not a fitted per-shot parameter, and the residual
 spread across all nine level shots is 0.51 degrees (89.73 to 90.24).
+
+One limitation stands: the 90.01-degree constant was fitted post hoc on the
+same nine shots it was then scored against, so this session's 1.000 is not
+an independent check. An independent check was run afterward on session 2's
+R02 data: the R01-fitted constant applied unchanged to all 51 real R02
+bursts against decoded `b802` yaw gives 49 of 51 within the same untouched
+20-degree tolerance, passing residuals -6.88 to +0.47 degrees (the negative
+tail is the uncompensated dump's rightward recoil drift away from the
+unmoved camera). The two failures are the two hip-fire taps, whose
+ammo-anchor interpolation clamps their timestamps to the first anchor about
+30 s late, so their yaw reference is sampled at the wrong moment; a timing
+artifact of the ad hoc anchoring, not a convention failure. This is
+corroborating evidence, not the gate; the primary candidate passed the gate
+at its untouched default threshold.
 
 The two hit-distance floats corroborate independently: 1.72 m at both
 down-clamps (floor below the muzzle), 500.20 at both P1 up-clamps (open
@@ -481,7 +507,16 @@ machinery: `recparser.movement.walk_movement` tick groups plus
 `recparser.positions.build_bridge`, bisecting each burst's offset into its
 tick group. Scratch scripts `t6_extract.py`, `t6_extract_mm.py`,
 `t6_extract_mm2.py`, `t6_separations.py`, `t6_issue28.py` (ephemeral, in
-the phase5-scratch directory).
+the phase5-scratch directory). The extraction filter, burst grouping, and
+per-burst pitch/heading derivation those scripts shared are consolidated in
+committed form as `tools/research/scratch_phase5_rays.py`, the reproduction
+path for the burst tables in both sessions (burst-to-clock anchoring
+excluded; that goes through the timing paths described above).
+
+Lens C of the spec (the weapon-entity-anchored sweep) was not run: the gate
+had already passed through Lens B, and running a fallback lens to re-answer
+an answered question is busywork. Recorded so the skip is deliberate, not
+silent.
 
 ### Burst counts equal rounds fired (measured)
 
@@ -641,7 +676,7 @@ never shows Oregon's 500.20 no-hit value here; its maximum is exactly
 150.00, so the sentinel (or trace cap) appears to be map- or
 context-dependent (open question).
 
-### Issue #28, tenth avenue: the firing origin identifies the shooter
+### Issue #28, tenth avenue: the firing origin as a shooter signal
 
 Measurement only, on the ranked round's 504 real bursts against the
 parsed per-player position traces (`t6_issue28.py`; trace position at the
@@ -659,11 +694,18 @@ silences; players referred to by index only):
 - The origin sits a median 1.18 m above the matched trace root (p10 0.86,
   p90 1.40), the same weapon-height geometry the solo round showed.
 
+These are geometric uniqueness numbers, not verified-correct attributions.
+There is no hand-written ground truth in this ranked round, so "resolves to
+a single player unambiguously" means the nearest trace was unique at the
+stated margin, not that it was the right player. The obvious next
+measurement is a kill-event cross-check: the burst nearest each kill event
+should attribute to the parsed killer.
+
 The 11.3% with no trace within 1.5 m are unexplained in detail
 (candidates: trace attribution gaps, which phase 3 measured at 89.1%, and
 bridge-time jitter on moving shooters); they are recorded, not excused.
 This is the strongest ownership signal issue #28 has produced: nine
-avenues gave nothing, and the tenth gives an unambiguous shooter for
+avenues gave nothing, and the tenth gives a unique candidate shooter for
 86.9% of shots with no decoding of the weapon-entity link at all. Not a
 fix, and not shipped; the number is the point.
 

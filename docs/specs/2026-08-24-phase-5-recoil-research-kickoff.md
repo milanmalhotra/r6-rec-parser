@@ -1,4 +1,4 @@
-# Phase 5 - Recoil and Bullet Spread: Research Kickoff
+# Phase 5: Recoil and Bullet Spread Research Kickoff
 
 **Date:** 2026-08-24
 **Status:** Approved (research protocol); recordings already captured
@@ -216,6 +216,12 @@ dump emptied its magazine:
 | R02 compensated | dry reload to 25 | 25 | 25 | 0 |
 | R03 uncompensated | round start, 51 | 51 | 50 | 1, the round-start chambered round |
 | R03 compensated | dry reload to 50, stopped with 7 showing | 43 | 43 | 0 |
+
+The "Fired (measured)" column counts bursts of the very per-shot record this
+phase set out to validate, so on its own it would be circular. It is
+corroborated by two independent channels: the magazine-property value
+sequences step down exactly once per counted burst, and the ground truth's
+hand-written "7 remaining" matches the 43-burst compensated R03 dump.
 
 **`shots.py` misses exactly one shot per round, not one per magazine.** The missing
 shot is the round-start chambered round. The reason a second magazine costs nothing
