@@ -307,8 +307,10 @@ Entry layout (50-byte stride within a burst):
 +12  f32      1.0
 +16  f32 x3   unit aim direction (norm 1.0)
 +28  f32      0.0
-+32  f32      distance (interpretation: raycast hit distance; 500.20
-              appears to be a no-hit sentinel, see open question 3)
++32  f32      distance to the level surface along the shot (see session 3:
+              it traces world geometry and passes THROUGH players, so it is
+              not the distance to what the bullet damaged; 500.20 appears to
+              be a no-hit sentinel on Oregon, 150.00 on Chalet)
 +36  f32      second distance, always the first minus 0.66 (same
               interpretation caveat)
 +40  u32      1  (histogram over all entries: {1: 108, 0: 1})
@@ -725,3 +727,96 @@ fix, and not shipped; the number is the point.
    from session 1, and the ranked timing path adds a dependency worth
    noting: burst timestamps at scale should come from the tick-group
    bridge, not from ammo-anchor interpolation.
+
+## Session 3 (2026-08-24) - the distance field traces level geometry, not players
+
+Ground truth from the recording player watching the in-game replay of match
+`0c3c0235-3ddf-44a7-b6ab-2a6b7975da58` (Chalet ranked, round 1), the same match
+used for the sealed play-by-play kill-feed check. Two events, both stated before
+any test was rerun:
+
+1. **Round clock 1:57.8, a wall, not a person.** The player fired a burst that
+   broke a wall and hit nobody.
+2. **Round clock 1:47.6, a confirmed headshot kill.** GreasyJam killed Mnks. with
+   the L85A2. The parser records it independently: `matchFeedback` carries
+   `Kill GreasyJam -> Mnks., headshot true, cause L85A2, 1:47`.
+
+### Falsified: treating the endpoint as a point on the victim
+
+An on-player test of "the shot's endpoint lies within 1.2 m of a player's body
+centre" was checked against both events and fails both ways.
+
+| | bullet stopped at | body was at, along the ray | miss from the ray | verdict |
+|---|---|---|---|---|
+| 1:57.8, the wall | 10.05 m | 10.97 m | 0.37 to 0.58 m | stopped 0.97 m SHORT |
+| 1:47.6, the kill | 12.75 m | 11.87 m | 0.20 to 0.24 m | stopped 0.88 m PAST |
+
+The sphere test called the wall a hit, because a 1.2 m radius extends backwards
+along the flight path and a round stopping a metre in front of somebody lands
+inside it. The failure is structural, not a threshold that needs nudging.
+
+### The correction: the range is a trace against the level, and it passes through players
+
+On the confirmed kill the recorded range is **0.88 m beyond** the victim, with a
+sideways miss of 0.20 m, so the ray was through the body and the range still
+reported the surface behind it. The field is a world-geometry trace, most
+plausibly the one that places the bullet decal. Players do not terminate it.
+
+This supersedes session 1's reading of `+32`/`+36` as "raycast hit distance" in
+the sense of what the bullet struck. It is the distance to the level surface
+along the shot, whether or not a player was in the way.
+
+**It also explains session 2's body-part failure.** Impact heights clustered near
+1.0 m above the trace root for shots the game recorded as headshots, overlapping
+ordinary body shots, and the conclusion drawn was that precision was insufficient.
+The real reason is that the impact point was never on the body: it is the surface
+behind. Body-part decoding is not blocked by noise, it is asking the wrong field.
+
+### The test that survives both ground-truth events
+
+Decompose against the ray rather than around the body:
+
+- perpendicular miss from the ray to the body centre <= 0.40 m, and
+- the terminating surface is at or beyond the player, `along <= range + 0.30 m`.
+
+The second clause is the occlusion test: a surface in front of the target means
+the shot was blocked.
+
+### Result: 8 of 8 kills attributed by geometry alone
+
+Run over round 1 with no reference to `hits[]`, then compared against it:
+
+| test | pairs | agree | disagree | parser blank | no hit record |
+|---|---|---|---|---|---|
+| sphere, 1.2 m | 19 | 9 | 1 | 1 | 8 |
+| ray plus occlusion | 15 | 9 | 2 | 1 | 3 |
+
+Every kill in the round that geometry reports is correct on both shooter and
+victim, 8 for 8, including three headshots. Both ground-truth events come out
+right: the wall is rejected, the kill is kept.
+
+The two disagreements are both **non-fatal** hits where geometry names JustCxrPs
+and the parser names c0xbr0..TTV. That is the parser's known-defective path:
+`attribute_shooter` ranks by which identified weapon fired nearest in time, and
+credits a bystander when the real shooter's weapon is unmapped. Which side is
+wrong is not settled here.
+
+### Why this matters for issue #28
+
+Weapon-entity-to-player ownership has nine ruled-out avenues. This is a tenth
+that works on the round tested: firing origin identifies the shooter, and the
+ray plus occlusion test identifies the victim, with every kill correct. It is
+measured on one round of one match and is not a shipped attribution path.
+
+### Open after session 3
+
+1. The two non-fatal disagreements at round clock 2:45 and 1:08 to 1:13. Watching
+   them in the replay would settle whether the geometry or the parser is wrong,
+   and a parser error there is a concrete issue #28 defect with a reproduction.
+2. Body-part decoding is reopened, not closed. The impact point is the wrong
+   field for it; per-limb positions would need the `BMA`/`BMB` bone records
+   composed into world space.
+3. Thresholds 0.40 m and 0.30 m are fitted to two events on one round. They need
+   a wider ground-truth set before any of this ships.
+4. Position traces come from keyframes, so a fast-moving target carries error
+   between samples, unquantified here.
