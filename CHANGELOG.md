@@ -35,12 +35,10 @@ skips them and counts them in a new census key `zeroDirectionItems`.
 **Gates.** Invariants: Tier 1 clean including five new `ray.*` checks; new
 Tier 2 floors rayAttribution 77.63% (14166 of 18248 rays), rayShotLink
 29.18% (5324 of 18248), pinnedMatches 22. Parity harness unchanged at net
-100.0%. Open item: `shotAttribution` measures 50.23% against its 50.6 floor
-because the newly pinned Oregon solo match added 162 unattributable shots to
-the denominator with the numerator identical (10918 before and after), so the
-invariants gate exits non-zero on that single reason. The floor was not
-edited; the decision (re-seed for the 22-match corpus, or unpin the Oregon
-match) is pending.
+100.0%. `shotAttribution` was re-seeded from 50.6 to 50.23: pinning the Oregon
+solo match added 162 shots with nothing to attribute to the denominator while
+the numerator stayed at 10918, a corpus change rather than a regression. The
+exception is recorded in the floors file note.
 
 ### Phase 5 research: the per-shot aim ray is decoded (2026-08-24, issue #38)
 
