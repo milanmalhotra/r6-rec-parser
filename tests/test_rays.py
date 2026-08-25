@@ -9,10 +9,11 @@ from recparser.errors import StreamError
 from recparser.movement import MovementRecord, walk_movement
 from recparser.positions import PlayerPositions, TimeBridge
 from recparser.rays import (
-    ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus, RayEntry,
-    attribute_bullet, extract_ray_entries,
-    group_bullets, parse_ray_items, range_or_none, yaw_pitch,
+    ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus, RayEntry, ShotRay,
+    attribute_bullet, extract_ray_entries, group_bullets, link_shots,
+    parse_ray_items, range_or_none, read_rays, yaw_pitch,
 )
+from recparser.shots import Shot
 
 WEAPON = b"\xd3\x9b\x68\x09"
 H1 = b"\x59\xe5\x02\xf0"
@@ -254,3 +255,56 @@ def test_dead_player_is_not_a_candidate_after_death():
     a = _pp("A", [(100.0, 0.0, 0.0, 0.0)], death={"timeSecs": 97.0, "x": 0.0, "y": 0.0, "z": 0.0})
     assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
     assert attribute_bullet(_bullet(98000.0, (0.0, 0.0, 1.2)), [a]) == ("A", None)
+
+
+def _ray(t, shooter):
+    return ShotRay(time_in_seconds=t, shooter=shooter, shooter_unknown_reason=None,
+                   attribution="geometric", origin=(0.0, 0.0, 0.0), direction=(0.0, 1.0, 0.0),
+                   yaw_deg=0.0, pitch_deg=0.0, range_m=None, shot_index=None)
+
+
+def _shot(t, shooter):
+    return Shot(shooter=shooter, shooter_unknown_reason=None, time="", time_in_seconds=t, hit=None)
+
+
+def test_link_nearest_same_shooter_within_tolerance_once():
+    rays = [_ray(100.000, "A"), _ray(99.950, "A"), _ray(99.900, "B"), _ray(50.0, "A")]
+    shots = [_shot(100.020, "A"), _shot(99.940, "A"), _shot(99.900, "A"), _shot(99.90, "B")]
+    link_shots(rays, shots)
+    assert [r.shot_index for r in rays] == [0, 1, 3, None]
+
+
+def test_link_null_shooter_never_links():
+    rays = [_ray(100.0, None)]
+    link_shots(rays, [_shot(100.0, "A")])
+    assert rays[0].shot_index is None
+
+
+def test_read_rays_end_to_end_on_synthetic_stream():
+    direction = (0.0, 1.0, 0.0)
+    p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction, rng=500.2),
+                      EMPTY, TAIL_ITEM])
+    movement = _rec(H1, p) + _tail(100) + _rec(H1, p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    positions = [_pp("A", [(181.0, 1.0, 2.0, 0.0)])]
+    shots = [_shot(179.93, "A")]
+    errors: list[dict] = []
+    rays, census = read_rays(stream, positions, shots, strict=True, errors=errors)
+    assert errors == []
+    [r] = rays
+    assert r.time_in_seconds == pytest.approx(179.918, abs=0.002)   # frame 100 on the bridge
+    assert r.shooter == "A" and r.shooter_unknown_reason is None
+    assert r.attribution == "geometric"
+    assert r.range_m is None
+    assert r.yaw_deg == pytest.approx(0.0) and r.pitch_deg == pytest.approx(0.0)
+    assert r.shot_index == 0
+    assert census.bullets == 1 and census.ray_items == 2 and census.tagged_records == 2
+
+
+def test_read_rays_tolerates_empty_positions_and_shots():
+    p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2)), TAIL_ITEM])
+    movement = _rec(H1, p) + _tail(100)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    rays, _ = read_rays(stream, [], [], strict=True, errors=[])
+    [r] = rays
+    assert (r.shooter, r.shooter_unknown_reason, r.shot_index) == (None, "no_trace_match", None)

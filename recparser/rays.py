@@ -9,7 +9,9 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 
 from .errors import StreamError
-from .movement import MovementRecord, TickGroup
+from .movement import MovementRecord, TickGroup, walk_movement
+from .positions import build_bridge
+from .proplog import ClockTable
 
 RAY_TAG = bytes.fromhex("607385fe38010100")
 ITEMS_AT = 122
@@ -208,3 +210,67 @@ def attribute_bullet(bullet: Bullet, positions) -> tuple[str | None, str | None]
     if len(ranked) > 1 and ranked[1][0] - ranked[0][0] < RUNNER_UP_MARGIN_M:
         return None, "ambiguous_origin"
     return ranked[0][1], None
+
+
+@dataclass
+class ShotRay:
+    time_in_seconds: float
+    shooter: str | None
+    shooter_unknown_reason: str | None
+    attribution: str
+    origin: tuple
+    direction: tuple
+    yaw_deg: float
+    pitch_deg: float
+    range_m: float | None
+    shot_index: int | None
+
+
+def link_shots(rays: list[ShotRay], shots) -> None:
+    """Nearest same-shooter shots[] entry within tolerance, each claimed once.
+    Time alone would cross-link players in a ten-player firefight."""
+    by_shooter: dict[str, list[tuple[float, int]]] = {}
+    for i, s in enumerate(shots):
+        if s.shooter:
+            by_shooter.setdefault(s.shooter, []).append((s.time_in_seconds, i))
+    claimed: set[int] = set()
+    for r in rays:
+        if r.shooter is None:
+            continue
+        best = None
+        for t, i in by_shooter.get(r.shooter, ()):
+            if i in claimed:
+                continue
+            d = abs(t - r.time_in_seconds)
+            if d <= SHOT_LINK_TOLERANCE_S and (best is None or d < best[0]):
+                best = (d, i)
+        if best is not None:
+            claimed.add(best[1])
+            r.shot_index = best[1]
+
+
+def read_rays(stream: bytes, positions, shots, strict: bool,
+              errors: list[dict]) -> tuple[list[ShotRay], RayCensus]:
+    """Decode shotRays for one round. Same hard failures as read_positions
+    (no clock, no bridge table); the walk is cheap enough to repeat here."""
+    clock = ClockTable(stream)
+    bridge = build_bridge(stream, clock)
+    groups = walk_movement(stream, 0, clock.region_start, strict, errors)
+    census = RayCensus()
+    entries = extract_ray_entries(stream, groups, census, strict)
+    bullets = group_bullets(entries, bridge, census)
+    rays: list[ShotRay] = []
+    for b in bullets:
+        shooter, reason = attribute_bullet(b, positions)
+        yaw, pitch = yaw_pitch(b.direction)
+        rng = range_or_none(b.range)
+        rays.append(ShotRay(
+            time_in_seconds=round(b.ms / 1000.0, 3), shooter=shooter,
+            shooter_unknown_reason=reason, attribution="geometric",
+            origin=tuple(round(v, 2) for v in b.origin),
+            direction=tuple(round(v, 4) for v in b.direction),
+            yaw_deg=round(yaw, 1), pitch_deg=round(pitch, 2),
+            range_m=None if rng is None else round(rng, 2), shot_index=None))
+    rays.sort(key=lambda r: -r.time_in_seconds)
+    link_shots(rays, shots)
+    return rays, census
