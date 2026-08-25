@@ -40,3 +40,14 @@ def test_near_point_triples_filters_by_distance():
     found = near_point_triples(stream, 0, (12.0, 10.0, 0.0), max_dist=10.0)
     assert len(found) == 1
     assert abs(found[0].x - 10.0) < 1e-6
+
+
+def test_near_point_triples_excludes_triples_inside_min_dist():
+    stream = (struct.pack("<fff", 12.1, 10.0, 0.0)
+              + struct.pack("<fff", 10.0, 10.0, 0.0))
+    center = (12.0, 10.0, 0.0)
+    found = near_point_triples(stream, 0, center, max_dist=10.0)
+    assert [t.x for t in found] == [10.0], \
+        "the triple 0.1 from center must fall inside the default min_dist"
+    both = near_point_triples(stream, 0, center, max_dist=10.0, min_dist=0.0)
+    assert any(abs(t.x - 12.1) < 1e-3 for t in both)
