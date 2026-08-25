@@ -1,4 +1,5 @@
 """Unit tests for recparser/rays.py on synthetic bytes."""
+import math
 import struct
 
 import pytest
@@ -6,10 +7,11 @@ import pytest
 from _stream_builders import _clock_record, _frame, _rec, _tail
 from recparser.errors import StreamError
 from recparser.movement import MovementRecord, walk_movement
-from recparser.positions import TimeBridge
+from recparser.positions import PlayerPositions, TimeBridge
 from recparser.rays import (
-    ITEMS_AT, RAY_TAG, Bullet, RayCensus, RayEntry, extract_ray_entries,
-    group_bullets, parse_ray_items,
+    ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus, RayEntry,
+    attribute_bullet, extract_ray_entries,
+    group_bullets, parse_ray_items, range_or_none, yaw_pitch,
 )
 
 WEAPON = b"\xd3\x9b\x68\x09"
@@ -184,3 +186,71 @@ def test_same_direction_again_after_another_direction_is_a_new_bullet():
     a, b = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
     entries = [_entry(H1, 100, 10, a), _entry(H1, 101, 60, b), _entry(H1, 102, 300, a)]
     assert len(group_bullets(entries, BRIDGE, RayCensus())) == 3
+
+
+def test_yaw_matches_positions_convention_and_pitch_is_positive_up():
+    # heading atan2(1, 0) = 90 deg; shipped yaw is heading minus 90
+    yaw, pitch = yaw_pitch((0.0, 1.0, 0.0))
+    assert yaw == pytest.approx(0.0) and pitch == pytest.approx(0.0)
+    yaw, pitch = yaw_pitch((1.0, 0.0, 0.0))
+    assert yaw == pytest.approx(-90.0)
+    yaw, _ = yaw_pitch((-1.0, 0.0, 0.0))
+    assert yaw == pytest.approx(90.0)
+    yaw, _ = yaw_pitch((0.0, -1.0, 0.0))
+    assert yaw == pytest.approx(180.0)          # normalized to (-180, 180]
+    _, pitch = yaw_pitch((0.0, 0.0, 1.0))
+    assert pitch == pytest.approx(90.0)
+    s = math.sin(math.radians(-75.0)); c = math.cos(math.radians(-75.0))
+    _, pitch = yaw_pitch((0.0, c, s))
+    assert pitch == pytest.approx(-75.0)
+
+
+def test_range_sentinel_becomes_none():
+    assert range_or_none(12.34) == 12.34
+    assert range_or_none(NO_HIT_RANGE_M) is None
+    assert range_or_none(500.2000732421875) is None
+    assert range_or_none(149.99) == 149.99
+
+
+def _pp(name, trace, death=None):
+    return PlayerPositions(username=name, attribution="binding", trace=trace,
+                           yaw=[], death=death)
+
+
+def _bullet(ms, origin):
+    return Bullet(handle=H1, ms=ms, origin=origin, direction=(0.0, 1.0, 0.0),
+                  range=10.0, samples=5)
+
+
+def test_nearest_trace_within_radius_and_margin_is_the_shooter():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0), (90.0, 0.5, 0.0, 0.0)])
+    b = _pp("B", [(100.0, 10.0, 0.0, 0.0)])
+    # bullet at 95 s uses A's sample at 100 s (the last keyframe at or before)
+    assert attribute_bullet(_bullet(95000.0, (0.3, 0.2, 1.2)), [a, b]) == ("A", None)
+
+
+def test_no_trace_within_radius():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (3.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+
+
+def test_runner_up_inside_margin_is_ambiguous():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    b = _pp("B", [(100.0, 1.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (0.4, 0.0, 1.2)), [a, b]) == (None, "ambiguous_origin")
+
+
+def test_height_outside_tolerance_is_not_a_match():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 4.0)), [a]) == (None, "no_trace_match")
+
+
+def test_trace_that_starts_after_the_bullet_is_not_a_candidate():
+    a = _pp("A", [(90.0, 0.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+
+
+def test_dead_player_is_not_a_candidate_after_death():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)], death={"timeSecs": 97.0, "x": 0.0, "y": 0.0, "z": 0.0})
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+    assert attribute_bullet(_bullet(98000.0, (0.0, 0.0, 1.2)), [a]) == ("A", None)

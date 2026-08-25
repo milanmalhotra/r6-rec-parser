@@ -3,7 +3,9 @@ Format authority: docs/research/phase-5-findings.md sessions 1 to 4 (novel;
 no r6-dissect equivalent). Each weapon entity emits a tagged record whose
 item list carries one 44-byte ray sample per tick while a bullet is live;
 consecutive identical directions on one handle are one bullet."""
+import math
 import struct
+from bisect import bisect_right
 from dataclasses import dataclass, field
 
 from .errors import StreamError
@@ -151,3 +153,58 @@ def group_bullets(entries: list[RayEntry], bridge, census: RayCensus) -> list[Bu
         last_dir[e.handle] = e.direction_bytes
     census.bullets = len(out)
     return out
+
+
+def yaw_pitch(direction: tuple) -> tuple[float, float]:
+    """Yaw in the shipped positions[].yaw frame, normalized to (-180, 180];
+    pitch in degrees, positive up."""
+    dx, dy, dz = direction
+    yaw = math.degrees(math.atan2(dy, dx)) - YAW_OFFSET_DEG
+    yaw = (yaw + 180.0) % 360.0 - 180.0
+    if yaw == -180.0:
+        yaw = 180.0
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, dz))))
+    return yaw, pitch
+
+
+def range_or_none(value: float) -> float | None:
+    return None if value >= NO_HIT_RANGE_M else value
+
+
+def _position_at(pp, t_s: float) -> tuple | None:
+    """Last keyframe at or before t_s in real time. Traces are chronological,
+    so countdown t descends; the wanted sample is the last one with t >= t_s."""
+    trace = pp.trace
+    if not trace:
+        return None
+    if pp.death is not None and t_s < pp.death["timeSecs"]:
+        return None
+    neg = [-e[0] for e in trace]
+    i = bisect_right(neg, -t_s) - 1
+    if i < 0:
+        return None
+    return trace[i]
+
+
+def attribute_bullet(bullet: Bullet, positions) -> tuple[str | None, str | None]:
+    """Shooter whose trace root sits under the firing origin, or None with a
+    reason: no_trace_match (nobody within MATCH_RADIUS_M at the right height)
+    or ambiguous_origin (runner-up inside RUNNER_UP_MARGIN_M)."""
+    t_s = bullet.ms / 1000.0
+    ox, oy, oz = bullet.origin
+    ranked: list[tuple[float, str]] = []
+    for pp in positions:
+        sample = _position_at(pp, t_s)
+        if sample is None:
+            continue
+        _, x, y, z = sample
+        horizontal = math.hypot(ox - x, oy - y)
+        if abs((oz - z) - ORIGIN_ABOVE_ROOT_M) > HEIGHT_TOLERANCE_M:
+            continue
+        ranked.append((horizontal, pp.username))
+    ranked.sort()
+    if not ranked or ranked[0][0] > MATCH_RADIUS_M:
+        return None, "no_trace_match"
+    if len(ranked) > 1 and ranked[1][0] - ranked[0][0] < RUNNER_UP_MARGIN_M:
+        return None, "ambiguous_origin"
+    return ranked[0][1], None
