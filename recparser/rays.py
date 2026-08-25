@@ -16,10 +16,8 @@ from .proplog import ClockTable
 
 RAY_TAG = bytes.fromhex("607385fe38010100")
 CHANNEL_TAG = bytes.fromhex("607385fe")
-OWNER_SUBTAG = bytes.fromhex("f0140101")
-OWNER_PAWN_AT = 12
-OWNER_RAY_AT = 20
-OWNER_MIN_LEN = OWNER_RAY_AT + 4
+OWNER_SUBTAG_PREFIX = bytes.fromhex("f014")
+ZERO_HANDLE = bytes.fromhex("000000f0")
 ITEMS_AT = 122
 WEAPON_ID_AT = 106
 RAY_KIND = 0x06
@@ -61,7 +59,7 @@ class RayCensus:
     weapon_ids: dict = field(default_factory=dict)
     link_records: int = 0
     link_mapped: int = 0
-    link_short_records: int = 0
+    link_unresolved_records: int = 0
     link_form_lengths: dict = field(default_factory=dict)
     attributed_by_handle: int = 0
     attributed_by_geometry: int = 0
@@ -83,7 +81,7 @@ class RayCensus:
                 "weaponIds": dict(self.weapon_ids),
                 "linkCensus": {"records": self.link_records,
                                "mapped": self.link_mapped,
-                               "shortRecords": self.link_short_records,
+                               "unresolvedRecords": self.link_unresolved_records,
                                "formLengths": dict(self.link_form_lengths)},
                 "attributedByHandle": self.attributed_by_handle,
                 "attributedByGeometry": self.attributed_by_geometry,
@@ -157,25 +155,41 @@ def extract_ray_entries(stream: bytes, groups: list[TickGroup],
     return out
 
 
+def _repeated_pawn(p: bytes, own: bytes) -> bytes | None:
+    """The pawn is the handle repeated in the payload. Every f014 form names
+    the pawn twice (at +12/+50 or +16/+54) while other entities appear once, so
+    scan the whole payload for handle-like values (byte i+3 == 0xf0) and take the
+    unique one that repeats and is neither the record's own handle nor the null
+    handle. Ambiguous or absent means no map from this record."""
+    counts: Counter = Counter()
+    for i in range(len(p) - 3):
+        if p[i + 3] == 0xF0:
+            counts[p[i:i + 4]] += 1
+    pawns = [h for h, n in counts.items()
+             if n >= 2 and h != own and h != ZERO_HANDLE]
+    return pawns[0] if len(pawns) == 1 else None
+
+
 def build_ownership_map(stream: bytes, groups, census: RayCensus) -> dict[bytes, bytes]:
-    """ray entity handle -> pawn handle, from the 607385fe f0140101 records
-    each ray channel owns (findings s5). Majority vote per ray handle guards
-    against an off-form record; a record too short to hold both handles is
-    skipped and counted, never guessed."""
+    """ray channel handle -> pawn handle, from the 607385fe f014 records each ray
+    channel owns (findings s5). The record's own movement handle is the ray-item
+    channel the bullets are keyed by, so the map keys by it; the pawn is the
+    handle repeated in the payload, which is sub-tag-form independent. Majority
+    vote per ray handle guards an off-form record; a record that names no single
+    repeated pawn is counted, never guessed."""
     votes: dict[bytes, Counter] = {}
     for g in groups:
         for r in g.records:
             p = stream[r.payload_start:r.payload_start + r.length]
-            if p[:4] != CHANNEL_TAG or p[4:8] != OWNER_SUBTAG:
+            if p[:4] != CHANNEL_TAG or p[4:6] != OWNER_SUBTAG_PREFIX:
                 continue
             census.link_records += 1
             census.link_form_lengths[r.length] = census.link_form_lengths.get(r.length, 0) + 1
-            if len(p) < OWNER_MIN_LEN:
-                census.link_short_records += 1
+            pawn = _repeated_pawn(p, r.handle)
+            if pawn is None:
+                census.link_unresolved_records += 1
                 continue
-            pawn = p[OWNER_PAWN_AT:OWNER_PAWN_AT + 4]
-            ray = p[OWNER_RAY_AT:OWNER_RAY_AT + 4]
-            votes.setdefault(ray, Counter())[pawn] += 1
+            votes.setdefault(r.handle, Counter())[pawn] += 1
     out = {ray: c.most_common(1)[0][0] for ray, c in votes.items()}
     census.link_mapped = len(out)
     return out

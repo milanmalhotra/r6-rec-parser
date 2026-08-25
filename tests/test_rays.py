@@ -363,7 +363,7 @@ def test_zero_direction_sample_is_dropped_and_counted():
 
 
 from recparser.rays import (
-    CHANNEL_TAG, OWNER_SUBTAG, OWNER_PAWN_AT, OWNER_RAY_AT,
+    CHANNEL_TAG, OWNER_SUBTAG_PREFIX,
     build_ownership_map,
 )
 
@@ -374,12 +374,14 @@ PAWNH2 = b"\x0d\x0a\x00\xf0"
 
 
 def _owner_payload(pawn=PAWNH, ray=RAYH, length=175):
-    # payload: CHANNEL_TAG, OWNER_SUBTAG, pawn at +12, ray at +20, padded to length
-    p = bytearray(b"\x00" * max(length, OWNER_RAY_AT + 4))
+    # f014-family payload owned by the ray-item channel; the pawn handle is
+    # repeated at +12 and +50 so it is the unique non-self repeated handle. The
+    # map key is the handle passed to _rec, not anything in the payload.
+    p = bytearray(b"\x00" * max(length, 54))
     p[0:4] = CHANNEL_TAG
-    p[4:8] = OWNER_SUBTAG
-    p[OWNER_PAWN_AT:OWNER_PAWN_AT + 4] = pawn
-    p[OWNER_RAY_AT:OWNER_RAY_AT + 4] = ray
+    p[4:8] = b"\xf0\x14\x01\x01"
+    p[12:16] = pawn
+    p[50:54] = pawn
     return bytes(p)
 
 
@@ -390,8 +392,8 @@ def _owner_groups(payloads, handles=None):
     return stream, groups
 
 
-def test_ownership_map_reads_pawn_and_ray_at_fixed_offsets():
-    stream, groups = _owner_groups([_owner_payload(PAWNH, RAYH)])
+def test_ownership_map_reads_pawn_as_repeated_handle_keyed_by_record_handle():
+    stream, groups = _owner_groups([_owner_payload(PAWNH)])
     census = RayCensus()
     assert build_ownership_map(stream, groups, census) == {RAYH: PAWNH}
     assert census.link_records == 1
@@ -400,33 +402,34 @@ def test_ownership_map_reads_pawn_and_ray_at_fixed_offsets():
 
 
 def test_ownership_map_majority_vote_drops_an_off_form_outlier():
-    # two records say RAYH -> PAWNH, one says RAYH -> PAWNH2; majority wins
-    payloads = [_owner_payload(PAWNH, RAYH), _owner_payload(PAWNH, RAYH),
-                _owner_payload(PAWNH2, RAYH)]
+    # two records for RAYH resolve PAWNH, one resolves PAWNH2; majority wins
+    payloads = [_owner_payload(PAWNH), _owner_payload(PAWNH),
+                _owner_payload(PAWNH2)]
     stream, groups = _owner_groups(payloads)
     assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
 
 
 def test_ownership_map_separates_two_ray_channels():
-    payloads = [_owner_payload(PAWNH, RAYH), _owner_payload(PAWNH2, RAYH2)]
+    payloads = [_owner_payload(PAWNH), _owner_payload(PAWNH2)]
     stream, groups = _owner_groups(payloads, handles=[RAYH, RAYH2])
     m = build_ownership_map(stream, groups, RayCensus())
     assert m == {RAYH: PAWNH, RAYH2: PAWNH2}
 
 
-def test_ownership_map_skips_and_counts_a_short_record():
-    short = (CHANNEL_TAG + OWNER_SUBTAG + b"\x00" * 8)  # 16 bytes, cannot hold ray at +20
-    stream, groups = _owner_groups([short])
+def test_ownership_map_counts_an_unresolved_record():
+    # f014 family but no handle repeated: unresolved, not mapped, not guessed
+    p = CHANNEL_TAG + b"\xf0\x14\x01\x01" + b"\x00" * 8
+    stream, groups = _owner_groups([p])
     census = RayCensus()
     assert build_ownership_map(stream, groups, census) == {}
-    assert census.link_short_records == 1
+    assert census.link_unresolved_records == 1
     assert census.link_mapped == 0
 
 
 def test_ownership_map_ignores_non_owner_records():
-    # an order-of-records: a real ray-tag record and an ownership record
+    # a real ray-tag record (sub-tag 38010100) is not f014 family
     ray_payload = _ray_payload([_ray_item(), TAIL_ITEM])
-    stream = _rec(RAYH, ray_payload) + _rec(RAYH, _owner_payload(PAWNH, RAYH)) + _tail(100)
+    stream = _rec(RAYH, ray_payload) + _rec(RAYH, _owner_payload(PAWNH)) + _tail(100)
     groups = walk_movement(stream, 0, len(stream), True, [])
     assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
 
