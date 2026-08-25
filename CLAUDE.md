@@ -95,6 +95,43 @@ feature. Keep `CHANGELOG.md` as the source of truth for what's shipped.
   name tables in `recparser/weapon_names.py` and `recparser/gadget_names.py`,
   never as ground truth about match events.
 
+## Static game facts: look them up, do not assume them
+
+The sibling Siege Coach project keeps a Postgres catalog of operators, weapons,
+maps, gadgets, abilities, seasons and ranks, scraped from Ubisoft's public pages
+and r6data's catalog endpoints. `tools/research/catalog.py` queries it read-only.
+
+**Do not assume a game fact this catalog can answer.** Magazine capacity, whether
+a name is a real operator, which operators carry a weapon or gadget, whether a map
+exists. Look it up first.
+
+This rule was earned. A phase 5 research plan assumed the R4-C holds 30 rounds. It
+holds 25 plus 1 chambered. The wrong constant reached a spec, an implementation
+plan and a dispatched agent's instructions before anyone checked it, and it made
+`shots.py` look like it was undercounting 5 to 6 rounds per magazine when the real
+behavior was one unobserved chambered round per magazine load. Commit `bfe81c4`
+withdrew the resulting false anomaly. One query would have prevented all of it.
+
+    "C:/Users/mnm04/Desktop/Siege Coach/venv/Scripts/python" tools/research/catalog.py weapon R4-C
+
+Subcommands are `weapon`, `operator`, `gadget`, `map` and `sql`. Names match
+loosely and case-insensitively. The script runs under Siege Coach's interpreter
+because psycopg2 lives only in that venv, which keeps this repo's zero-dependency
+rule intact. It needs Siege Coach's Postgres running, and it fails loudly rather
+than falling back to anything when the server is down.
+
+Two limits that keep this from becoming the next bad gate:
+
+- **The catalog is a reference for static facts, never ground truth about match
+  events.** That stays with controlled recordings. A catalog value that disagrees
+  with parser output opens an investigation; it does not decide one. Do not gate
+  the eval on it and do not "correct" parser output to match it.
+- **An empty result means absent from the catalog, not absent from the game.**
+  r6data lags a new season by months. Solid Snake currently returns zero rows from
+  `operator_weapons` because Siege Coach's `PENDING_OPERATOR_WEAPONS` override
+  covers Noor and not him. Treating "(none)" as proof would just swap one
+  assumption for another.
+
 ## Decodability: everything client-side is in the file
 
 By the end of this project we should be able to decode everything accurately.
