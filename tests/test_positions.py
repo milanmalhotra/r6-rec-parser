@@ -359,6 +359,16 @@ def test_read_positions_end_to_end():
     assert bob.death is None
 
 
+def test_read_positions_sets_the_pawn_handle():
+    stream = _build_round_stream()
+    out = read_positions(stream, _round_header(), _kill_feed(),
+                         strict=True, errors=[])
+    assert out
+    assert all(len(p.pawn) == 4 for p in out)
+    # the two players resolve to the two distinct pawn handles
+    assert {p.pawn for p in out} == {PAWN_V, PAWN_S}
+
+
 def test_read_positions_threads_bridge_end_s(monkeypatch):
     import recparser.positions as positions_mod
     captured = {}
