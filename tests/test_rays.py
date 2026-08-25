@@ -13,6 +13,7 @@ from recparser.rays import (
     attribute_bullet, extract_ray_entries, group_bullets, link_shots,
     parse_ray_items, range_or_none, read_rays, yaw_pitch,
 )
+from recparser.serialize import _ray_to_dict
 from recparser.shots import Shot
 
 WEAPON = b"\xd3\x9b\x68\x09"
@@ -308,3 +309,14 @@ def test_read_rays_tolerates_empty_positions_and_shots():
     rays, _ = read_rays(stream, [], [], strict=True, errors=[])
     [r] = rays
     assert (r.shooter, r.shooter_unknown_reason, r.shot_index) == (None, "no_trace_match", None)
+
+
+def test_ray_to_dict_has_exactly_the_contract_fields():
+    r = _ray(100.0, "A")
+    r.range_m = 12.34
+    r.shot_index = 3
+    d = _ray_to_dict(r)
+    assert d == {"timeSecs": 100.0, "shooter": "A", "shooterUnknownReason": None,
+                 "attribution": "geometric", "origin": [0.0, 0.0, 0.0],
+                 "direction": [0.0, 1.0, 0.0], "yawDeg": 0.0, "pitchDeg": 0.0,
+                 "rangeM": 12.34, "shotIndex": 3}
