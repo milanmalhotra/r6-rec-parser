@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+### Phase 5 research: the per-shot aim ray is decoded (2026-08-24, issue #38)
+
+No `PARSER_VERSION` change. This is research plus tooling; no parser output moved,
+and both gates are unchanged (invariants Tier 1 clean with every Tier 2 metric at
+its floor, parity net 100.0% with zero ours-bugs).
+
+**What it is.** A 50-byte record in the movement section, emitted as a burst of
+byte-identical entries per trigger pull:
+
+```
++0   f32 x3   world origin point at the player, weapon height
++12  f32      1.0
++16  f32 x3   unit aim direction
++28  f32      0.0
++32  f32      distance (interpreted as a raycast hit distance)
++36  f32      the same distance minus 0.66
++40  u32      1
+```
+
+**How it was validated.** A controlled Oregon recording with the facts written
+down before parsing. All 14 trigger pulls map one-to-one onto bursts. Clamped look
+angles decode to exactly plus and minus 75.00 degrees, Siege's real vertical limit,
+from ground truth that asserted only clamp identity and ordering. Headings
+reproduce across two blocks within 0.25 degrees. Hit distances corroborate
+independently: down-clamps return floor distance at eye height, open-sky up-clamps
+return a sentinel, and an up-clamp taken under a ceiling returns the ceiling.
+
+**What it measures.** Uncompensated magazines climb about 30 degrees of pitch where
+compensated ones stay inside 2.5. The two weapons separate on climb rate
+(1.579 against 1.201 degrees per shot) and on cadence (861 against 798 RPM,
+matching their real 860 and 800 fire rates). Confirmed structurally in a ranked
+ten-player round.
+
+**Three consequences beyond the original question.**
+
+- **Pitch is decoded.** Phase 3 session 11 hunted a pitch signal and falsified
+  every cheap hypothesis: both named bones, a blind byte scan in three numeric
+  formats, and the property-log region. It was attached to shots in the movement
+  section rather than to ticks.
+- **Issue #28 has its first working signal.** The firing origin resolves a unique
+  candidate shooter for 86.9% of bursts in a ranked round. That is geometric
+  uniqueness, not verified correctness, since that round has no hand-written
+  ground truth. The named next measurement is a kill-event cross-check.
+- **The `shots.py` undercount is now characterized exactly.** Burst counts equal
+  rounds actually fired in all five firing events. The parser misses exactly one
+  shot per round, the round-start chambered round, and not one per magazine: a dry
+  reload does not chamber an extra round, so an emptied 25-round R4-C magazine
+  reloads to 25 rather than 26.
+
+**Ships.** Four tested research instruments (`recoil_gt`, `recoil_census`,
+`recoil_triple_scan`, `recoil_correlate`), a reproduction script
+(`scratch_phase5_rays.py`), the ground-truth file, and a two-session findings
+document. **No decoder.** Productionizing this into parser output needs its own
+spec, and `shotAttribution` sitting at a 50.6% floor is the obvious first
+consumer.
+
+**Recorded limits.** The census lens is live-region-only by construction, so its
+negative result says nothing about the movement section where the record actually
+lives. The yaw cross-check needed a fixed 90.01 degree frame rotation fitted on
+R01, since checked against R02 independently at 49 of 51 bursts. The record's
+outer framing and signature are not yet decoded.
+
 ### Hit shooter attribution: exclude the victim's own team (2026-08-24, issue #28)
 
 `PARSER_VERSION` 0.2.15.
