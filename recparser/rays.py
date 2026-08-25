@@ -6,6 +6,7 @@ consecutive identical directions on one handle are one bullet."""
 import math
 import struct
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 
 from .errors import StreamError
@@ -14,6 +15,11 @@ from .positions import build_bridge
 from .proplog import ClockTable
 
 RAY_TAG = bytes.fromhex("607385fe38010100")
+CHANNEL_TAG = bytes.fromhex("607385fe")
+OWNER_SUBTAG = bytes.fromhex("f0140101")
+OWNER_PAWN_AT = 12
+OWNER_RAY_AT = 20
+OWNER_MIN_LEN = OWNER_RAY_AT + 4
 ITEMS_AT = 122
 WEAPON_ID_AT = 106
 RAY_KIND = 0x06
@@ -52,6 +58,13 @@ class RayCensus:
     max_range: float | None = None
     max_range_count: int = 0
     weapon_ids: dict = field(default_factory=dict)
+    link_records: int = 0
+    link_mapped: int = 0
+    link_short_records: int = 0
+    link_form_lengths: dict = field(default_factory=dict)
+    attributed_by_handle: int = 0
+    attributed_by_geometry: int = 0
+    unattributed: int = 0
 
     def note_range(self, value: float) -> None:
         if self.max_range is None or value > self.max_range:
@@ -66,7 +79,14 @@ class RayCensus:
                 "zeroDirectionItems": self.zero_direction_items,
                 "unknownItemKinds": dict(self.unknown_item_kinds),
                 "maxRange": self.max_range, "maxRangeCount": self.max_range_count,
-                "weaponIds": dict(self.weapon_ids)}
+                "weaponIds": dict(self.weapon_ids),
+                "linkCensus": {"records": self.link_records,
+                               "mapped": self.link_mapped,
+                               "shortRecords": self.link_short_records,
+                               "formLengths": dict(self.link_form_lengths)},
+                "attributedByHandle": self.attributed_by_handle,
+                "attributedByGeometry": self.attributed_by_geometry,
+                "unattributed": self.unattributed}
 
 
 def _item_size(p: bytes, i: int) -> int | None:
@@ -133,6 +153,30 @@ def extract_ray_entries(stream: bytes, groups: list[TickGroup],
         for r in g.records:
             if stream[r.payload_start:r.payload_start + 8] == RAY_TAG:
                 out.extend(parse_ray_items(stream, r, g.frame, census, strict, errors))
+    return out
+
+
+def build_ownership_map(stream: bytes, groups, census: RayCensus) -> dict[bytes, bytes]:
+    """ray entity handle -> pawn handle, from the 607385fe f0140101 records
+    each ray channel owns (findings s5). Majority vote per ray handle guards
+    against an off-form record; a record too short to hold both handles is
+    skipped and counted, never guessed."""
+    votes: dict[bytes, Counter] = {}
+    for g in groups:
+        for r in g.records:
+            p = stream[r.payload_start:r.payload_start + r.length]
+            if p[:4] != CHANNEL_TAG or p[4:8] != OWNER_SUBTAG:
+                continue
+            census.link_records += 1
+            census.link_form_lengths[r.length] = census.link_form_lengths.get(r.length, 0) + 1
+            if len(p) < OWNER_MIN_LEN:
+                census.link_short_records += 1
+                continue
+            pawn = p[OWNER_PAWN_AT:OWNER_PAWN_AT + 4]
+            ray = p[OWNER_RAY_AT:OWNER_RAY_AT + 4]
+            votes.setdefault(ray, Counter())[pawn] += 1
+    out = {ray: c.most_common(1)[0][0] for ray, c in votes.items()}
+    census.link_mapped = len(out)
     return out
 
 

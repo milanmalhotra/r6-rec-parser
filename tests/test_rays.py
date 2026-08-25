@@ -360,3 +360,72 @@ def test_zero_direction_sample_is_dropped_and_counted():
     assert b.samples == 2
     assert census.zero_direction_items == 1
     assert census.to_dict()["zeroDirectionItems"] == 1
+
+
+from recparser.rays import (
+    CHANNEL_TAG, OWNER_SUBTAG, OWNER_PAWN_AT, OWNER_RAY_AT,
+    build_ownership_map,
+)
+
+RAYH = b"\x58\x08\x00\xf0"
+PAWNH = b"\x4c\x0a\x00\xf0"
+RAYH2 = b"\xb3\x09\x00\xf0"
+PAWNH2 = b"\x0d\x0a\x00\xf0"
+
+
+def _owner_payload(pawn=PAWNH, ray=RAYH, length=175):
+    # payload: CHANNEL_TAG, OWNER_SUBTAG, pawn at +12, ray at +20, padded to length
+    p = bytearray(b"\x00" * max(length, OWNER_RAY_AT + 4))
+    p[0:4] = CHANNEL_TAG
+    p[4:8] = OWNER_SUBTAG
+    p[OWNER_PAWN_AT:OWNER_PAWN_AT + 4] = pawn
+    p[OWNER_RAY_AT:OWNER_RAY_AT + 4] = ray
+    return bytes(p)
+
+
+def _owner_groups(payloads, handles=None):
+    handles = handles or [RAYH] * len(payloads)
+    stream = b"".join(_rec(h, p) for h, p in zip(handles, payloads)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), True, [])
+    return stream, groups
+
+
+def test_ownership_map_reads_pawn_and_ray_at_fixed_offsets():
+    stream, groups = _owner_groups([_owner_payload(PAWNH, RAYH)])
+    census = RayCensus()
+    assert build_ownership_map(stream, groups, census) == {RAYH: PAWNH}
+    assert census.link_records == 1
+    assert census.link_mapped == 1
+    assert census.link_form_lengths == {175: 1}
+
+
+def test_ownership_map_majority_vote_drops_an_off_form_outlier():
+    # two records say RAYH -> PAWNH, one says RAYH -> PAWNH2; majority wins
+    payloads = [_owner_payload(PAWNH, RAYH), _owner_payload(PAWNH, RAYH),
+                _owner_payload(PAWNH2, RAYH)]
+    stream, groups = _owner_groups(payloads)
+    assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
+
+
+def test_ownership_map_separates_two_ray_channels():
+    payloads = [_owner_payload(PAWNH, RAYH), _owner_payload(PAWNH2, RAYH2)]
+    stream, groups = _owner_groups(payloads, handles=[RAYH, RAYH2])
+    m = build_ownership_map(stream, groups, RayCensus())
+    assert m == {RAYH: PAWNH, RAYH2: PAWNH2}
+
+
+def test_ownership_map_skips_and_counts_a_short_record():
+    short = (CHANNEL_TAG + OWNER_SUBTAG + b"\x00" * 8)  # 16 bytes, cannot hold ray at +20
+    stream, groups = _owner_groups([short])
+    census = RayCensus()
+    assert build_ownership_map(stream, groups, census) == {}
+    assert census.link_short_records == 1
+    assert census.link_mapped == 0
+
+
+def test_ownership_map_ignores_non_owner_records():
+    # an order-of-records: a real ray-tag record and an ownership record
+    ray_payload = _ray_payload([_ray_item(), TAIL_ITEM])
+    stream = _rec(RAYH, ray_payload) + _rec(RAYH, _owner_payload(PAWNH, RAYH)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), True, [])
+    assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
