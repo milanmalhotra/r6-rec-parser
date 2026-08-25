@@ -33,6 +33,7 @@ ORIGIN_ABOVE_ROOT_M = 1.18
 HEIGHT_TOLERANCE_M = 1.0
 SHOT_LINK_TOLERANCE_S = 0.150
 YAW_OFFSET_DEG = 90.0         # atan2 heading to the shipped positions[].yaw frame
+UNNAMED_OWNER = "unnamed_owner"
 
 
 @dataclass
@@ -318,14 +319,30 @@ def read_rays(stream: bytes, positions, shots, strict: bool,
     census = RayCensus()
     entries = extract_ray_entries(stream, groups, census, strict, errors)
     bullets = group_bullets(entries, bridge, census)
+    ownership = build_ownership_map(stream, groups, census)
+    pawn_to_user = {pp.pawn: pp.username for pp in positions if pp.pawn}
     rays: list[ShotRay] = []
     for b in bullets:
-        shooter, reason = attribute_bullet(b, positions)
+        shooter = reason = None
+        attribution = "geometric"
+        pawn = ownership.get(b.handle)
+        if pawn is not None and pawn in pawn_to_user:
+            shooter = pawn_to_user[pawn]
+            attribution = "handle"
+            census.attributed_by_handle += 1
+        else:
+            shooter, reason = attribute_bullet(b, positions)
+            if shooter is not None:
+                census.attributed_by_geometry += 1
+            else:
+                census.unattributed += 1
+                if pawn is not None:
+                    reason = UNNAMED_OWNER
         yaw, pitch = yaw_pitch(b.direction)
         rng = range_or_none(b.range)
         rays.append(ShotRay(
             time_in_seconds=round(b.ms / 1000.0, 3), shooter=shooter,
-            shooter_unknown_reason=reason, attribution="geometric",
+            shooter_unknown_reason=reason, attribution=attribution,
             origin=tuple(round(v, 2) for v in b.origin),
             direction=tuple(round(v, 4) for v in b.direction),
             yaw_deg=round(yaw, 1), pitch_deg=round(pitch, 2),

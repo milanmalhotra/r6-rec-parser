@@ -429,3 +429,52 @@ def test_ownership_map_ignores_non_owner_records():
     stream = _rec(RAYH, ray_payload) + _rec(RAYH, _owner_payload(PAWNH, RAYH)) + _tail(100)
     groups = walk_movement(stream, 0, len(stream), True, [])
     assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
+
+
+def test_read_rays_prefers_the_link_when_pawn_is_named():
+    direction = (0.0, 1.0, 0.0)
+    ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
+    owner_p = _owner_payload(PAWNH, H1)          # H1 is the ray record handle used by _ray_payload tests
+    movement = (_rec(H1, ray_p) + _rec(H1, owner_p) + _tail(100)
+                + _rec(H1, ray_p) + _tail(105))
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    # positions: a player whose pawn is PAWNH, positioned far from the origin so
+    # geometry would NOT attribute them; the link must still name them.
+    named = PlayerPositions("Zoya", "binding", [(181.0, 99.0, 99.0, 0.0)], [], None, pawn=PAWNH)
+    rays, census = read_rays(stream, [named], [], strict=True, errors=[])
+    assert [r.shooter for r in rays] == ["Zoya"]
+    assert [r.attribution for r in rays] == ["handle"]
+    assert census.attributed_by_handle == 1
+    assert census.attributed_by_geometry == 0
+
+
+def test_read_rays_falls_back_to_geometry_when_no_ownership_record():
+    direction = (0.0, 1.0, 0.0)
+    ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
+    movement = _rec(H1, ray_p) + _tail(100) + _rec(H1, ray_p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    near = PlayerPositions("Ash", "binding", [(181.0, 1.0, 2.0, 0.0)], [], None, pawn=PAWNH)
+    rays, census = read_rays(stream, [near], [], strict=True, errors=[])
+    assert rays[0].shooter == "Ash"
+    assert rays[0].attribution == "geometric"
+    assert census.attributed_by_geometry == 1
+
+
+def test_read_rays_unnamed_owner_when_link_resolves_but_pawn_not_named():
+    direction = (0.0, 1.0, 0.0)
+    ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
+    owner_p = _owner_payload(PAWNH, H1)
+    movement = _rec(H1, ray_p) + _rec(H1, owner_p) + _tail(100) + _rec(H1, ray_p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    # a player exists but with a DIFFERENT pawn, and positioned far away, so neither
+    # the link naming nor geometry resolves the linked pawn PAWNH
+    other = PlayerPositions("Ela", "binding", [(181.0, 99.0, 99.0, 0.0)], [], None, pawn=b"\xaa\xbb\xcc\xf0")
+    rays, census = read_rays(stream, [other], [], strict=True, errors=[])
+    assert rays[0].shooter is None
+    assert rays[0].shooter_unknown_reason == "unnamed_owner"
+    assert census.unattributed == 1
+
+
+def test_version_is_0_3_1():
+    from recparser import PARSER_VERSION
+    assert PARSER_VERSION == "0.3.1"
