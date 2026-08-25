@@ -1,0 +1,124 @@
+"""Per-bullet aim rays from the weapon-state channel of the movement section.
+Format authority: docs/research/phase-5-findings.md sessions 1 to 4 (novel;
+no r6-dissect equivalent). Each weapon entity emits a tagged record whose
+item list carries one 44-byte ray sample per tick while a bullet is live;
+consecutive identical directions on one handle are one bullet."""
+import struct
+from dataclasses import dataclass, field
+
+from .errors import StreamError
+from .movement import MovementRecord, TickGroup
+
+RAY_TAG = bytes.fromhex("607385fe38010100")
+ITEMS_AT = 122
+WEAPON_ID_AT = 106
+RAY_KIND = 0x06
+RAY_LEN = 44
+ITEM_HEAD = 3
+ITEM_SIZES = {0x03: 0, 0x04: 4, RAY_KIND: RAY_LEN, 0x0a: 12}
+NO_HIT_RANGE_M = 150.0        # no Siege map has a 150 m sightline; caps seen: 150.0, 500.2
+MATCH_RADIUS_M = 1.5
+RUNNER_UP_MARGIN_M = 2.0
+ORIGIN_ABOVE_ROOT_M = 1.18
+HEIGHT_TOLERANCE_M = 1.0
+SHOT_LINK_TOLERANCE_S = 0.150
+YAW_OFFSET_DEG = 90.0         # atan2 heading to the shipped positions[].yaw frame
+
+
+@dataclass
+class RayEntry:
+    handle: bytes
+    frame: int
+    offset: int
+    origin: tuple
+    direction: tuple
+    direction_bytes: bytes
+    range: float
+
+
+@dataclass
+class RayCensus:
+    tagged_records: int = 0
+    ray_items: int = 0
+    bullets: int = 0
+    remainder_records: int = 0
+    unknown_item_kinds: dict = field(default_factory=dict)
+    max_range: float | None = None
+    max_range_count: int = 0
+    weapon_ids: dict = field(default_factory=dict)
+
+    def note_range(self, value: float) -> None:
+        if self.max_range is None or value > self.max_range:
+            self.max_range, self.max_range_count = value, 1
+        elif value == self.max_range:
+            self.max_range_count += 1
+
+    def to_dict(self) -> dict:
+        return {"taggedRecords": self.tagged_records, "rayItems": self.ray_items,
+                "bullets": self.bullets, "remainderRecords": self.remainder_records,
+                "unknownItemKinds": dict(self.unknown_item_kinds),
+                "maxRange": self.max_range, "maxRangeCount": self.max_range_count,
+                "weaponIds": dict(self.weapon_ids)}
+
+
+def _item_size(p: bytes, i: int) -> int | None:
+    kind = p[i]
+    if kind == 0x02:
+        return 2 * p[i + 2]
+    return ITEM_SIZES.get(kind)
+
+
+def parse_ray_items(stream: bytes, record: MovementRecord, frame: int,
+                    census: RayCensus, strict: bool) -> list[RayEntry]:
+    """Ray entries of one tagged record. Unknown kinds and a remainder after
+    the counted items stop the record and are counted, never raised; only an
+    item that overruns the payload is a structural error."""
+    p = stream[record.payload_start:record.payload_start + record.length]
+    census.tagged_records += 1
+    out: list[RayEntry] = []
+    if len(p) <= ITEMS_AT:
+        census.remainder_records += 1
+        return out
+    census.weapon_ids.setdefault(record.handle.hex(),
+                                 p[WEAPON_ID_AT:WEAPON_ID_AT + 4].hex())
+    count = p[ITEMS_AT]
+    i = ITEMS_AT + 1
+    got = 0
+    while got < count and i + ITEM_HEAD <= len(p):
+        size = _item_size(p, i)
+        if size is None:
+            key = f"0x{p[i]:02x}"
+            census.unknown_item_kinds[key] = census.unknown_item_kinds.get(key, 0) + 1
+            return out
+        body = i + ITEM_HEAD
+        if body + size > len(p):
+            err = StreamError(f"ray item kind 0x{p[i]:02x} overruns its record",
+                              offset=record.payload_start + i)
+            if strict:
+                raise err
+            census.remainder_records += 1
+            return out
+        if p[i] == RAY_KIND:
+            ox, oy, oz, _one, dx, dy, dz, _zero, rng = struct.unpack_from(
+                "<fffffffff", p, body)
+            out.append(RayEntry(handle=record.handle, frame=frame,
+                                offset=record.payload_start + body,
+                                origin=(ox, oy, oz), direction=(dx, dy, dz),
+                                direction_bytes=p[body + 16:body + 28], range=rng))
+            census.ray_items += 1
+            census.note_range(rng)
+        i = body + size
+        got += 1
+    if got < count or i != len(p):
+        census.remainder_records += 1
+    return out
+
+
+def extract_ray_entries(stream: bytes, groups: list[TickGroup],
+                        census: RayCensus, strict: bool) -> list[RayEntry]:
+    out: list[RayEntry] = []
+    for g in groups:
+        for r in g.records:
+            if stream[r.payload_start:r.payload_start + 8] == RAY_TAG:
+                out.extend(parse_ray_items(stream, r, g.frame, census, strict))
+    return out
