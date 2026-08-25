@@ -122,3 +122,32 @@ def extract_ray_entries(stream: bytes, groups: list[TickGroup],
             if stream[r.payload_start:r.payload_start + 8] == RAY_TAG:
                 out.extend(parse_ray_items(stream, r, g.frame, census, strict))
     return out
+
+
+@dataclass
+class Bullet:
+    handle: bytes
+    ms: float
+    origin: tuple
+    direction: tuple
+    range: float
+    samples: int
+
+
+def group_bullets(entries: list[RayEntry], bridge, census: RayCensus) -> list[Bullet]:
+    """Consecutive identical direction bytes on one handle are samples of one
+    bullet (findings s4: exact against 14, 51 and 94 written-down rounds)."""
+    out: list[Bullet] = []
+    last_by_handle: dict[bytes, Bullet] = {}
+    last_dir: dict[bytes, bytes] = {}
+    for e in entries:
+        if last_dir.get(e.handle) == e.direction_bytes:
+            last_by_handle[e.handle].samples += 1
+            continue
+        b = Bullet(handle=e.handle, ms=bridge.ms_at_frame(e.frame), origin=e.origin,
+                   direction=e.direction, range=e.range, samples=1)
+        out.append(b)
+        last_by_handle[e.handle] = b
+        last_dir[e.handle] = e.direction_bytes
+    census.bullets = len(out)
+    return out

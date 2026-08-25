@@ -6,8 +6,10 @@ import pytest
 from _stream_builders import _clock_record, _frame, _rec, _tail
 from recparser.errors import StreamError
 from recparser.movement import MovementRecord, walk_movement
+from recparser.positions import TimeBridge
 from recparser.rays import (
-    ITEMS_AT, RAY_TAG, RayCensus, extract_ray_entries, parse_ray_items,
+    ITEMS_AT, RAY_TAG, Bullet, RayCensus, RayEntry, extract_ray_entries,
+    group_bullets, parse_ray_items,
 )
 
 WEAPON = b"\xd3\x9b\x68\x09"
@@ -138,3 +140,47 @@ def test_extract_ray_entries_selects_only_tagged_records_in_order():
     entries = extract_ray_entries(stream, groups, census, strict=True)
     assert [(e.handle, e.frame) for e in entries] == [(H1, 100), (H2, 105)]
     assert census.tagged_records == 2
+
+
+def _entry(handle, frame, offset, direction, origin=(0.0, 0.0, 0.0), rng=10.0):
+    return RayEntry(handle=handle, frame=frame, offset=offset, origin=origin,
+                    direction=direction, direction_bytes=struct.pack("<fff", *direction),
+                    range=rng)
+
+
+BRIDGE = TimeBridge([(100, 180000), (200, 170000)])
+
+
+def test_identical_direction_on_one_handle_is_one_bullet_across_ticks():
+    d = (0.0, 1.0, 0.0)
+    entries = [_entry(H1, 100, 10, d, origin=(1.0, 1.0, 1.0)),
+               _entry(H1, 100, 60, d, origin=(1.01, 1.0, 1.0)),
+               _entry(H1, 105, 300, d, origin=(1.02, 1.0, 1.0))]
+    census = RayCensus()
+    [b] = group_bullets(entries, BRIDGE, census)
+    assert b.samples == 3
+    assert b.origin == (1.0, 1.0, 1.0)      # first sample
+    assert b.ms == pytest.approx(180000.0)  # first sample's frame
+    assert census.bullets == 1
+
+
+def test_direction_change_starts_a_new_bullet():
+    entries = [_entry(H1, 100, 10, (0.0, 1.0, 0.0)),
+               _entry(H1, 100, 60, (0.0, 0.99, 0.01)),
+               _entry(H1, 105, 300, (0.0, 0.99, 0.01))]
+    bullets = group_bullets(entries, BRIDGE, RayCensus())
+    assert [b.samples for b in bullets] == [1, 2]
+
+
+def test_handles_group_independently_even_when_interleaved():
+    d = (0.0, 1.0, 0.0)
+    entries = [_entry(H1, 100, 10, d), _entry(H2, 100, 60, d),
+               _entry(H1, 105, 300, d), _entry(H2, 105, 350, d)]
+    bullets = group_bullets(entries, BRIDGE, RayCensus())
+    assert sorted((b.handle, b.samples) for b in bullets) == [(H1, 2), (H2, 2)]
+
+
+def test_same_direction_again_after_another_direction_is_a_new_bullet():
+    a, b = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
+    entries = [_entry(H1, 100, 10, a), _entry(H1, 101, 60, b), _entry(H1, 102, 300, a)]
+    assert len(group_bullets(entries, BRIDGE, RayCensus())) == 3
