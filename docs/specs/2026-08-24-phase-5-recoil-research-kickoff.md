@@ -204,28 +204,29 @@ informative. R02's dumps recorded 24 and 25 shots, which looked like a large
 undercount against an assumed 30-round R4-C magazine. **That capacity was wrong.
 The R4-C holds 25 plus 1 chambered, and the PDW9 holds 50 plus 1.**
 
-Against the true capacities the recorded counts stop looking anomalous. The
-following reconstruction is **inferred, not measured**: the recorded counts and
-the magazine capacities are facts, but the "fired" column assumes each dump
-emptied its magazine, which the notes do not state.
+Against the true capacities the recorded counts stop looking anomalous. Rounds
+actually fired were subsequently **measured**, not assumed, by counting bursts of
+the per-shot record found in this phase, which needs no assumption about whether a
+dump emptied its magazine:
 
-| Round | Magazine state | Fired (inferred) | Recorded (measured) | Missing |
+| Round | Magazine state | Fired (measured) | Recorded (measured) | Missing |
 |---|---|---|---|---|
-| R02 hip-fire | full, 26 | 2 | 1 | 1, the chambered round |
-| R02 uncompensated | 24 left after the hip-fire pair | 24 | 24 | 0, the chambered round was already spent |
-| R02 compensated | reloaded to 26 | 26 | 25 | 1, the chambered round |
-| R03 uncompensated | full, 51 | 51 | 50 | 1, the chambered round |
-| R03 compensated | reloaded to 51, stopped with 7 showing | 44 | 43 | 1, the chambered round |
+| R02 hip-fire | round start, 26 | 2 | 1 | 1, the round-start chambered round |
+| R02 uncompensated | 24 left after the hip-fire pair | 24 | 24 | 0 |
+| R02 compensated | dry reload to 25 | 25 | 25 | 0 |
+| R03 uncompensated | round start, 51 | 51 | 50 | 1, the round-start chambered round |
+| R03 compensated | dry reload to 50, stopped with 7 showing | 43 | 43 | 0 |
 
-On that reading R02 totals 1 + 24 + 25 = 50 recorded against 52 fired, exactly two
-chambered rounds for two magazine loads, and the undercount is one round per
-magazine LOAD rather than per magazine dumped, disappearing when a load's
-chambered round was already spent before the dump began.
+**`shots.py` misses exactly one shot per round, not one per magazine.** The missing
+shot is the round-start chambered round. The reason a second magazine costs nothing
+is that a **dry** reload does not chamber an extra round: an emptied 25-round R4-C
+magazine reloads to 25, not 26. A tactical reload on a partially loaded weapon does
+land on capacity plus one, and the magazine property shows that, so the rule is a
+property of how the load happened rather than of the magazine.
 
-The reconstruction is a prediction, and the per-shot record found in phase 5
-tests it directly: counting that record's bursts in each dump measures the rounds
-actually fired, with no assumption about emptying. That measurement is part of the
-validation stage.
+This supersedes both earlier readings in this document's history: the original
+"5 to 6 lost per dump", which came from the wrong 30-round capacity, and the later
+"one per magazine load", which came from assuming reloads always chamber a round.
 
 ### Confirmation corpus
 
