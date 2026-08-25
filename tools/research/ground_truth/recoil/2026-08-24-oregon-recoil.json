@@ -1,0 +1,86 @@
+{
+  "_comment": "Controlled recoil/spread recording, written down before parsing. Round clock counts DOWN from 30:00, so clockSecs = 1800 - (mm*60+ss) is wrong; clockSecs IS mm*60+ss, and larger clockSecs means earlier in real time. Aim labels on the vertical axis are deliberately coarse (clamp identity and ordering, never a target degree value), matching the pitch kickoff's ground-truth method.",
+  "matchID": "63c7aaf3-8cb6-4071-b922-4c873183635f",
+  "map": "OregonY10",
+  "recordingPlayer": "GreasyJam",
+  "capturedDate": "2026-08-24",
+  "rounds": {
+    "R01": {
+      "role": "discovery",
+      "operator": "Ash",
+      "weapon": "R4-C",
+      "events": [
+        {"clock": "29:55", "clockSecs": 1795, "kind": "aim", "note": "look all the way up"},
+        {"clock": "29:54", "clockSecs": 1794, "kind": "state", "note": "ADS"},
+        {"clock": "29:52", "clockSecs": 1792, "kind": "shot", "aim": "up-clamp", "ads": true, "spot": "P1", "block": 1},
+        {"clock": "29:46", "clockSecs": 1786, "kind": "aim", "note": "look all the way down"},
+        {"clock": "29:40", "clockSecs": 1780, "kind": "shot", "aim": "down-clamp", "ads": true, "spot": "P1", "block": 1},
+        {"clock": "29:29", "clockSecs": 1769, "kind": "shot", "aim": "level", "target": 1, "ads": true, "spot": "P1", "block": 1},
+        {"clock": "29:27", "clockSecs": 1767, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "29:24", "clockSecs": 1764, "kind": "shot", "aim": "level", "target": 2, "ads": true, "spot": "P1", "block": 1},
+        {"clock": "29:23", "clockSecs": 1763, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "29:20", "clockSecs": 1760, "kind": "shot", "aim": "level", "target": 3, "ads": true, "spot": "P1", "block": 1},
+        {"clock": "29:19", "clockSecs": 1759, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "29:15", "clockSecs": 1755, "kind": "shot", "aim": "level", "target": 4, "ads": true, "spot": "P1", "block": 1},
+        {"clock": "29:13", "clockSecs": 1753, "kind": "state", "note": "un-ADS"},
+        {"clock": "29:10", "clockSecs": 1750, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "29:04", "clockSecs": 1744, "kind": "state", "note": "ADS"},
+        {"clock": "29:03", "clockSecs": 1743, "kind": "aim", "note": "look all the way up"},
+        {"clock": "28:59", "clockSecs": 1739, "kind": "shot", "aim": "up-clamp", "ads": true, "spot": "P1", "block": 2},
+        {"clock": "28:58", "clockSecs": 1738, "kind": "aim", "note": "look all the way down"},
+        {"clock": "28:52", "clockSecs": 1732, "kind": "shot", "aim": "down-clamp", "ads": true, "spot": "P1", "block": 2},
+        {"clock": "28:49", "clockSecs": 1729, "kind": "aim", "note": "look back to roughly eye level"},
+        {"clock": "28:45", "clockSecs": 1725, "kind": "shot", "aim": "level", "target": 1, "ads": true, "spot": "P1", "block": 2},
+        {"clock": "28:44", "clockSecs": 1724, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "28:40", "clockSecs": 1720, "kind": "shot", "aim": "level", "target": 2, "ads": true, "spot": "P1", "block": 2},
+        {"clock": "28:38", "clockSecs": 1718, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "28:35", "clockSecs": 1715, "kind": "shot", "aim": "level", "target": 3, "ads": true, "spot": "P1", "block": 2},
+        {"clock": "28:34", "clockSecs": 1714, "kind": "aim", "note": "turn right about 90 degrees"},
+        {"clock": "28:29", "clockSecs": 1709, "kind": "shot", "aim": "level", "target": 4, "ads": true, "spot": "P1", "block": 2},
+        {"clock": "28:26", "clockSecs": 1706, "kind": "state", "note": "un-ADS"},
+        {"clock": "28:24", "clockSecs": 1704, "kind": "move", "note": "run to a different spot"},
+        {"clock": "28:19", "clockSecs": 1699, "kind": "move", "note": "arrive at new spot P2"},
+        {"clock": "28:14", "clockSecs": 1694, "kind": "state", "note": "ADS and look all the way up"},
+        {"clock": "28:11", "clockSecs": 1691, "kind": "shot", "aim": "up-clamp", "ads": true, "spot": "P2", "block": 3},
+        {"clock": "28:08", "clockSecs": 1688, "kind": "aim", "note": "look towards target 1"},
+        {"clock": "28:02", "clockSecs": 1682, "kind": "shot", "aim": "level", "target": 1, "ads": true, "spot": "P2", "block": 3}
+      ]
+    },
+    "R02": {
+      "role": "validation",
+      "operator": "Ash",
+      "weapon": "R4-C",
+      "events": [
+        {"clock": "29:51", "clockSecs": 1791, "kind": "aim", "note": "look all the way up"},
+        {"clock": "29:48", "clockSecs": 1788, "kind": "shot", "aim": "up-clamp", "ads": false, "block": "hipfire"},
+        {"clock": "29:47", "clockSecs": 1787, "kind": "aim", "note": "look towards target 1"},
+        {"clock": "29:42", "clockSecs": 1782, "kind": "shot", "aim": "level", "target": 1, "ads": false, "block": "hipfire"},
+        {"clock": "29:38", "clockSecs": 1778, "kind": "move", "note": "run into position for wall shooting"},
+        {"clock": "29:28", "clockSecs": 1768, "kind": "move", "note": "arrive at position"},
+        {"clock": "29:12", "clockSecs": 1752, "kind": "burst_start", "ads": true, "compensated": false},
+        {"clock": "29:10", "clockSecs": 1750, "kind": "burst_end", "ads": true, "compensated": false,
+         "pattern": "up and to the right, then it stops going up and just goes right"},
+        {"clock": null, "clockSecs": null, "kind": "note", "note": "reload; shifted left a little to get clean wall"},
+        {"clock": "29:04", "clockSecs": 1744, "kind": "burst_start", "ads": true, "compensated": true},
+        {"clock": "29:02", "clockSecs": 1742, "kind": "burst_end", "ads": true, "compensated": true,
+         "pattern": "up and to the right, levels off but going right/left, then down a little, then pretty accurate"}
+      ]
+    },
+    "R03": {
+      "role": "validation",
+      "operator": "Osa",
+      "weapon": "PDW9",
+      "events": [
+        {"clock": "29:46", "clockSecs": 1786, "kind": "move", "note": "arrive into position"},
+        {"clock": "29:45", "clockSecs": 1785, "kind": "burst_start", "ads": true, "compensated": false},
+        {"clock": "29:41", "clockSecs": 1781, "kind": "burst_end", "ads": true, "compensated": false,
+         "pattern": "mainly up and to the right with maybe 3 or so shots left, then stops going up and just goes right"},
+        {"clock": null, "clockSecs": null, "kind": "note", "note": "reload"},
+        {"clock": "29:36", "clockSecs": 1776, "kind": "burst_start", "ads": true, "compensated": true},
+        {"clock": "29:32", "clockSecs": 1772, "kind": "burst_end", "ads": true, "compensated": true,
+         "roundsRemaining": 7,
+         "pattern": "pretty tight/controlled at first, up and to the right, then little zig zags back and forth"}
+      ]
+    }
+  }
+}
