@@ -820,3 +820,114 @@ measured on one round of one match and is not a shipped attribution path.
    a wider ground-truth set before any of this ships.
 4. Position traces come from keyframes, so a fast-moving target carries error
    between samples, unquantified here.
+
+## Session 4 (2026-08-25): the record framing, decoded
+
+Run before the shot-rays spec (`docs/specs/2026-08-25-shot-rays-design.md`),
+to answer the one question session 1 left for productionization: what
+contains the ray entries. Reproduction: `tools/research/scratch_rays_framing.py`
+on Oregon R01 to R03 (`Match-2026-08-24_17-44-55-48452`) and the ranked Chalet
+round `Match-2026-07-18_19-32-53-22740-R01`.
+
+### The container is a walked movement record with a fixed tag
+
+Every byte-shape entry from session 1 sits inside a record that
+`recparser.movement.walk_movement` already frames, under the 8-byte payload
+tag `607385fe 38010100`. Verbatim, entries by enclosing tag:
+
+```
+Oregon R01: entries=109  607385fe38010100: 108, 607385fefc1f4694: 1 (the spawn entry)
+Oregon R02: entries=515  607385fe38010100: 515
+Oregon R03: entries=1014 607385fe38010100: 1012, 38080000: 1, 38060000: 1
+Ranked R01: entries=6103 607385fe38010100: 3650, b8080006: 424, 38040500: 239,
+            b8080016: 232, b808000e: 196, 30060000: 193, ...
+```
+
+No entry falls outside a walked record. The 2,453 ranked entries under other
+tags are the non-shot emissions sessions 1 and 2 had to filter by shape; the
+tag test excludes them by construction.
+
+The tagged record is a periodic weapon-state channel, one handle per weapon
+entity (1 handle in each solo round; 13 handles for 10 players in ranked),
+emitting a 130 to 155 byte idle form most of the time: 2,680 records in
+Oregon R01 for 108 ray items.
+
+### Layout and item grammar
+
+Payload: 122-byte header, then a count byte, then items of a kind byte, two
+more bytes, and a kind-sized payload. Sizes: `02` is 2 x its third byte,
+`03` is 0, `04` is 4, `06` (the ray) is 44, `0a` is 12. Coverage, verbatim:
+
+```
+Oregon R01: tagged=2680 clean=2680 remainder=0
+Oregon R02: tagged=191  clean=189  remainder=2  ('0000803f00000000', 2)
+Oregon R03: tagged=283  clean=281  remainder=2  ('0000803f00000000', 2)
+Ranked R01: tagged=11530 clean=11490 remainder=40 ('0000803f00000000', 39), ('0000803f6666263f', 1)
+```
+
+Every remainder is a single-item record whose `0a 05 00` item is followed by
+8 unconsumed bytes, and none of those records carries a ray. Unknown item
+kinds: none in any round.
+
+The 50-byte stride of session 1 was the 44-byte `06` payload plus the
+`03 10 00` empty slot and the next item's 3-byte head. The `d39b6809` value
+session 1 called a marker is the header u32 at +106: identical on both R4-C
+rounds, `16ded0f7` on the PDW9 round, and 13 distinct values for the 13
+ranked handles. That is a weapon-type id candidate, unread here.
+
+### Bullets: consecutive identical direction per handle
+
+Within one handle, consecutive ray items with byte-identical direction are
+samples of one bullet. Verbatim bullet counts against the written ground truth:
+
+```
+Oregon R01: ray items=108  bullets=14   (GT: 14 trigger pulls)
+Oregon R02: ray items=515  bullets=51   (GT: 24 + 25 dump rounds; the 2 extra are
+            single shots at clock 1789.100 and 1782.989, before both dumps)
+Oregon R03: ray items=1012 bullets=94   (GT: 51 + 43 dump rounds)
+Ranked R01: ray items=3649 bullets=431 over 13 handles
+            (93, 89, 73, 60, 34, 31, 27, 12, 7, 2, 1, 1, 1)
+```
+
+Samples per bullet run 5 to 11 solo and 1 to 15 ranked. Session 2's grouping
+(direction key with a 20 KB offset window, no handle key) gives 488 on the
+same ranked ray items, because handles interleave inside the window and split
+bullets. Issue #39's concern that a moving shooter fragments a trigger pull is
+answered: a bullet's direction is frozen at fire, and the next bullet differs
+by recoil, so identical direction is the bullet, not the pull.
+
+### Timing
+
+Each tagged record's tick-group frame goes through
+`recparser.positions.build_bridge`, the production path. Every ray in all
+four rounds received a clock time (none missing).
+
+### The sentinel is not bit-exact
+
+Oregon's no-hit value occurs as both 500.2000732421875 and 500.1999206542969
+(R01: 10 and 12 items; R02 max 500.1999207). Chalet's is exactly 150.0, and
+the shipped decoder later found it arriving one or two float32 ulps below
+150.0 as well. The spec therefore nulls `rangeM` for any value that rounds to
+150.00 rather than by a value table.
+
+### Other measurements
+
+- `+32 minus +36`: 0.65 m on the R4-C rounds, 0.58 m on the PDW9 round, 0.78
+  to 0.86 m in ranked. Per weapon, so a muzzle or camera offset candidate.
+- Entry `+40 u32`: always 1 in the solo rounds; {1: 1641, 2: 1302, 4: 688,
+  3: 12, 255: 6} in ranked. Undecoded.
+- Header `+17` carries a second handle that is not a pawn handle. Searching
+  tag handles inside pawn record payloads found only incidental hits (at
+  most 22, on the handle's own records), so the weapon-to-pawn ownership link
+  is still not found. That link stays the next avenue for issue #28.
+- Five lone zero-direction ray samples exist in the corpus (found by the
+  shipped gate); they sit between bullets with range 0.0 and are not bullets.
+
+### Open after session 4
+
+1. The `+106` weapon-type candidate against `loadouts`.
+2. The `+17` handle and the ownership link.
+3. The `0a` and `02` item payloads, and the 8-byte remainder after a lone
+   `0a 05 00` item.
+4. The entry `+40` values 2, 3, 4 and 255 seen only in ranked.
+5. What the zero-direction samples are.

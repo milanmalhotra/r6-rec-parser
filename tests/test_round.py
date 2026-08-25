@@ -126,6 +126,14 @@ def test_round_to_dict_shape():
     assert "_census" in d and "_errors" in d
 
 
+def test_round_dict_carries_shot_rays_and_census():
+    st = _state()
+    d = round_to_dict(st, {"streamBytes": 0, "zstdSections": 0, "signatureHits": {},
+                           "shotRays": {"bullets": 0}}, [])
+    assert d["shotRays"] == []
+    assert d["_census"]["shotRays"] == {"bullets": 0}
+
+
 def test_round_to_dict_includes_loadouts():
     st = _state()
     st.combat = CombatState(loadouts=[
@@ -376,7 +384,13 @@ def test_parse_round_missing_clock_signal_records_error_lenient_and_raises_stric
             "listener": "positions", "offset": None,
             "error": "no round-clock entries found in stream (offset=0)",
         },
+        {
+            "listener": "rays", "offset": None,
+            "error": "no round-clock entries found in stream (offset=0)",
+        },
     ]
+    # the lenient rays failure still leaves the full census key set in place
+    assert d["_census"]["shotRays"]["bullets"] == 0
 
     with pytest.raises(StreamError):
         parse_round(path, strict=True)

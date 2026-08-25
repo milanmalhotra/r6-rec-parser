@@ -9,6 +9,7 @@ from .events import MatchUpdate, RoundState
 from .header import HeaderPlayer
 from .ids import gamemode_ref, map_ref, matchtype_ref, operator_ref
 from .positions import PlayerPositions
+from .rays import ShotRay
 
 MATCH_UPDATE_TYPE_IDS = {
     "Kill": 0, "Death": 1, "DefuserPlantStart": 2, "DefuserPlantComplete": 3,
@@ -38,6 +39,17 @@ def _player_to_dict(p: HeaderPlayer) -> dict:
     if p.spawn:
         d["spawn"] = p.spawn
     return d
+
+
+def _ray_to_dict(r: ShotRay) -> dict:
+    return {
+        "timeSecs": r.time_in_seconds, "shooter": r.shooter,
+        "shooterUnknownReason": r.shooter_unknown_reason,
+        "attribution": r.attribution,
+        "origin": list(r.origin), "direction": list(r.direction),
+        "yawDeg": r.yaw_deg, "pitchDeg": r.pitch_deg,
+        "rangeM": r.range_m, "shotIndex": r.shot_index,
+    }
 
 
 def _update_to_dict(u: MatchUpdate) -> dict:
@@ -147,6 +159,7 @@ def round_to_dict(st: RoundState, census_d: dict, errors: list[dict]) -> dict:
     d["matchFeedback"] = [_update_to_dict(u) for u in st.match_feedback]
     d["hits"] = [_hit_to_dict(h) for h in st.combat.hits] if st.combat else []
     d["shots"] = [_shot_to_dict(s) for s in st.combat.shots] if st.combat else []
+    d["shotRays"] = [_ray_to_dict(r) for r in st.rays]
     d["loadouts"] = [_loadout_to_dict(lo) for lo in st.combat.loadouts] if st.combat else []
     d["positions"] = {
         "players": [_player_positions_to_dict(pp) for pp in st.positions]}

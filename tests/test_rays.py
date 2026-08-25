@@ -1,0 +1,362 @@
+"""Unit tests for recparser/rays.py on synthetic bytes."""
+import math
+import struct
+
+import pytest
+
+from _stream_builders import _clock_record, _frame, _rec, _tail
+from recparser.errors import StreamError
+from recparser.movement import MovementRecord, walk_movement
+from recparser.positions import PlayerPositions, TimeBridge
+from recparser.rays import (
+    ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus, RayEntry, ShotRay,
+    attribute_bullet, extract_ray_entries, group_bullets, link_shots,
+    parse_ray_items, range_or_none, read_rays, yaw_pitch,
+)
+from recparser.serialize import _ray_to_dict
+from recparser.shots import Shot
+
+WEAPON = b"\xd3\x9b\x68\x09"
+H1 = b"\x59\xe5\x02\xf0"
+H2 = b"\x6b\x58\x02\xf0"
+
+
+def _ray_item(origin=(1.0, 2.0, 3.0), direction=(0.0, 1.0, 0.0), rng=12.5, tail=1):
+    return (b"\x06\x00\x00" + struct.pack("<fff", *origin) + struct.pack("<f", 1.0)
+            + struct.pack("<fff", *direction) + struct.pack("<f", 0.0)
+            + struct.pack("<ffI", rng, rng - 0.65, tail))
+
+
+EMPTY = b"\x03\x10\x00"
+TAIL_ITEM = b"\x04\x00\x01" + struct.pack("<f", 1.0)
+
+
+def _ray_payload(items: list[bytes], weapon=WEAPON, count=None):
+    n = len(items) if count is None else count
+    header = RAY_TAG + b"\x00" * (ITEMS_AT - 8 - 16) + weapon + b"\x00" * 12
+    assert len(header) == ITEMS_AT
+    return header + bytes([n]) + b"".join(items)
+
+
+def _record(payload: bytes, offset=0, handle=H1) -> MovementRecord:
+    return MovementRecord(handle=handle, offset=offset, length=len(payload),
+                          payload_start=offset + 12)
+
+
+def _stream_for(payload: bytes, handle=H1) -> tuple[bytes, MovementRecord]:
+    stream = _rec(handle, payload)
+    return stream, _record(payload, 0, handle)
+
+
+def test_idle_record_yields_no_entries_and_counts():
+    stream, rec = _stream_for(_ray_payload([EMPTY] * 5 + [TAIL_ITEM]))
+    census = RayCensus()
+    assert parse_ray_items(stream, rec, 500, census, strict=True, errors=[]) == []
+    assert census.tagged_records == 1
+    assert census.ray_items == 0
+    assert census.remainder_records == 0
+    assert census.weapon_ids == {H1.hex(): WEAPON.hex()}
+
+
+def test_ray_item_decodes_fields_and_offset():
+    payload = _ray_payload([_ray_item((1.5, -2.5, 3.25), (0.0, 0.0, 1.0), 20.0, 1),
+                            EMPTY, TAIL_ITEM])
+    stream, rec = _stream_for(payload)
+    census = RayCensus()
+    [e] = parse_ray_items(stream, rec, 700, census, strict=True, errors=[])
+    assert e.handle == H1 and e.frame == 700
+    assert e.origin == (1.5, -2.5, 3.25)
+    assert e.direction == (0.0, 0.0, 1.0)
+    assert e.direction_bytes == struct.pack("<fff", 0.0, 0.0, 1.0)
+    assert e.range == 20.0
+    # the 44-byte payload starts 3 bytes after the item head, which follows the count byte
+    assert e.offset == rec.payload_start + ITEMS_AT + 1 + 3
+    assert census.ray_items == 1
+
+
+def test_kind_02_is_sized_by_its_third_byte():
+    quad = b"\x02\x04\x10" + b"\xaa" * 32
+    payload = _ray_payload([quad, b"\x02\x04\x00", _ray_item(), TAIL_ITEM])
+    stream, rec = _stream_for(payload)
+    census = RayCensus()
+    assert len(parse_ray_items(stream, rec, 1, census, strict=True, errors=[])) == 1
+    assert census.remainder_records == 0
+
+
+def test_kind_0a_is_twelve_bytes():
+    item = b"\x0a\x05\x00" + b"\x00" * 4 + struct.pack("<ff", -82.2, 0.047)
+    payload = _ray_payload([item, _ray_item(), TAIL_ITEM])
+    stream, rec = _stream_for(payload)
+    assert len(parse_ray_items(stream, rec, 1, RayCensus(), strict=True, errors=[])) == 1
+
+
+def test_remainder_after_counted_items_is_census_not_error():
+    item = b"\x0a\x05\x00" + b"\x00" * 4 + struct.pack("<ff", -82.2, 0.047)
+    payload = _ray_payload([item], count=1) + struct.pack("<f", 1.0) + b"\x00" * 4
+    stream, rec = _stream_for(payload)
+    census = RayCensus()
+    assert parse_ray_items(stream, rec, 1, census, strict=True, errors=[]) == []
+    assert census.remainder_records == 1
+
+
+def test_unknown_kind_stops_record_keeps_earlier_rays_and_is_census():
+    payload = _ray_payload([_ray_item(), b"\x77\x00\x00", _ray_item()])
+    stream, rec = _stream_for(payload)
+    census = RayCensus()
+    entries = parse_ray_items(stream, rec, 1, census, strict=True, errors=[])
+    assert len(entries) == 1
+    assert census.unknown_item_kinds == {"0x77": 1}
+    assert census.remainder_records == 0
+
+
+def test_item_overrunning_payload_raises_in_strict_with_offset():
+    # count says 2 items: one empty slot, then a ray head with only 10 bytes behind it
+    truncated_ray = b"\x06\x00\x00" + b"\x00" * 10
+    payload = _ray_payload([EMPTY, truncated_ray], count=2)
+    stream, rec = _stream_for(payload)
+    with pytest.raises(StreamError) as ei:
+        parse_ray_items(stream, rec, 1, RayCensus(), strict=True, errors=[])
+    overrun_at = rec.payload_start + ITEMS_AT + 1 + len(EMPTY)
+    assert ei.value.offset == overrun_at
+    census = RayCensus()
+    errors: list[dict] = []
+    assert parse_ray_items(stream, rec, 1, census, strict=False, errors=errors) == []
+    [err] = errors
+    assert err["listener"] == "rays" and err["offset"] == overrun_at
+    assert "overruns" in err["error"]
+    assert census.overrun_records == 1
+    assert census.remainder_records == 0
+    assert census.to_dict()["overrunRecords"] == 1
+
+
+def test_short_payload_is_a_remainder_record_not_an_error():
+    stream, rec = _stream_for(RAY_TAG + b"\x00" * 20)
+    census = RayCensus()
+    assert parse_ray_items(stream, rec, 1, census, strict=True, errors=[]) == []
+    assert census.tagged_records == 1
+    assert census.remainder_records == 1
+    assert census.weapon_ids == {}
+
+
+def test_extract_ray_entries_selects_only_tagged_records_in_order():
+    other = b"\x60\x73\x85\xfe\xb8\x08\x00\x06" + b"\x00" * 120
+    p1 = _ray_payload([_ray_item(direction=(1.0, 0.0, 0.0)), TAIL_ITEM])
+    p2 = _ray_payload([_ray_item(direction=(0.0, 1.0, 0.0)), TAIL_ITEM])
+    movement = (_rec(H1, p1) + _rec(b"\x01\x02\x03\xf0", other) + _tail(100)
+                + _rec(H2, p2) + _tail(105))
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    groups = walk_movement(stream, 0, len(movement), True, [])
+    assert [g.frame for g in groups] == [100, 105]
+    census = RayCensus()
+    entries = extract_ray_entries(stream, groups, census, strict=True, errors=[])
+    assert [(e.handle, e.frame) for e in entries] == [(H1, 100), (H2, 105)]
+    assert census.tagged_records == 2
+
+
+def _entry(handle, frame, offset, direction, origin=(0.0, 0.0, 0.0), rng=10.0):
+    return RayEntry(handle=handle, frame=frame, offset=offset, origin=origin,
+                    direction=direction, direction_bytes=struct.pack("<fff", *direction),
+                    range=rng)
+
+
+BRIDGE = TimeBridge([(100, 180000), (200, 170000)])
+
+
+def test_identical_direction_on_one_handle_is_one_bullet_across_ticks():
+    d = (0.0, 1.0, 0.0)
+    entries = [_entry(H1, 100, 10, d, origin=(1.0, 1.0, 1.0)),
+               _entry(H1, 100, 60, d, origin=(1.01, 1.0, 1.0)),
+               _entry(H1, 105, 300, d, origin=(1.02, 1.0, 1.0))]
+    census = RayCensus()
+    [b] = group_bullets(entries, BRIDGE, census)
+    assert b.samples == 3
+    assert b.origin == (1.0, 1.0, 1.0)      # first sample
+    assert b.ms == pytest.approx(180000.0)  # first sample's frame
+    assert census.bullets == 1
+
+
+def test_direction_change_starts_a_new_bullet():
+    entries = [_entry(H1, 100, 10, (0.0, 1.0, 0.0)),
+               _entry(H1, 100, 60, (0.0, 0.99, 0.01)),
+               _entry(H1, 105, 300, (0.0, 0.99, 0.01))]
+    bullets = group_bullets(entries, BRIDGE, RayCensus())
+    assert [b.samples for b in bullets] == [1, 2]
+
+
+def test_handles_group_independently_even_when_interleaved():
+    d = (0.0, 1.0, 0.0)
+    entries = [_entry(H1, 100, 10, d), _entry(H2, 100, 60, d),
+               _entry(H1, 105, 300, d), _entry(H2, 105, 350, d)]
+    bullets = group_bullets(entries, BRIDGE, RayCensus())
+    assert sorted((b.handle, b.samples) for b in bullets) == [(H1, 2), (H2, 2)]
+
+
+def test_same_direction_again_after_another_direction_is_a_new_bullet():
+    a, b = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
+    entries = [_entry(H1, 100, 10, a), _entry(H1, 101, 60, b), _entry(H1, 102, 300, a)]
+    assert len(group_bullets(entries, BRIDGE, RayCensus())) == 3
+
+
+def test_yaw_matches_positions_convention_and_pitch_is_positive_up():
+    # heading atan2(1, 0) = 90 deg; shipped yaw is heading minus 90
+    yaw, pitch = yaw_pitch((0.0, 1.0, 0.0))
+    assert yaw == pytest.approx(0.0) and pitch == pytest.approx(0.0)
+    yaw, pitch = yaw_pitch((1.0, 0.0, 0.0))
+    assert yaw == pytest.approx(-90.0)
+    yaw, _ = yaw_pitch((-1.0, 0.0, 0.0))
+    assert yaw == pytest.approx(90.0)
+    yaw, _ = yaw_pitch((0.0, -1.0, 0.0))
+    assert yaw == pytest.approx(180.0)          # normalized to (-180, 180]
+    _, pitch = yaw_pitch((0.0, 0.0, 1.0))
+    assert pitch == pytest.approx(90.0)
+    s = math.sin(math.radians(-75.0)); c = math.cos(math.radians(-75.0))
+    _, pitch = yaw_pitch((0.0, c, s))
+    assert pitch == pytest.approx(-75.0)
+
+
+def test_range_sentinel_becomes_none():
+    assert range_or_none(12.34) == 12.34
+    assert range_or_none(NO_HIT_RANGE_M) is None
+    assert range_or_none(500.2000732421875) is None
+    assert range_or_none(149.99) == 149.99
+
+
+def _pp(name, trace, death=None):
+    return PlayerPositions(username=name, attribution="binding", trace=trace,
+                           yaw=[], death=death)
+
+
+def _bullet(ms, origin):
+    return Bullet(handle=H1, ms=ms, origin=origin, direction=(0.0, 1.0, 0.0),
+                  range=10.0, samples=5)
+
+
+def test_nearest_trace_within_radius_and_margin_is_the_shooter():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0), (90.0, 0.5, 0.0, 0.0)])
+    b = _pp("B", [(100.0, 10.0, 0.0, 0.0)])
+    # bullet at 95 s uses A's sample at 100 s (the last keyframe at or before)
+    assert attribute_bullet(_bullet(95000.0, (0.3, 0.2, 1.2)), [a, b]) == ("A", None)
+
+
+def test_no_trace_within_radius():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (3.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+
+
+def test_runner_up_inside_margin_is_ambiguous():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    b = _pp("B", [(100.0, 1.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (0.4, 0.0, 1.2)), [a, b]) == (None, "ambiguous_origin")
+
+
+def test_height_outside_tolerance_is_not_a_match():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 4.0)), [a]) == (None, "no_trace_match")
+
+
+def test_bullet_before_first_keyframe_uses_the_first_keyframe():
+    a = _pp("A", [(90.0, 0.0, 0.0, 0.0)])
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == ("A", None)
+    assert attribute_bullet(_bullet(95000.0, (3.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+
+
+def test_dead_player_is_not_a_candidate_after_death():
+    a = _pp("A", [(100.0, 0.0, 0.0, 0.0)], death={"timeSecs": 97.0, "x": 0.0, "y": 0.0, "z": 0.0})
+    assert attribute_bullet(_bullet(95000.0, (0.0, 0.0, 1.2)), [a]) == (None, "no_trace_match")
+    assert attribute_bullet(_bullet(98000.0, (0.0, 0.0, 1.2)), [a]) == ("A", None)
+
+
+def _ray(t, shooter):
+    return ShotRay(time_in_seconds=t, shooter=shooter, shooter_unknown_reason=None,
+                   attribution="geometric", origin=(0.0, 0.0, 0.0), direction=(0.0, 1.0, 0.0),
+                   yaw_deg=0.0, pitch_deg=0.0, range_m=None, shot_index=None)
+
+
+def _shot(t, shooter):
+    return Shot(shooter=shooter, shooter_unknown_reason=None, time="", time_in_seconds=t, hit=None)
+
+
+def test_link_nearest_same_shooter_within_tolerance_once():
+    rays = [_ray(100.000, "A"), _ray(99.950, "A"), _ray(99.900, "B"), _ray(50.0, "A")]
+    shots = [_shot(100.020, "A"), _shot(99.940, "A"), _shot(99.900, "A"), _shot(99.90, "B")]
+    link_shots(rays, shots)
+    assert [r.shot_index for r in rays] == [0, 1, 3, None]
+
+
+def test_link_null_shooter_never_links():
+    rays = [_ray(100.0, None)]
+    link_shots(rays, [_shot(100.0, "A")])
+    assert rays[0].shot_index is None
+
+
+def test_read_rays_end_to_end_on_synthetic_stream():
+    direction = (0.0, 1.0, 0.0)
+    p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction, rng=500.2),
+                      EMPTY, TAIL_ITEM])
+    movement = _rec(H1, p) + _tail(100) + _rec(H1, p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    positions = [_pp("A", [(181.0, 1.0, 2.0, 0.0)])]
+    shots = [_shot(179.93, "A")]
+    errors: list[dict] = []
+    rays, census = read_rays(stream, positions, shots, strict=True, errors=errors)
+    assert errors == []
+    [r] = rays
+    assert r.time_in_seconds == pytest.approx(179.918, abs=0.002)   # frame 100 on the bridge
+    assert r.shooter == "A" and r.shooter_unknown_reason is None
+    assert r.attribution == "geometric"
+    assert r.range_m is None
+    assert r.yaw_deg == pytest.approx(0.0) and r.pitch_deg == pytest.approx(0.0)
+    assert r.shot_index == 0
+    assert census.bullets == 1 and census.ray_items == 2 and census.tagged_records == 2
+
+
+def test_read_rays_tolerates_empty_positions_and_shots():
+    p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2)), TAIL_ITEM])
+    movement = _rec(H1, p) + _tail(100)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    rays, _ = read_rays(stream, [], [], strict=True, errors=[])
+    [r] = rays
+    assert (r.shooter, r.shooter_unknown_reason, r.shot_index) == (None, "no_trace_match", None)
+
+
+def test_ray_to_dict_has_exactly_the_contract_fields():
+    r = _ray(100.0, "A")
+    r.range_m = 12.34
+    r.shot_index = 3
+    d = _ray_to_dict(r)
+    assert d == {"timeSecs": 100.0, "shooter": "A", "shooterUnknownReason": None,
+                 "attribution": "geometric", "origin": [0.0, 0.0, 0.0],
+                 "direction": [0.0, 1.0, 0.0], "yawDeg": 0.0, "pitchDeg": 0.0,
+                 "rangeM": 12.34, "shotIndex": 3}
+
+
+def test_range_within_output_precision_of_the_cap_is_none():
+    # The cap arrives as a float32 and can serialize as 150.0 while still
+    # comparing below it.
+    assert range_or_none(149.99996948242188) is None
+    assert range_or_none(149.99) == 149.99
+
+
+def test_max_range_counts_bullets_not_samples():
+    a, b = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
+    entries = [_entry(H1, 100, 10, a, rng=40.0), _entry(H1, 100, 60, a, rng=40.0),
+               _entry(H1, 101, 110, a, rng=40.0),
+               _entry(H1, 102, 200, b, rng=40.0), _entry(H1, 102, 250, b, rng=40.0),
+               _entry(H2, 102, 300, a, rng=12.0)]
+    census = RayCensus()
+    bullets = group_bullets(entries, BRIDGE, census)
+    assert [x.samples for x in bullets] == [3, 2, 1]
+    assert census.max_range == 40.0
+    assert census.max_range_count == 2
+
+
+def test_zero_direction_sample_is_dropped_and_counted():
+    d = (0.0, 1.0, 0.0)
+    entries = [_entry(H1, 100, 10, d),
+               _entry(H1, 101, 60, (0.0, 0.0, 0.0), rng=0.0),
+               _entry(H1, 102, 300, d)]
+    census = RayCensus()
+    [b] = group_bullets(entries, BRIDGE, census)
+    assert b.samples == 2
+    assert census.zero_direction_items == 1
+    assert census.to_dict()["zeroDirectionItems"] == 1

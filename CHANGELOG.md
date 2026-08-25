@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### shotRays: one aim ray per bullet (2026-08-25, issue #39)
+
+`PARSER_VERSION` 0.3.0.
+
+New round key `shotRays`: per bullet, `timeSecs`, `shooter`,
+`shooterUnknownReason`, `attribution`, `origin`, `direction`, `yawDeg`,
+`pitchDeg`, `rangeM`, `shotIndex`. Spec:
+`docs/specs/2026-08-25-shot-rays-design.md`.
+
+**Framing decoded.** The ray lives in a movement-section record tagged
+`607385fe 38010100`, one handle per weapon entity, as kind `06` items of a
+small typed list after a 122-byte header (findings session 4). The item
+grammar consumes every byte of 2,680 of 2,680 solo records and 11,490 of
+11,530 ranked; the 40 leftovers carry no rays and are census entries. Every
+spurious non-shot ray sits under other tags and is excluded by construction.
+
+**Bullets are exact.** Consecutive identical direction per handle is one
+bullet: 14, 51 and 94 on the Oregon rounds against 14, 49 + 2 warm-up shots
+and 94 written down before parsing.
+
+**Attribution is geometric** (nearest position trace within 1.5 m, runner-up
+at least 2 m farther) and labeled as such; `rangeM` is null at or above
+150 m, the no-hit cap.
+
+**Two fixes the gate found.** The no-hit cap arrives as a float32 one or two
+ulps below 150.0 (149.99997 and 149.99998), so `rangeM` now nulls any value
+that rounds to 150.00 instead of emitting the cap as a range. Lone
+zero-direction ray samples (5 in the corpus) are not bullets; `group_bullets`
+skips them and counts them in a new census key `zeroDirectionItems`.
+
+**Gates.** Invariants: Tier 1 clean including five new `ray.*` checks; new
+Tier 2 floors rayAttribution 77.63% (14166 of 18248 rays), rayShotLink
+29.18% (5324 of 18248), pinnedMatches 22. Parity harness unchanged at net
+100.0%. `shotAttribution` was re-seeded from 50.6 to 50.23: pinning the Oregon
+solo match added 162 shots with nothing to attribute to the denominator while
+the numerator stayed at 10918, a corpus change rather than a regression. The
+exception is recorded in the floors file note.
+
 ### Phase 5 research: the per-shot aim ray is decoded (2026-08-24, issue #38)
 
 No `PARSER_VERSION` change. This is research plus tooling; no parser output moved,
