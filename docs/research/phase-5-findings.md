@@ -451,3 +451,235 @@ both exist at ms 1792725) is new input for the undercount issue.
    could not find anywhere per-tick. Whether the same payload appears
    outside shots (aim-punch, gadget aim) is unexplored; burst 0 at spawn
    suggests at least one non-shot emission exists.
+
+## Session 2 (2026-08-24): validated on R02/R03, confirmed in ranked, origin resolves the shooter
+
+**Outcome: the aim-ray record tracks recoil.** All three required
+separations hold with wide numeric margins, the per-dump burst counts equal
+the rounds actually fired to the round (which the ammo magazine property
+independently confirms), the record exists with the same layout in a real
+ranked round at 10-player scale where its bursts align to parsed shot
+times, and its origin point identifies the shooter unambiguously for 86.9%
+of ranked bursts. A correction landed mid-session: the R4-C magazine holds
+25 + 1 chambered and the PDW9 holds 50 + 1, not the 30/50 the task brief
+first stated. All arithmetic below uses the corrected capacities.
+
+### Method
+
+Extraction is the session 1 filter unchanged, over stream offsets 0 to
+`ClockTable(stream).region_start`. A burst is a run of entries with
+byte-identical direction bytes (grouping keyed by the direction bytes with
+a 20 KB locality window; on R03 this reproduces the simpler adjacency
+grouping exactly, 96 bursts both ways). Burst times for R02/R03 come from
+interpolating each ammo-decrement record's frame counter anchored into the
+movement section (the session 1 anchor method). For the ranked round that
+ad hoc anchoring mis-locked (only 120 of 500 magazine records carry the
+verified `04 mag 22 400ac829 04 pool 00x12 ctr` layout, and the first
+counter matched a coincidental offset 50 MB in, clamping every estimate to
+one value), so ranked burst times instead go through the production
+machinery: `recparser.movement.walk_movement` tick groups plus
+`recparser.positions.build_bridge`, bisecting each burst's offset into its
+tick group. Scratch scripts `t6_extract.py`, `t6_extract_mm.py`,
+`t6_extract_mm2.py`, `t6_separations.py`, `t6_issue28.py` (ephemeral, in
+the phase5-scratch directory).
+
+### Burst counts equal rounds fired (measured)
+
+Magazine-property value sequences, verbatim (`77ca96de` records in stream
+order; refill values in brackets are reload records, not shots):
+
+```
+R02 (R4-C): 25, 24, 23..0, [25], 24..0, [25]
+R03 (PDW9): 50, 49..0, [50], 49..7, [1, 51]
+```
+
+R02 spawns with 25 in the magazine plus one chambered. The two hip-fire
+taps come out of that first magazine (26 minus 2 leaves 24), so the
+uncompensated dump is 24 rounds, the dry reload refills to 25 with no
+chambered round, and the compensated dump is 25. R03's first dump is the
+full 50 + 1 = 51, the dry reload refills to 50, and the second dump fires
+43, leaving the 7 the ground truth wrote down. The final `[1, 51]` is the
+end-of-round tactical reload with 7 remaining: the magazine property lands
+on 51, directly showing this property includes the chambered round after a
+tactical reload (which is the corpus mag+1 already recorded in the 1v1
+ground-truth session).
+
+Burst counts against those rounds-fired figures:
+
+| dump | rounds fired | aim-ray bursts | shipped shots.py |
+|---|---|---|---|
+| R02 hip-fire taps | 2 | 2 | 1 (round-start shot missing) |
+| R02 uncompensated | 24 | **24** | 24 |
+| R02 compensated | 25 | **25** | 25 |
+| R03 uncompensated | 51 | **51** | 50 (round-start shot missing) |
+| R03 compensated | 43 | **43** | 43 real + 6 reload-artifact |
+
+Every count matches exactly. Two findings fall out. First, the earlier
+"5 to 6 rounds lost per dump" reading of shots.py was an artifact of the
+wrong 30-round capacity; against the true capacities the ammo-decrement
+proxy loses exactly one round per round of play (the round-start chambered
+shot, whose magazine record exists but has no prior value to diff), and
+nothing else. Second, R03's six shots sharing timestamp 1770.734 (the
+session 1 anomaly) have no aim-ray bursts at all and coincide with the
+`[1, 51]` reload records: they are a decrement-expansion artifact of the
+reload, not shots. The aim-ray record covers all 51 + 43 + 2 + 24 + 25
+real trigger pulls across both rounds, including both round-start shots.
+
+R03 also produced two single-entry filter false positives (offsets 815121
+and 1175001, direction (1.0, denormal, denormal), garbage distance
+1.37e11): degenerate bytes that pass the unit-norm test because the x
+component is exactly 1.0. Real bursts have 5 to 12 entries; a minimum
+burst size of 2 removes both.
+
+### The four dump patterns (measured)
+
+Per-shot pitch and unwrapped heading in firing order, first entry per
+burst, verbatim:
+
+```
+R02 uncompensated R4-C (24 shots, clock 1752.698 -> 1751.096):
+  pitch:   -1.6 +0.7 +2.1 +3.3 +5.1 +6.7 +8.2 +9.5 +10.7 +12.6 +14.3 +15.9 +17.4 +18.7 +20.6 +22.3 +23.9 +25.3 +27.3 +28.4 +28.4 +28.4 +28.4 +28.4
+  heading: +91.8 +91.5 +91.5 +91.4 +91.3 +90.5 +90.0 +89.8 +89.6 +89.7 +88.7 +88.5 +88.3 +88.2 +88.3 +87.3 +86.9 +86.8 +86.6 +86.9 +85.8 +85.2 +85.1 +84.8
+R02 compensated R4-C (25 shots, clock 1744.327 -> 1742.664):
+  pitch:   -1.2 +0.7 +1.0 +1.2 +1.3 +1.0 +1.0 +1.1 +0.9 +0.6 +0.8 +0.5 -0.1 -0.4 -0.9 -0.6 -0.5 -0.4 -0.4 -0.6 -0.5 -0.4 -0.3 -0.0 -0.3
+  heading: +90.7 +90.4 +90.3 +89.8 +88.4 +87.8 +88.0 +88.4 +89.1 +89.4 +90.0 +90.2 +90.4 +90.4 +90.2 +90.1 +90.6 +90.4 +90.6 +90.3 +90.2 +90.4 +90.1 +90.2 +90.3
+R03 uncompensated PDW9 (51 shots, clock 1785.436 -> 1781.678):
+  pitch:   -2.4 -0.7 +0.4 +1.4 +2.4 +3.7 +4.9 +6.0 +7.0 +8.0 +9.4 +10.8 +12.0 +13.1 +14.1 +15.5 +16.8 +18.0 +19.1 +20.1 +21.5 +22.8 +23.9 +25.0 +26.5 then +27.6 for all 26 remaining shots
+  heading: -176.5 falling monotonically with small wiggles to -183.8
+R03 compensated PDW9 (43 shots, clock 1776.047 -> 1772.890):
+  pitch:   all 43 shots within -2.9 to -0.6
+  heading: oscillates between -181.0 and -177.9 around -179
+```
+
+(The two abbreviated R03 lines are compressions of the full sequences in
+the task 6 report; nothing in them deviates from the summary.)
+
+Summary statistics, verbatim from `t6_separations.py`:
+
+```
+R02 uncompensated (R4-C): n=24 spanMs=1602 interval=69.65ms rpm=861
+  pitch: first=-1.60 max=+28.41 rise=30.01 plateauOnsetShot=19/24 riseRate=1.579 deg/shot range=30.01
+  heading: net=-6.94 (neg deltas 20/23) signChanges=6 maxAbsDelta=1.10
+R02 compensated   (R4-C): n=25 spanMs=1663 interval=69.29ms rpm=866
+  pitch: first=-1.20 max=+1.32 rise=2.52 plateauOnsetShot=4/25 riseRate=0.630 deg/shot range=2.52
+  heading: net=-0.41 (neg deltas 11/24) signChanges=9 maxAbsDelta=1.44
+R03 uncompensated (PDW9): n=51 spanMs=3758 interval=75.16ms rpm=798
+  pitch: first=-2.41 max=+27.61 rise=30.02 plateauOnsetShot=25/51 riseRate=1.201 deg/shot range=30.02
+  heading: net=-7.27 (neg deltas 31/50) signChanges=32 maxAbsDelta=1.29
+R03 compensated   (PDW9): n=43 spanMs=3157 interval=75.17ms rpm=798
+  pitch: first=-2.44 max=-0.61 rise=1.83 plateauOnsetShot=28/43 riseRate=0.065 deg/shot range=2.24
+  heading: net=+1.19 (neg deltas 18/42) signChanges=23 maxAbsDelta=1.14
+```
+
+The R01-derived heading convention (rightward drift means decreasing
+heading) turns the ground-truth wall patterns into these predictions, and
+all four match: both uncompensated dumps climb and drift right; both
+compensated dumps stay flat.
+
+### The three required separations, all PASS
+
+**(a) R02 uncompensated vs compensated (same weapon):** pitch rise 30.01
+degrees vs total pitch range 2.52 degrees, a 12x separation. Uncompensated
+heading falls monotonically (20 of 23 deltas negative, net -6.94 degrees,
+rightward); compensated heading nets -0.41 degrees with 9 sign changes.
+The transcribed pattern maps point for point: "stops going up and just
+goes right" is the measured hard plateau (+28.40 to +28.41, spread 0.01
+degrees, for the last 5 shots) while heading kept falling 86.9 to 84.8;
+"levels off but going right/left, then down a little" is the measured peak
+of +1.32 by shot 4, drift down to -0.9, and the 87.8-to-90.7 heading
+wobble.
+
+**(b) R03 uncompensated vs compensated (same weapon):** pitch rise 30.02
+degrees vs range 2.24 degrees, a 13x separation. Uncompensated nets -7.27
+degrees of rightward heading; compensated nets +1.19 degrees with 23 sign
+changes in 42 deltas, which is the transcribed "little zig zags back and
+forth" as a number. One honest divergence from the transcription: the
+ground truth reads as the climb stopping "with maybe 3 or so shots left",
+but the measured plateau starts at shot 25 of 51 and holds for 26 shots.
+Plateau existence and ordering match the wall pattern; the shooter's
+recalled count of the plateau leg does not. The transcription was written
+from memory of a wall of bullet holes, and a 26-shot row at constant
+height reads the same as a 3-shot one once the holes overlap; recorded as
+a divergence, not smoothed over (interpretation).
+
+**(c) R4-C vs PDW9, uncompensated (different weapons):** climb rate 1.579
+vs 1.201 degrees per shot; plateau onset at shot 19 vs shot 25; plateau
+value +28.41 vs +27.61 (0.80 degrees apart against within-plateau spreads
+of 0.01 and 0.02 degrees, so the weapons separate at roughly 40x the
+noise); inter-shot interval 69.65 vs 75.16 ms, which is 861 vs 798 rounds
+per minute against the two weapons' known 860 and 800 RPM fire rates
+(interpretation of the cadence; the intervals themselves are measured).
+
+### Ranked confirmation at 10-player scale (structural)
+
+Round: `Match-2026-07-18_19-32-53-22740-R01.rec` from the MatchReplay
+corpus, Ranked on ChaletY10, 10 players, 533 parsed shots, stream
+57,124,993 bytes with the live region at 56,472,320. Measured:
+
+- The filter finds 6,103 entries; the dominant consecutive-entry stride is
+  50 bytes (3,137 of the sub-200-byte gaps), the same layout. Max
+  unit-norm deviation over all entries is 0.008.
+- 504 real bursts (minimum size 2, non-denormal direction), median 10
+  byte-identical entries per burst, the same 5-to-12 repetition seen solo.
+- Burst-to-shot alignment through the tick-group bridge: 93.1% of bursts
+  are within 100 ms of a parsed shot (median distance 28 ms); 88.0% of
+  parsed shots have a burst within 100 ms.
+- Non-shot emissions exist and are identifiable: 181 single-entry bursts
+  and 15 denormal-direction bursts (the R03 false-positive class), plus
+  three degenerate large bursts (two of 130 entries at exact pitch 45,
+  heading 90, distance NaN at the round-start boundary, one of 328 entries
+  at the zero origin). None survive the minimum-size-2 plus
+  finite-distance screen.
+
+What this cannot establish without hand-written ground truth: that every
+burst is a trigger pull and every trigger pull a burst (no true per-player
+round counts exist for a ranked match). The structural read is consistent
+with exactly that, and the 533-vs-504 gap is not evidence against it,
+because shots.py both misses round-start shots and expands reloads (both
+mechanisms measured above). One layout note: the first distance field
+never shows Oregon's 500.20 no-hit value here; its maximum is exactly
+150.00, so the sentinel (or trace cap) appears to be map- or
+context-dependent (open question).
+
+### Issue #28, tenth avenue: the firing origin identifies the shooter
+
+Measurement only, on the ranked round's 504 real bursts against the
+parsed per-player position traces (`t6_issue28.py`; trace position at the
+burst's bridged time, holding the last keyframe through stationary
+silences; players referred to by index only):
+
+- 88.7% of bursts have a player trace within 1.5 m of the firing origin
+  (median nearest distance 0.46 m, p90 0.67 m).
+- **86.9% of all bursts resolve to a single player unambiguously** (98.0%
+  of the matched ones), at a runner-up margin of at least 2 m; the median
+  runner-up margin is 5.65 m, p10 2.70 m.
+- Attributed bursts span 8 of the 10 player indices (counts 107, 100, 64,
+  60, 38, 34, 28, 7), so the record carries every player's fire, not just
+  the recording player's.
+- The origin sits a median 1.18 m above the matched trace root (p10 0.86,
+  p90 1.40), the same weapon-height geometry the solo round showed.
+
+The 11.3% with no trace within 1.5 m are unexplained in detail
+(candidates: trace attribution gaps, which phase 3 measured at 89.1%, and
+bridge-time jitter on moving shooters); they are recorded, not excused.
+This is the strongest ownership signal issue #28 has produced: nine
+avenues gave nothing, and the tenth gives an unambiguous shooter for
+86.9% of shots with no decoding of the weapon-entity link at all. Not a
+fix, and not shipped; the number is the point.
+
+### Open questions added this session
+
+1. The no-hit or trace-cap value of the two distance fields differs by
+   context (500.20 on Oregon, maximum exactly 150.00 on Chalet ranked);
+   which values the cap can take, and what selects it, is undecoded.
+2. The non-shot emission families now have three observed shapes
+   (single denormal entries, the paired 130-entry pitch-45 rays at round
+   start, the 328-entry zero-origin burst). What emits them is unknown;
+   all are trivially screened out.
+3. The R03 plateau-length divergence between transcription and
+   measurement stands as written; a future controlled recording could
+   count plateau shots deliberately.
+4. Productionization (the burst record's outer framing) remains undone
+   from session 1, and the ranked timing path adds a dependency worth
+   noting: burst timestamps at scale should come from the tick-group
+   bridge, not from ammo-anchor interpolation.
