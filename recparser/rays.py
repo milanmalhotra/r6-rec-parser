@@ -46,6 +46,7 @@ class RayCensus:
     ray_items: int = 0
     bullets: int = 0
     remainder_records: int = 0
+    zero_direction_items: int = 0
     unknown_item_kinds: dict = field(default_factory=dict)
     max_range: float | None = None
     max_range_count: int = 0
@@ -60,6 +61,7 @@ class RayCensus:
     def to_dict(self) -> dict:
         return {"taggedRecords": self.tagged_records, "rayItems": self.ray_items,
                 "bullets": self.bullets, "remainderRecords": self.remainder_records,
+                "zeroDirectionItems": self.zero_direction_items,
                 "unknownItemKinds": dict(self.unknown_item_kinds),
                 "maxRange": self.max_range, "maxRangeCount": self.max_range_count,
                 "weaponIds": dict(self.weapon_ids)}
@@ -145,6 +147,10 @@ def group_bullets(entries: list[RayEntry], bridge, census: RayCensus) -> list[Bu
     last_by_handle: dict[bytes, Bullet] = {}
     last_dir: dict[bytes, bytes] = {}
     for e in entries:
+        # A zero direction is a weapon with no bullet in flight, not a shot.
+        if e.direction == (0.0, 0.0, 0.0):
+            census.zero_direction_items += 1
+            continue
         if last_dir.get(e.handle) == e.direction_bytes:
             last_by_handle[e.handle].samples += 1
             continue
@@ -170,7 +176,9 @@ def yaw_pitch(direction: tuple) -> tuple[float, float]:
 
 
 def range_or_none(value: float) -> float | None:
-    return None if value >= NO_HIT_RANGE_M else value
+    """The cap arrives as a float32 that can sit a hair under 150 and still
+    serialize as 150.0, so compare at output precision."""
+    return None if round(value, 2) >= NO_HIT_RANGE_M else value
 
 
 def _position_at(pp, t_s: float) -> tuple | None:

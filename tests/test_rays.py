@@ -321,3 +321,22 @@ def test_ray_to_dict_has_exactly_the_contract_fields():
                  "attribution": "geometric", "origin": [0.0, 0.0, 0.0],
                  "direction": [0.0, 1.0, 0.0], "yawDeg": 0.0, "pitchDeg": 0.0,
                  "rangeM": 12.34, "shotIndex": 3}
+
+
+def test_range_within_output_precision_of_the_cap_is_none():
+    # The cap arrives as a float32 and can serialize as 150.0 while still
+    # comparing below it.
+    assert range_or_none(149.99996948242188) is None
+    assert range_or_none(149.99) == 149.99
+
+
+def test_zero_direction_sample_is_dropped_and_counted():
+    d = (0.0, 1.0, 0.0)
+    entries = [_entry(H1, 100, 10, d),
+               _entry(H1, 101, 60, (0.0, 0.0, 0.0), rng=0.0),
+               _entry(H1, 102, 300, d)]
+    census = RayCensus()
+    [b] = group_bullets(entries, BRIDGE, census)
+    assert b.samples == 2
+    assert census.zero_direction_items == 1
+    assert census.to_dict()["zeroDirectionItems"] == 1

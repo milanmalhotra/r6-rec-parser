@@ -148,3 +148,12 @@ def test_aggregate_counts_sees_denominator_movement_the_ratio_hides():
     before = aggregate_counts([{"killsAccounted": (2, 4)}])
     after = aggregate_counts([{"killsAccounted": (1, 2)}])
     assert before["killsAccounted"] != after["killsAccounted"]
+
+
+def test_ray_metrics_count_attribution_and_links():
+    rd = {"shotRays": [
+        {"shooter": "A", "shotIndex": 0}, {"shooter": None, "shotIndex": None},
+        {"shooter": "B", "shotIndex": None}]}
+    m = round_metrics(rd)
+    assert m["rayAttribution"] == (2, 3)
+    assert m["rayShotLink"] == (1, 3)

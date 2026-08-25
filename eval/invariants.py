@@ -11,6 +11,7 @@ defects this project actually shipped were visible only when two modules
 were read together.
 """
 
+import math
 from collections import Counter
 
 
@@ -130,12 +131,44 @@ def check_shot_kill_agreement(round_d: dict) -> list[tuple[str, str]]:
     return out
 
 
+RAY_SENTINEL_M = 150.0
+
+
+def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
+    """Structural sanity of shotRays and its link into shots[]."""
+    out: list[tuple[str, str]] = []
+    rays = round_d.get("shotRays") or []
+    shots = round_d.get("shots") or []
+    prev_t = None
+    for i, r in enumerate(rays):
+        t = r.get("timeSecs")
+        if prev_t is not None and t is not None and t > prev_t:
+            out.append(("ray.unsorted", f"ray {i} at t={t} follows t={prev_t}"))
+        prev_t = t
+        d = r.get("direction") or []
+        if len(d) != 3 or abs(math.sqrt(sum(v * v for v in d)) - 1.0) > 1e-3:
+            out.append(("ray.direction-not-unit", f"ray {i} direction {d}"))
+        o = r.get("origin") or []
+        if len(o) != 3 or not all(math.isfinite(v) for v in o):
+            out.append(("ray.origin-not-finite", f"ray {i} origin {o}"))
+        rng = r.get("rangeM")
+        if rng is not None and rng >= RAY_SENTINEL_M:
+            out.append(("ray.range-is-sentinel", f"ray {i} rangeM {rng}"))
+        idx = r.get("shotIndex")
+        if idx is not None:
+            if idx < 0 or idx >= len(shots) or shots[idx].get("shooter") != r.get("shooter"):
+                out.append(("ray.shot-index-shooter-mismatch",
+                            f"ray {i} shooter {r.get('shooter')!r} -> shots[{idx}]"))
+    return out
+
+
 ALL_CHECKS = (
     check_referential_integrity,
     check_loadout_uniqueness,
     check_death_uniqueness,
     check_team_consistency,
     check_shot_kill_agreement,
+    check_shot_rays,
 )
 
 

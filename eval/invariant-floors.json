@@ -1,8 +1,8 @@
 {
-  "recordedOn": "2026-08-24",
+  "recordedOn": "2026-08-25",
   "note": "Floors are a MINIMUM, not an equality: an improved metric passes. Scored only over the pinned corpus roots listed below, because MatchReplay rotates at 30 folders and a rotating denominator produces false failures. pinnedMatches is the minimum count of pinned match folders: deleting a pinned match can raise the softest metrics, so the aggregate alone cannot detect corpus shrinkage. knownViolations records Tier 1 defects that are real but were out of scope when the gate shipped; each names its issue and must reference pinned matches only, because Tier 1 scores rotating folders too and a count sourced from a match the game later overwrites would fail as stale with no code change. Never lower a floor or raise a violation count to make this gate green.",
   "pinnedRoots": ["Saved GT Matches", "Saved Border Match"],
-  "pinnedMatches": 21,
+  "pinnedMatches": 22,
   "metrics": {
     "killsAccounted": 96.59,
     "causeExtraction": 100.0,
@@ -10,7 +10,9 @@
     "loadoutAttribution": 97.77,
     "shotAttribution": 50.6,
     "positionAttribution": 91.66,
-    "deathAlignment": 76.86
+    "deathAlignment": 76.86,
+    "rayAttribution": 77.63,
+    "rayShotLink": 29.18
   },
   "knownViolations": {}
 }
