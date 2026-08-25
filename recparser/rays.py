@@ -340,8 +340,9 @@ def read_rays(stream: bytes, positions, shots, strict: bool,
         shooter = reason = None
         attribution = "geometric"
         pawn = ownership.get(b.handle)
-        if pawn is not None and pawn in pawn_to_user:
-            shooter = pawn_to_user[pawn]
+        linked = pawn_to_user.get(pawn) if pawn is not None else None
+        if linked:
+            shooter = linked
             attribution = "handle"
             census.attributed_by_handle += 1
         else:

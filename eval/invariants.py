@@ -132,6 +132,8 @@ def check_shot_kill_agreement(round_d: dict) -> list[tuple[str, str]]:
 
 
 RAY_SENTINEL_M = 150.0
+RAY_ATTRIBUTIONS = ("handle", "geometric")
+RAY_REASONS = (None, "no_trace_match", "ambiguous_origin", "unnamed_owner")
 
 
 def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
@@ -159,6 +161,12 @@ def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
             if idx < 0 or idx >= len(shots) or shots[idx].get("shooter") != r.get("shooter"):
                 out.append(("ray.shot-index-shooter-mismatch",
                             f"ray {i} shooter {r.get('shooter')!r} -> shots[{idx}]"))
+        if r.get("attribution") not in RAY_ATTRIBUTIONS:
+            out.append(("ray.bad-attribution", f"ray {i} attribution {r.get('attribution')!r}"))
+        if r.get("shooterUnknownReason") not in RAY_REASONS:
+            out.append(("ray.bad-unknown-reason", f"ray {i} reason {r.get('shooterUnknownReason')!r}"))
+        if r.get("attribution") == "handle" and not r.get("shooter"):
+            out.append(("ray.handle-without-shooter", f"ray {i} handle attribution with no shooter"))
     return out
 
 
