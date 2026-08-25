@@ -133,8 +133,13 @@ Rays with `shooter` null are emitted, never dropped.
 ### Attribution
 
 For each bullet, the position of every attributed player trace at the bullet's time
-(last keyframe at or before, matching the research's method) is compared to the
-origin in the horizontal plane and in height:
+is compared to the origin in the horizontal plane and in height. The position is
+the last keyframe at or before the bullet (the research's method), and for a
+bullet earlier than the trace's first keyframe it is that first keyframe:
+keyframes are silent while a player stands still, so a player has not moved from
+that spot before it was taken (two round-start warm-up shots on Oregon R02 fire
+before the recorder's first keyframe). A dead player is not a candidate after
+their death.
 
 - nearest trace within 1.5 m: that player is the shooter, provided the runner-up is
   at least 2.0 m farther; otherwise `ambiguous_origin`.
