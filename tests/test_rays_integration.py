@@ -39,14 +39,6 @@ def test_bullet_counts_match_written_ground_truth(n, bullets):
 
 
 @skip
-def test_every_solo_bullet_is_attributed_to_the_recorder():
-    for n in (1, 2, 3):
-        rays = _round(n)["shotRays"]
-        assert all(r["shooter"] == RECORDER for r in rays), n
-        assert all(r["attribution"] == "geometric" for r in rays)
-
-
-@skip
 def test_r01_clamped_shots_decode_to_the_engine_pitch_limit():
     # Findings session 1 burst table: bursts 1, 7, 13 at +75.00 and 2, 8 at
     # -75.00; the other nine are within a few degrees of level.
@@ -70,3 +62,21 @@ def test_rays_are_sorted_by_descending_time_and_sane():
     for r in rays:
         x, y, z = r["direction"]
         assert abs((x * x + y * y + z * z) ** 0.5 - 1.0) < 1e-3
+
+
+@skip
+def test_oregon_bullets_still_attributed_to_the_recorder():
+    for n in (1, 2, 3):
+        rays = _round(n)["shotRays"]
+        assert all(r["shooter"] == RECORDER for r in rays), n
+        # every attribution is one of the two allowed methods
+        assert all(r["attribution"] in ("handle", "geometric") for r in rays), n
+
+
+@skip
+def test_oregon_link_covers_the_recorder():
+    # the solo round has one weapon channel; the link should map it and
+    # attribute at least some bullets by handle
+    c = _round(1)["_census"]["shotRays"]
+    assert c["linkCensus"]["mapped"] >= 1
+    assert c["attributedByHandle"] >= 1
