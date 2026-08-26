@@ -60,3 +60,25 @@ def test_shot_index_out_of_range_is_a_mismatch():
 def test_range_never_at_or_above_sentinel():
     names = [n for n, _ in check_shot_rays(_round([_ray(rangeM=150.0)]))]
     assert names == ["ray.range-is-sentinel"]
+
+
+def test_attribution_must_be_a_known_method():
+    names = [n for n, _ in check_shot_rays(_round([_ray(attribution="magic")]))]
+    assert names == ["ray.bad-attribution"]
+
+
+def test_unknown_reason_must_be_allowed():
+    names = [n for n, _ in check_shot_rays(_round([_ray(shooter=None, shooterUnknownReason="because")]))]
+    assert names == ["ray.bad-unknown-reason"]
+
+
+def test_handle_attribution_requires_a_shooter():
+    names = [n for n, _ in check_shot_rays(_round([_ray(shooter=None, attribution="handle",
+                                                        shooterUnknownReason=None)]))]
+    assert "ray.handle-without-shooter" in names
+
+
+def test_handle_and_unnamed_owner_are_allowed():
+    assert check_shot_rays(_round([_ray(attribution="handle", shooter="A")])) == []
+    assert check_shot_rays(_round([_ray(shooter=None, attribution="geometric",
+                                        shooterUnknownReason="unnamed_owner")])) == []

@@ -56,8 +56,10 @@ from the eval field set.
 
 - **Shot rays (novel)**: one entry per bullet fired by any player, with firing
   origin, unit direction, yaw and pitch, the ray's distance to level geometry
-  (never a body hit), a geometric shooter attribution and a link into
-  `shots[]`. Decoded from the weapon-state channel of the movement section.
+  (never a body hit), a shooter attribution and a link into `shots[]`. The
+  shooter comes from the file's own weapon-to-pawn ownership link where it names
+  the pawn, and falls back to geometric attribution otherwise. Decoded from the
+  weapon-state channel of the movement section.
   Bullet counts are exact against a controlled recording with the counts
   written down first (14, 51 and 94 bullets over three rounds).
 

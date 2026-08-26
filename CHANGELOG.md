@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### shotRays shooter from the file's ownership link (2026-08-25, issue #28)
+
+`PARSER_VERSION` 0.3.1.
+
+`shotRays[].shooter` now comes from the weapon-to-pawn ownership link the file
+carries, falling back to the geometric method only when the link cannot name the
+shooter. `attribution` gains the value `"handle"`; `shooterUnknownReason` gains
+`"unnamed_owner"` for a bullet whose owning pawn the parser could not name
+(issue #37). No field was renamed or removed. Spec:
+`docs/specs/2026-08-25-ownership-link-attribution-design.md`.
+
+**The decode.** The link is the `607385fe f014` sub-tag family, owned by the
+ray-item channel and keyed by the channel handle (not a single sub-tag), with
+the owning pawn handle repeated twice in the payload (findings session 5). Each
+record maps the weapon entity to the pawn firing it, so `shotRays[].shooter` is
+a file-exact decode where the pawn resolves to a name.
+
+The link is exact where it resolves and covers shooters the geometric method
+left blank. A pawn that resolves to an empty username falls through to geometry
+with `shooterUnknownReason` `"unnamed_owner"` rather than being labeled a named
+handle with no shooter. The remaining limit is pawn to player naming (issue
+#37), now the sole bottleneck for named-shooter coverage.
+
+**Gates.** Invariants: Tier 1 clean including three new attribution-method
+checks (`ray.bad-attribution`, `ray.bad-unknown-reason`,
+`ray.handle-without-shooter`); `rayAttribution` re-seeded upward from 77.63% to
+89.13%, new `rayHandleShare` 88.71% (share of attributed rays resolved by the
+link, not geometry). pinnedMatches 22. Parity harness unchanged at net 100.0%.
+
 ### shotRays: one aim ray per bullet (2026-08-25, issue #39)
 
 `PARSER_VERSION` 0.3.0.

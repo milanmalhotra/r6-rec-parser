@@ -360,3 +360,124 @@ def test_zero_direction_sample_is_dropped_and_counted():
     assert b.samples == 2
     assert census.zero_direction_items == 1
     assert census.to_dict()["zeroDirectionItems"] == 1
+
+
+from recparser.rays import (
+    CHANNEL_TAG, OWNER_SUBTAG_PREFIX,
+    build_ownership_map,
+)
+
+RAYH = b"\x58\x08\x00\xf0"
+PAWNH = b"\x4c\x0a\x00\xf0"
+RAYH2 = b"\xb3\x09\x00\xf0"
+PAWNH2 = b"\x0d\x0a\x00\xf0"
+
+
+def _owner_payload(pawn=PAWNH, ray=RAYH, length=175):
+    # f014-family payload owned by the ray-item channel; the pawn handle is
+    # repeated at +12 and +50 so it is the unique non-self repeated handle. The
+    # map key is the handle passed to _rec, not anything in the payload.
+    p = bytearray(b"\x00" * max(length, 54))
+    p[0:4] = CHANNEL_TAG
+    p[4:8] = b"\xf0\x14\x01\x01"
+    p[12:16] = pawn
+    p[50:54] = pawn
+    return bytes(p)
+
+
+def _owner_groups(payloads, handles=None):
+    handles = handles or [RAYH] * len(payloads)
+    stream = b"".join(_rec(h, p) for h, p in zip(handles, payloads)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), True, [])
+    return stream, groups
+
+
+def test_ownership_map_reads_pawn_as_repeated_handle_keyed_by_record_handle():
+    stream, groups = _owner_groups([_owner_payload(PAWNH)])
+    census = RayCensus()
+    assert build_ownership_map(stream, groups, census) == {RAYH: PAWNH}
+    assert census.link_records == 1
+    assert census.link_mapped == 1
+    assert census.link_form_lengths == {175: 1}
+
+
+def test_ownership_map_majority_vote_drops_an_off_form_outlier():
+    # two records for RAYH resolve PAWNH, one resolves PAWNH2; majority wins
+    payloads = [_owner_payload(PAWNH), _owner_payload(PAWNH),
+                _owner_payload(PAWNH2)]
+    stream, groups = _owner_groups(payloads)
+    assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
+
+
+def test_ownership_map_separates_two_ray_channels():
+    payloads = [_owner_payload(PAWNH), _owner_payload(PAWNH2)]
+    stream, groups = _owner_groups(payloads, handles=[RAYH, RAYH2])
+    m = build_ownership_map(stream, groups, RayCensus())
+    assert m == {RAYH: PAWNH, RAYH2: PAWNH2}
+
+
+def test_ownership_map_counts_an_unresolved_record():
+    # f014 family but no handle repeated: unresolved, not mapped, not guessed
+    p = CHANNEL_TAG + b"\xf0\x14\x01\x01" + b"\x00" * 8
+    stream, groups = _owner_groups([p])
+    census = RayCensus()
+    assert build_ownership_map(stream, groups, census) == {}
+    assert census.link_unresolved_records == 1
+    assert census.link_mapped == 0
+
+
+def test_ownership_map_ignores_non_owner_records():
+    # a real ray-tag record (sub-tag 38010100) is not f014 family
+    ray_payload = _ray_payload([_ray_item(), TAIL_ITEM])
+    stream = _rec(RAYH, ray_payload) + _rec(RAYH, _owner_payload(PAWNH)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), True, [])
+    assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
+
+
+def test_read_rays_prefers_the_link_when_pawn_is_named():
+    direction = (0.0, 1.0, 0.0)
+    ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
+    owner_p = _owner_payload(PAWNH, H1)          # H1 is the ray record handle used by _ray_payload tests
+    movement = (_rec(H1, ray_p) + _rec(H1, owner_p) + _tail(100)
+                + _rec(H1, ray_p) + _tail(105))
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    # positions: a player whose pawn is PAWNH, positioned far from the origin so
+    # geometry would NOT attribute them; the link must still name them.
+    named = PlayerPositions("Zoya", "binding", [(181.0, 99.0, 99.0, 0.0)], [], None, pawn=PAWNH)
+    rays, census = read_rays(stream, [named], [], strict=True, errors=[])
+    assert [r.shooter for r in rays] == ["Zoya"]
+    assert [r.attribution for r in rays] == ["handle"]
+    assert census.attributed_by_handle == 1
+    assert census.attributed_by_geometry == 0
+
+
+def test_read_rays_falls_back_to_geometry_when_no_ownership_record():
+    direction = (0.0, 1.0, 0.0)
+    ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
+    movement = _rec(H1, ray_p) + _tail(100) + _rec(H1, ray_p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    near = PlayerPositions("Ash", "binding", [(181.0, 1.0, 2.0, 0.0)], [], None, pawn=PAWNH)
+    rays, census = read_rays(stream, [near], [], strict=True, errors=[])
+    assert rays[0].shooter == "Ash"
+    assert rays[0].attribution == "geometric"
+    assert census.attributed_by_geometry == 1
+
+
+def test_read_rays_unnamed_owner_when_link_resolves_but_pawn_not_named():
+    direction = (0.0, 1.0, 0.0)
+    ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
+    owner_p = _owner_payload(PAWNH, H1)
+    movement = _rec(H1, ray_p) + _rec(H1, owner_p) + _tail(100) + _rec(H1, ray_p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    # a player exists but with a DIFFERENT pawn, and positioned far away, so neither
+    # the link naming nor geometry resolves the linked pawn PAWNH
+    other = PlayerPositions("Ela", "binding", [(181.0, 99.0, 99.0, 0.0)], [], None, pawn=b"\xaa\xbb\xcc\xf0")
+    rays, census = read_rays(stream, [other], [], strict=True, errors=[])
+    assert rays[0].shooter is None
+    assert rays[0].shooter_unknown_reason == "unnamed_owner"
+    assert census.unattributed == 1
+
+
+def test_version_is_0_3_1():
+    from recparser import PARSER_VERSION
+    assert PARSER_VERSION == "0.3.1"

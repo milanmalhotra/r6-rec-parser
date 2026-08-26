@@ -6,6 +6,7 @@ consecutive identical directions on one handle are one bullet."""
 import math
 import struct
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 
 from .errors import StreamError
@@ -14,6 +15,9 @@ from .positions import build_bridge
 from .proplog import ClockTable
 
 RAY_TAG = bytes.fromhex("607385fe38010100")
+CHANNEL_TAG = bytes.fromhex("607385fe")
+OWNER_SUBTAG_PREFIX = bytes.fromhex("f014")
+ZERO_HANDLE = bytes.fromhex("000000f0")
 ITEMS_AT = 122
 WEAPON_ID_AT = 106
 RAY_KIND = 0x06
@@ -27,6 +31,7 @@ ORIGIN_ABOVE_ROOT_M = 1.18
 HEIGHT_TOLERANCE_M = 1.0
 SHOT_LINK_TOLERANCE_S = 0.150
 YAW_OFFSET_DEG = 90.0         # atan2 heading to the shipped positions[].yaw frame
+UNNAMED_OWNER = "unnamed_owner"
 
 
 @dataclass
@@ -52,6 +57,13 @@ class RayCensus:
     max_range: float | None = None
     max_range_count: int = 0
     weapon_ids: dict = field(default_factory=dict)
+    link_records: int = 0
+    link_mapped: int = 0
+    link_unresolved_records: int = 0
+    link_form_lengths: dict = field(default_factory=dict)
+    attributed_by_handle: int = 0
+    attributed_by_geometry: int = 0
+    unattributed: int = 0
 
     def note_range(self, value: float) -> None:
         if self.max_range is None or value > self.max_range:
@@ -66,7 +78,14 @@ class RayCensus:
                 "zeroDirectionItems": self.zero_direction_items,
                 "unknownItemKinds": dict(self.unknown_item_kinds),
                 "maxRange": self.max_range, "maxRangeCount": self.max_range_count,
-                "weaponIds": dict(self.weapon_ids)}
+                "weaponIds": dict(self.weapon_ids),
+                "linkCensus": {"records": self.link_records,
+                               "mapped": self.link_mapped,
+                               "unresolvedRecords": self.link_unresolved_records,
+                               "formLengths": dict(self.link_form_lengths)},
+                "attributedByHandle": self.attributed_by_handle,
+                "attributedByGeometry": self.attributed_by_geometry,
+                "unattributed": self.unattributed}
 
 
 def _item_size(p: bytes, i: int) -> int | None:
@@ -133,6 +152,47 @@ def extract_ray_entries(stream: bytes, groups: list[TickGroup],
         for r in g.records:
             if stream[r.payload_start:r.payload_start + 8] == RAY_TAG:
                 out.extend(parse_ray_items(stream, r, g.frame, census, strict, errors))
+    return out
+
+
+def _repeated_pawn(p: bytes, own: bytes) -> bytes | None:
+    """The pawn is the handle repeated in the payload. Every f014 form names
+    the pawn twice (at +12/+50 or +16/+54) while other entities appear once, so
+    scan the whole payload for handle-like values (byte i+3 == 0xf0) and take the
+    unique one that repeats and is neither the record's own handle nor the null
+    handle. Ambiguous or absent means no map from this record."""
+    counts: Counter = Counter()
+    for i in range(len(p) - 3):
+        if p[i + 3] == 0xF0:
+            counts[p[i:i + 4]] += 1
+    pawns = [h for h, n in counts.items()
+             if n >= 2 and h != own and h != ZERO_HANDLE]
+    return pawns[0] if len(pawns) == 1 else None
+
+
+def build_ownership_map(stream: bytes, groups, census: RayCensus) -> dict[bytes, bytes]:
+    """ray channel handle -> pawn handle, from the 607385fe f014 records each ray
+    channel owns (findings s5). The record's own movement handle is the ray-item
+    channel the bullets are keyed by, so the map keys by it; the pawn is the
+    handle repeated in the payload, which is sub-tag-form independent. Majority
+    vote per ray handle guards an off-form record; a record that names no single
+    repeated pawn is counted, never guessed."""
+    votes: dict[bytes, Counter] = {}
+    for g in groups:
+        for r in g.records:
+            s = r.payload_start
+            if stream[s:s + 4] != CHANNEL_TAG or stream[s + 4:s + 6] != OWNER_SUBTAG_PREFIX:
+                continue
+            p = stream[s:s + r.length]
+            census.link_records += 1
+            census.link_form_lengths[r.length] = census.link_form_lengths.get(r.length, 0) + 1
+            pawn = _repeated_pawn(p, r.handle)
+            if pawn is None:
+                census.link_unresolved_records += 1
+                continue
+            votes.setdefault(r.handle, Counter())[pawn] += 1
+    out = {ray: c.most_common(1)[0][0] for ray, c in votes.items()}
+    census.link_mapped = len(out)
     return out
 
 
@@ -274,14 +334,31 @@ def read_rays(stream: bytes, positions, shots, strict: bool,
     census = RayCensus()
     entries = extract_ray_entries(stream, groups, census, strict, errors)
     bullets = group_bullets(entries, bridge, census)
+    ownership = build_ownership_map(stream, groups, census)
+    pawn_to_user = {pp.pawn: pp.username for pp in positions if pp.pawn}
     rays: list[ShotRay] = []
     for b in bullets:
-        shooter, reason = attribute_bullet(b, positions)
+        shooter = reason = None
+        attribution = "geometric"
+        pawn = ownership.get(b.handle)
+        linked = pawn_to_user.get(pawn) if pawn is not None else None
+        if linked:
+            shooter = linked
+            attribution = "handle"
+            census.attributed_by_handle += 1
+        else:
+            shooter, reason = attribute_bullet(b, positions)
+            if shooter is not None:
+                census.attributed_by_geometry += 1
+            else:
+                census.unattributed += 1
+                if pawn is not None:
+                    reason = UNNAMED_OWNER
         yaw, pitch = yaw_pitch(b.direction)
         rng = range_or_none(b.range)
         rays.append(ShotRay(
             time_in_seconds=round(b.ms / 1000.0, 3), shooter=shooter,
-            shooter_unknown_reason=reason, attribution="geometric",
+            shooter_unknown_reason=reason, attribution=attribution,
             origin=tuple(round(v, 2) for v in b.origin),
             direction=tuple(round(v, 4) for v in b.direction),
             yaw_deg=round(yaw, 1), pitch_deg=round(pitch, 2),

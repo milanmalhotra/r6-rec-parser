@@ -308,6 +308,7 @@ class PlayerPositions:
                            # genuinely held, sprint or not; hold last value
                            # across a gap, never interpolate one
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
+    pawn: bytes = b""     # this player's pawn movement handle (for the ownership link)
 
 
 def _death_for(trace_ms: list, kill_s: float, username: str,
@@ -394,7 +395,7 @@ def read_positions(stream: bytes, header, match_feedback,
             trace = resample_trace(trace, sample_hz)
         yaw_s = [(round(ms / 1000.0, 3), round(d, 1)) for ms, d in yaw[h]]
         out.append(PlayerPositions(username=player.username, attribution=how,
-                                   trace=trace, yaw=yaw_s, death=death))
+                                   trace=trace, yaw=yaw_s, death=death, pawn=h))
     return out
 
 

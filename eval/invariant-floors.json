@@ -11,8 +11,9 @@
     "shotAttribution": 50.23,
     "positionAttribution": 91.66,
     "deathAlignment": 76.86,
-    "rayAttribution": 77.63,
-    "rayShotLink": 29.18
+    "rayAttribution": 89.13,
+    "rayShotLink": 29.18,
+    "rayHandleShare": 88.71
   },
   "knownViolations": {}
 }

@@ -157,3 +157,13 @@ def test_ray_metrics_count_attribution_and_links():
     m = round_metrics(rd)
     assert m["rayAttribution"] == (2, 3)
     assert m["rayShotLink"] == (1, 3)
+
+
+def test_ray_handle_share_counts_link_attributions():
+    rd = {"shotRays": [
+        {"shooter": "A", "attribution": "handle", "shotIndex": None},
+        {"shooter": "B", "attribution": "geometric", "shotIndex": None},
+        {"shooter": None, "attribution": "geometric", "shotIndex": None}]}
+    m = round_metrics(rd)
+    assert m["rayAttribution"] == (2, 3)
+    assert m["rayHandleShare"] == (1, 2)   # 1 handle of 2 attributed rays
