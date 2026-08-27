@@ -26,6 +26,12 @@ ITEM_HEAD = 3
 ITEM_SIZES = {0x03: 0, 0x04: 4, RAY_KIND: RAY_LEN, 0x0a: 12}
 NO_HIT_RANGE_M = 150.0        # no Siege map has a 150 m sightline; caps seen: 150.0, 500.2
 MATCH_RADIUS_M = 1.5
+HIT_LINK_WINDOW_S = 0.5
+BODY_HEIGHT_M = 1.8
+HIT_LINK_ANGLE_DEG = 10.0
+TIME_ONLY_WINDOW_S = 0.150
+TARGET_ANGLE_DEG = 20.0
+_BODY_STEPS = 18        # 0.1 m sampling of the body segment
 RUNNER_UP_MARGIN_M = 2.0
 ORIGIN_ABOVE_ROOT_M = 1.18
 HEIGHT_TOLERANCE_M = 1.0
@@ -260,6 +266,41 @@ def _position_at(pp, t_s: float) -> tuple | None:
     neg = [-e[0] for e in trace]
     i = bisect_right(neg, -t_s) - 1
     return trace[max(i, 0)]
+
+
+def interp_position(trace: list, t_s: float) -> tuple | None:
+    """Linear interpolation on a countdown trace (descending t), clamped to
+    its ends. A trace is silent while a player stands still, so the clamp
+    is the player's real position, not a guess."""
+    if not trace:
+        return None
+    neg = [-e[0] for e in trace]
+    i = bisect_right(neg, -t_s)
+    if i == 0:
+        return trace[0][1:4]
+    if i >= len(trace):
+        return trace[-1][1:4]
+    a, b = trace[i - 1], trace[i]
+    span = a[0] - b[0]
+    f = (a[0] - t_s) / span if span else 0.0
+    return tuple(a[k] + f * (b[k] - a[k]) for k in (1, 2, 3))
+
+
+def body_angle(origin, direction, root) -> tuple[float, float]:
+    """Angle from the aim direction to the nearest point of the player's
+    vertical body segment (feet at root), and the distance to that point."""
+    best = (360.0, 0.0)
+    for k in range(_BODY_STEPS + 1):
+        p = (root[0], root[1], root[2] + BODY_HEIGHT_M * k / _BODY_STEPS)
+        v = (p[0] - origin[0], p[1] - origin[1], p[2] - origin[2])
+        n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        if n == 0.0:
+            return 0.0, 0.0
+        cos = (v[0] * direction[0] + v[1] * direction[1] + v[2] * direction[2]) / n
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, cos))))
+        if ang < best[0]:
+            best = (ang, n)
+    return best
 
 
 def attribute_bullet(bullet: Bullet, positions) -> tuple[str | None, str | None]:

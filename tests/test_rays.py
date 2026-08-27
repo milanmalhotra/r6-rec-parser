@@ -481,3 +481,53 @@ def test_read_rays_unnamed_owner_when_link_resolves_but_pawn_not_named():
 def test_version_is_0_3_1():
     from recparser import PARSER_VERSION
     assert PARSER_VERSION == "0.3.1"
+
+
+from recparser.rays import BODY_HEIGHT_M, body_angle, interp_position
+
+
+def test_interp_position_interpolates_between_bracketing_keyframes():
+    trace = [(100.0, 0.0, 0.0, 0.0), (90.0, 10.0, 0.0, 0.0)]
+    assert interp_position(trace, 95.0) == pytest.approx((5.0, 0.0, 0.0))
+
+
+def test_interp_position_clamps_to_the_trace_ends():
+    trace = [(100.0, 0.0, 0.0, 0.0), (90.0, 10.0, 0.0, 0.0)]
+    assert interp_position(trace, 120.0) == pytest.approx((0.0, 0.0, 0.0))
+    assert interp_position(trace, 80.0) == pytest.approx((10.0, 0.0, 0.0))
+
+
+def test_interp_position_empty_trace_is_none():
+    assert interp_position([], 95.0) is None
+
+
+def test_body_angle_is_zero_anywhere_along_the_segment():
+    origin = (0.0, 0.0, 1.2)
+    root = (0.0, 10.0, 0.0)
+    # aim at the feet, the chest, and the top of the head
+    for z in (0.0, 1.2, BODY_HEIGHT_M):
+        d = (0.0, 10.0, z - 1.2)
+        n = math.sqrt(sum(v * v for v in d))
+        angle, dist = body_angle(origin, tuple(v / n for v in d), root)
+        assert angle == pytest.approx(0.0, abs=0.5)
+        assert dist == pytest.approx(n, abs=0.1)
+
+
+def test_body_angle_above_the_head_is_measured_to_the_head():
+    origin = (0.0, 0.0, 1.2)
+    root = (0.0, 10.0, 0.0)
+    d = (0.0, 10.0, 4.0 - 1.2)
+    n = math.sqrt(sum(v * v for v in d))
+    angle, _ = body_angle(origin, tuple(v / n for v in d), root)
+    expected = math.degrees(math.atan2(4.0 - 1.2, 10.0) - math.atan2(BODY_HEIGHT_M - 1.2, 10.0))
+    assert angle == pytest.approx(expected, abs=0.5)
+
+
+def test_body_angle_downward_shot_at_the_legs_is_inside_the_link_window():
+    # the 1v1 round-1 case: 3.3 m away, pitch -12.6 degrees, aim below the hips
+    origin = (0.0, 0.0, 1.23)
+    root = (0.0, 3.3, 0.0)
+    pitch = math.radians(-12.6)
+    d = (0.0, math.cos(pitch), math.sin(pitch))
+    angle, _ = body_angle(origin, d, root)
+    assert angle < 10.0
