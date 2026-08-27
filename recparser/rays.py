@@ -459,7 +459,7 @@ def find_targets(rays: list[ShotRay], positions, census: RayCensus) -> None:
             census.rays_with_target += 1
 
 
-def read_rays(stream: bytes, positions, shots, strict: bool,
+def read_rays(stream: bytes, positions, shots, hits, strict: bool,
               errors: list[dict]) -> tuple[list[ShotRay], RayCensus]:
     """Decode shotRays for one round. Same hard failures as read_positions
     (no clock, no bridge table). Walks the movement section again; the walk
@@ -501,4 +501,6 @@ def read_rays(stream: bytes, positions, shots, strict: bool,
             range_m=None if rng is None else round(rng, 2), shot_index=None))
     rays.sort(key=lambda r: -r.time_in_seconds)
     link_shots(rays, shots)
+    link_hits(rays, hits, positions, census)
+    find_targets(rays, positions, census)
     return rays, census

@@ -250,7 +250,8 @@ def parse_round(path: str | Path, strict: bool = True,
         st.positions = []
     ray_census = RayCensus().to_dict()
     try:
-        st.rays, rc = read_rays(stream, st.positions, st.combat.shots, strict, errors)
+        st.rays, rc = read_rays(stream, st.positions, st.combat.shots,
+                                st.combat.hits, strict, errors)
         ray_census = rc.to_dict()
     except StreamError as e:
         if strict:

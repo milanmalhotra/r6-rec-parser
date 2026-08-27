@@ -300,7 +300,7 @@ def test_read_rays_end_to_end_on_synthetic_stream():
     positions = [_pp("A", [(181.0, 1.0, 2.0, 0.0)])]
     shots = [_shot(179.93, "A")]
     errors: list[dict] = []
-    rays, census = read_rays(stream, positions, shots, strict=True, errors=errors)
+    rays, census = read_rays(stream, positions, shots, [], strict=True, errors=errors)
     assert errors == []
     [r] = rays
     assert r.time_in_seconds == pytest.approx(179.918, abs=0.002)   # frame 100 on the bridge
@@ -316,7 +316,7 @@ def test_read_rays_tolerates_empty_positions_and_shots():
     p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2)), TAIL_ITEM])
     movement = _rec(H1, p) + _tail(100)
     stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
-    rays, _ = read_rays(stream, [], [], strict=True, errors=[])
+    rays, _ = read_rays(stream, [], [], [], strict=True, errors=[])
     [r] = rays
     assert (r.shooter, r.shooter_unknown_reason, r.shot_index) == (None, "no_trace_match", None)
 
@@ -325,11 +325,16 @@ def test_ray_to_dict_has_exactly_the_contract_fields():
     r = _ray(100.0, "A")
     r.range_m = 12.34
     r.shot_index = 3
+    r.hit_index = 7
+    r.hit_link = "geometric"
+    r.target = {"player": "V", "missDeg": 1.2, "distanceM": 9.87}
     d = _ray_to_dict(r)
     assert d == {"timeSecs": 100.0, "shooter": "A", "shooterUnknownReason": None,
                  "attribution": "geometric", "origin": [0.0, 0.0, 0.0],
                  "direction": [0.0, 1.0, 0.0], "yawDeg": 0.0, "pitchDeg": 0.0,
-                 "rangeM": 12.34, "shotIndex": 3}
+                 "rangeM": 12.34, "shotIndex": 3, "hitIndex": 7,
+                 "hitLink": "geometric",
+                 "target": {"player": "V", "missDeg": 1.2, "distanceM": 9.87}}
 
 
 def test_range_within_output_precision_of_the_cap_is_none():
@@ -446,7 +451,7 @@ def test_read_rays_prefers_the_link_when_pawn_is_named():
     # positions: a player whose pawn is PAWNH, positioned far from the origin so
     # geometry would NOT attribute them; the link must still name them.
     named = PlayerPositions("Zoya", "binding", [(181.0, 99.0, 99.0, 0.0)], [], None, pawn=PAWNH)
-    rays, census = read_rays(stream, [named], [], strict=True, errors=[])
+    rays, census = read_rays(stream, [named], [], [], strict=True, errors=[])
     assert [r.shooter for r in rays] == ["Zoya"]
     assert [r.attribution for r in rays] == ["handle"]
     assert census.attributed_by_handle == 1
@@ -459,7 +464,7 @@ def test_read_rays_falls_back_to_geometry_when_no_ownership_record():
     movement = _rec(H1, ray_p) + _tail(100) + _rec(H1, ray_p) + _tail(105)
     stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
     near = PlayerPositions("Ash", "binding", [(181.0, 1.0, 2.0, 0.0)], [], None, pawn=PAWNH)
-    rays, census = read_rays(stream, [near], [], strict=True, errors=[])
+    rays, census = read_rays(stream, [near], [], [], strict=True, errors=[])
     assert rays[0].shooter == "Ash"
     assert rays[0].attribution == "geometric"
     assert census.attributed_by_geometry == 1
@@ -474,15 +479,15 @@ def test_read_rays_unnamed_owner_when_link_resolves_but_pawn_not_named():
     # a player exists but with a DIFFERENT pawn, and positioned far away, so neither
     # the link naming nor geometry resolves the linked pawn PAWNH
     other = PlayerPositions("Ela", "binding", [(181.0, 99.0, 99.0, 0.0)], [], None, pawn=b"\xaa\xbb\xcc\xf0")
-    rays, census = read_rays(stream, [other], [], strict=True, errors=[])
+    rays, census = read_rays(stream, [other], [], [], strict=True, errors=[])
     assert rays[0].shooter is None
     assert rays[0].shooter_unknown_reason == "unnamed_owner"
     assert census.unattributed == 1
 
 
-def test_version_is_0_3_1():
+def test_version_is_0_4_0():
     from recparser import PARSER_VERSION
-    assert PARSER_VERSION == "0.3.1"
+    assert PARSER_VERSION == "0.4.0"
 
 
 def test_interp_position_interpolates_between_bracketing_keyframes():
@@ -666,3 +671,24 @@ def test_find_targets_rounds_to_the_contract_precision():
     find_targets([r], [a], RayCensus())
     assert r.target["missDeg"] == round(r.target["missDeg"], 1)
     assert r.target["distanceM"] == round(r.target["distanceM"], 2)
+
+
+def test_read_rays_end_to_end_links_a_hit_and_a_target():
+    origin, direction = (1.0, 2.0, 1.2), (0.0, 1.0, 0.0)
+    p = _ray_payload([_ray_item(origin=origin, direction=direction, rng=500.2),
+                      EMPTY, TAIL_ITEM])
+    movement = _rec(H1, p) + _tail(100) + _rec(H1, p) + _tail(105)
+    stream = movement + _frame(99, _clock_record(180010)) + _frame(110, _clock_record(179000))
+    t_ray = 179.918
+    root = (origin[0] + 10 * direction[0], origin[1] + 10 * direction[1],
+            origin[2] + 10 * direction[2] - 1.0)
+    positions = [_pp("A", [(181.0, 1.0, 2.0, 0.0)]), _pp("V", [(181.0, *root)])]
+    shots = [_shot(179.93, "A")]
+    errors: list[dict] = []
+    rays, census = read_rays(stream, positions, shots, [_hit(t_ray, "V")],
+                             strict=True, errors=errors)
+    assert errors == []
+    ray = rays[0]
+    assert (ray.hit_index, ray.hit_link) == (0, "geometric")
+    assert ray.target["player"] == "V"
+    assert census.hits_linked_geometric == 1 and census.rays_with_target == 1
