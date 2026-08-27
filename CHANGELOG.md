@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### shotRays hit link and target block (2026-08-27, issue #40)
+
+`PARSER_VERSION` 0.4.0.
+
+Each `shotRays` entry gains `hitIndex` (index into `hits[]` of the hit the bullet
+caused, or null), `hitLink` (`"geometric"` or `"time-only"`, null with
+`hitIndex`) and `target` (`{"player", "missDeg", "distanceM"}`: the living player
+the aim pointed closest to within 20 degrees, or null). Nothing existing changed.
+Spec: `docs/specs/2026-08-27-shot-rays-hit-link-design.md`.
+
+**The rule uses no names.** A hit claims the unclaimed ray within 0.5 s whose
+aim points closest to the victim's 1.8 m body segment on the position trace,
+within 10 degrees. `hits[].shooter` is wrong for some non-fatal hits (issue #28)
+and the ray's pawn name is wrong for some fatal ones (issue #37); geometry is
+exact on both sides. An untraced victim links time-only when exactly one ray is
+within 150 ms; several rays leave it unlinked and counted as ambiguous.
+
+**Ground truth.** On the controlled 1v1 every hit that has a ray links (4 of 4);
+the other 4 have no ray in the file at all, a Part 1 ray-channel gap recorded in
+findings session 6. On the Chalet ranked match 81 of 93 traced hits link, median
+0.6 degrees. Chalet round 1, 23 of 30 hits linked geometrically, is pinned in
+`tests/test_rays_integration.py`.
+
+**Census.** `_census.shotRays.hitLink` counts hits total, geometric, time-only,
+ambiguous, no-ray, unlinked-traced and links on unattributed rays;
+`raysWithTarget` counts targets. Over the whole Chalet match: 81 geometric, 1
+time-only, 21 ambiguous, 4 no-ray and 9 unlinked-traced of 116 hits, with 1019
+of 1491 rays carrying a target.
+
+**Gates.** Invariants: Tier 1 clean with seven new checks (`ray.hit-index-*`,
+`ray.hit-link-mismatch`, `ray.bad-hit-link`, `ray.geometric-link-target-mismatch`,
+`ray.target-*`); new floors `hitLink` 65.21% (1108 of 1699 hits linked) and
+`rayTarget` 75.56% (14914 of 19739 rays) seeded from this run; the Chalet match
+pinned, `pinnedMatches` 22 to 23. Pinning Chalet enlarged the corpus and diluted
+four existing floors, re-seeded by explicit decision with every numerator higher
+than before: `causeResolution` 67.27 to 67.04 (335/498 to 358/534),
+`deathAlignment` 76.86 to 76.69 (362/471 to 385/502), `positionAttribution` 91.66
+to 90.8 (662/722 to 701/772) and `rayAttribution` 89.13 to 88.05 (16264/18248 to
+17381/19739). Parity: net 100.0%, 130 classified reference-bug entries, 0
+unexplained (raw 95.78%, 2954/3084).
+
 ### shotRays shooter from the file's ownership link (2026-08-25, issue #28)
 
 `PARSER_VERSION` 0.3.1.

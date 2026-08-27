@@ -1021,3 +1021,71 @@ limiting factor for a named-shooter attribution, and the reason Part 2 stalls, i
 the same: pawn to player naming (issue #37). +106 is a dead end. The productionizable
 result is the ownership link as the issue #28 attribution path; the geometric-origin
 path of Part 2 is weaker and need not be productionized on its own.
+
+## Session 6 (2026-08-27): bullets linked to hits by geometry, and the target block
+
+Spec `docs/specs/2026-08-27-shot-rays-hit-link-design.md`, issue #40. Every
+number here was measured on 2026-08-27 before the spec was written.
+
+### Names are unreliable on both sides of the link
+
+On the Chalet ranked match (5 rounds, 116 hits, 1491 rays) a ray of some shooter
+sits within 150 ms of 107 of 116 hits, but 41 of those windows hold rays from
+more than one named shooter, and the nearest-in-time ray points at the victim
+within 10 degrees only 44 of 82 times. Among the 69 hits where geometry picks a
+ray with names on both sides, `hits[].shooter` and the ray's shooter disagree 16
+times, 8 on fatal hits. Fatal-hit shooters are kill-feed verified, so in those 8
+the ray's pawn name is wrong (issue #37); the pairs are systematic
+(`c0xbr0..TTV` against `JustCxrPs`). The non-fatal disagreements are issue #28.
+The shipped rule therefore uses no names.
+
+### The rule, and what chose the constants
+
+Victim as a 1.8 m vertical body segment above the trace root; candidate rays
+within 0.5 s; the smallest angle from the aim direction to the segment wins
+within 10 degrees; each hit and each ray claimed once. A single feet-level point
+put the 1v1's two downward leg shots (3.3 m, pitch -12.6) at 10.1 and 10.4
+degrees; the segment puts them at 4.8 and 6.2. On Chalet the segment rule links
+81 of 93 traced hits (median 0.6 degrees, p75 2.2), identical at 5 or 10
+degrees and at 1.6, 1.8 or 2.0 m.
+
+Occlusion (victim no farther than `rangeM` + 0.3 m) removes 3 of the links and
+a third of all targets, because `rangeM` stops at penetrable cover. Not applied.
+
+### Ground truth
+
+Controlled 1v1 Border `Match-2026-08-23_18-32-46-18252`, 8 hits written down:
+every hit that has a ray links, 4 of 4, largest angle 6.2 degrees. The other 4
+hits have no ray of any shooter within 0.5 s and coincide exactly with the 4
+`shots[]` entries with no ray within 0.3 s: round 1 at clock 1725.7 and 1726.8,
+round 2 at 1721.5 (the Kapkan headshot kill) and 1727.5. Rounds hold 122 and 98
+rays against 130 and 108 counted shots.
+
+**The ray channel misses bullets that the ammo decrement records.** Part 1
+validated bullet counts only on the Oregon solo rounds, one weapon dumping
+magazines at a wall. Which records carry the missing engagement bullets is open
+and is the ceiling on `hitLink`. It is a decode gap, not a format limit.
+
+Oregon solo `Match-2026-08-24_17-44-55-48452`: no links, no targets.
+
+### Two defects the implementation surfaced
+
+The target block excludes the shooter's own trace, and the first version did it
+by dropping every trace within 1.5 m of the firing origin. That radius is wider
+than a point-blank engagement: on the 1v1 a victim standing 1.49 m away was
+dropped along with the shooter and the bullet got no target. Only the single
+nearest trace is dropped now, so anyone else in the room stays a candidate.
+
+Deaths are recorded at whole seconds, which makes a victim look dead before the
+bullet that killed them. A killing shot fired at 112.961 saw its victim already
+dead at 113.0 on the countdown clock, so the living-players filter removed the
+one player the bullet was pointed at. A ray that carries a geometric hit link
+now takes the linked victim as its target by construction, ahead of the filter.
+Separately, unattributed traces are never candidates: before that rule one
+ranked match produced targets with empty player names.
+
+### Open after session 6
+
+- The missing-bullet records above (issue to be filed against Part 1).
+- The 8 fatal-hit pawn-name conflicts as a lead on issue #37.
+- Occlusion as an optional flag on `target`.

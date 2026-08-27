@@ -131,7 +131,7 @@ within `TARGET_ANGLE_DEG = 20`, becomes the target; otherwise null. Friendly fir
 not filtered: a teammate in the sights is a teammate in the sights, and issue #2
 wants that stat.
 
-Measured on Chalet, 1069 of 1491 rays carry a target; on the 1v1, 77 of 220 (most
+Measured on Chalet with the shipped rule, 1019 of 1491 rays carry a target; on the 1v1, 77 of 220 (most
 of that recording is magazine dumps into walls).
 
 ## Output contract
