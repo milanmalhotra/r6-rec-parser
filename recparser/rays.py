@@ -70,6 +70,14 @@ class RayCensus:
     attributed_by_handle: int = 0
     attributed_by_geometry: int = 0
     unattributed: int = 0
+    hits_total: int = 0
+    hits_linked_geometric: int = 0
+    hits_linked_time_only: int = 0
+    hits_ambiguous: int = 0
+    hits_no_ray: int = 0
+    hits_unlinked_traced: int = 0
+    links_on_unattributed_rays: int = 0
+    rays_with_target: int = 0
 
     def note_range(self, value: float) -> None:
         if self.max_range is None or value > self.max_range:
@@ -91,7 +99,15 @@ class RayCensus:
                                "formLengths": dict(self.link_form_lengths)},
                 "attributedByHandle": self.attributed_by_handle,
                 "attributedByGeometry": self.attributed_by_geometry,
-                "unattributed": self.unattributed}
+                "unattributed": self.unattributed,
+                "hitLink": {"hitsTotal": self.hits_total,
+                            "geometric": self.hits_linked_geometric,
+                            "timeOnly": self.hits_linked_time_only,
+                            "ambiguous": self.hits_ambiguous,
+                            "noRay": self.hits_no_ray,
+                            "unlinkedTraced": self.hits_unlinked_traced,
+                            "onUnattributedRays": self.links_on_unattributed_rays},
+                "raysWithTarget": self.rays_with_target}
 
 
 def _item_size(p: bytes, i: int) -> int | None:
@@ -339,6 +355,9 @@ class ShotRay:
     pitch_deg: float
     range_m: float | None
     shot_index: int | None
+    hit_index: int | None = None
+    hit_link: str | None = None
+    target: dict | None = None
 
 
 def link_shots(rays: list[ShotRay], shots) -> None:
@@ -362,6 +381,59 @@ def link_shots(rays: list[ShotRay], shots) -> None:
         if best is not None:
             claimed.add(best[1])
             r.shot_index = best[1]
+
+
+def link_hits(rays: list[ShotRay], hits, positions, census: RayCensus) -> None:
+    """Each hit claims the unclaimed ray inside HIT_LINK_WINDOW_S whose aim
+    points closest to the victim's body; no names are consulted, because
+    both hits[].shooter and the ray's pawn name are known to be wrong at
+    times. An untraced victim gets a time-only link only when one ray is
+    in the window; two rays would be a coin flip."""
+    traces = {pp.username: pp.trace for pp in positions if pp.trace}
+    claimed: set[int] = set()
+    for hit_i, h in enumerate(hits):
+        census.hits_total += 1
+        t = h.time_in_seconds
+        trace = traces.get(h.victim)
+        if trace is None:
+            near = [i for i, r in enumerate(rays)
+                    if i not in claimed and abs(r.time_in_seconds - t) <= TIME_ONLY_WINDOW_S]
+            if len(near) == 1:
+                _claim(rays[near[0]], hit_i, "time-only", claimed, near[0], census)
+                census.hits_linked_time_only += 1
+            elif near:
+                census.hits_ambiguous += 1
+            else:
+                census.hits_no_ray += 1
+            continue
+        best = None
+        for i, r in enumerate(rays):
+            if i in claimed:
+                continue
+            dt = abs(r.time_in_seconds - t)
+            if dt > HIT_LINK_WINDOW_S:
+                continue
+            root = interp_position(trace, r.time_in_seconds)
+            angle, _ = body_angle(r.origin, r.direction, root)
+            key = (angle, dt)
+            if best is None or key < best[0]:
+                best = (key, i)
+        if best is None:
+            census.hits_no_ray += 1
+        elif best[0][0] <= HIT_LINK_ANGLE_DEG:
+            _claim(rays[best[1]], hit_i, "geometric", claimed, best[1], census)
+            census.hits_linked_geometric += 1
+        else:
+            census.hits_unlinked_traced += 1
+
+
+def _claim(ray: ShotRay, hit_i: int, kind: str, claimed: set[int], ray_i: int,
+           census: RayCensus) -> None:
+    ray.hit_index = hit_i
+    ray.hit_link = kind
+    claimed.add(ray_i)
+    if ray.shooter is None:
+        census.links_on_unattributed_rays += 1
 
 
 def read_rays(stream: bytes, positions, shots, strict: bool,

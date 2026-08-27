@@ -6,12 +6,14 @@ import pytest
 
 from _stream_builders import _clock_record, _frame, _rec, _tail
 from recparser.errors import StreamError
+from recparser.hits import Hit
 from recparser.movement import MovementRecord, walk_movement
 from recparser.positions import PlayerPositions, TimeBridge
 from recparser.rays import (
-    ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus, RayEntry, ShotRay,
-    attribute_bullet, extract_ray_entries, group_bullets, link_shots,
-    parse_ray_items, range_or_none, read_rays, yaw_pitch,
+    BODY_HEIGHT_M, ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus,
+    RayEntry, ShotRay, attribute_bullet, body_angle, extract_ray_entries,
+    group_bullets, interp_position, link_hits, link_shots, parse_ray_items,
+    range_or_none, read_rays, yaw_pitch,
 )
 from recparser.serialize import _ray_to_dict
 from recparser.shots import Shot
@@ -483,9 +485,6 @@ def test_version_is_0_3_1():
     assert PARSER_VERSION == "0.3.1"
 
 
-from recparser.rays import BODY_HEIGHT_M, body_angle, interp_position
-
-
 def test_interp_position_interpolates_between_bracketing_keyframes():
     trace = [(100.0, 0.0, 0.0, 0.0), (90.0, 10.0, 0.0, 0.0)]
     assert interp_position(trace, 95.0) == pytest.approx((5.0, 0.0, 0.0))
@@ -531,3 +530,97 @@ def test_body_angle_downward_shot_at_the_legs_is_inside_the_link_window():
     d = (0.0, math.cos(pitch), math.sin(pitch))
     angle, _ = body_angle(origin, d, root)
     assert angle < 10.0
+
+
+def _hit(t, victim):
+    return Hit(victim=victim, time="", time_in_seconds=t, hp_before=None, hp_after=50.0,
+               max_hp=100.0, damage=None, headshot=False, is_kill=False, shooter=None,
+               shooter_unknown_reason=None, derived=False, is_dbno=False)
+
+
+def _aimed(t, origin, at, shooter="A"):
+    """A ray at t from origin whose direction points at the world point `at`."""
+    d = (at[0] - origin[0], at[1] - origin[1], at[2] - origin[2])
+    n = math.sqrt(sum(v * v for v in d))
+    r = _ray(t, shooter)
+    r.origin = origin
+    r.direction = tuple(v / n for v in d)
+    return r
+
+
+def test_link_hits_picks_the_ray_pointing_at_the_victim_not_the_nearest_in_time():
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    on = _aimed(99.8, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))        # points at V's chest
+    off = _aimed(99.95, (0.0, 0.0, 1.2), (10.0, 0.0, 1.0))      # 90 degrees away
+    rays = [off, on]
+    census = RayCensus()
+    link_hits(rays, [_hit(99.9, "V")], [victim], census)
+    assert (on.hit_index, on.hit_link) == (0, "geometric")
+    assert (off.hit_index, off.hit_link) == (None, None)
+    assert census.hits_linked_geometric == 1 and census.hits_total == 1
+
+
+def test_link_hits_claims_each_hit_and_each_ray_once_nearest_time_wins_ties():
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    a = _aimed(99.7, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    b = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    rays = [b, a]
+    link_hits(rays, [_hit(99.9, "V"), _hit(99.7, "V")], [victim], RayCensus())
+    assert b.hit_index == 0 and a.hit_index == 1
+
+
+def test_link_hits_outside_the_angle_window_is_unlinked_traced():
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (3.0, 10.0, 1.0))         # about 17 degrees off
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [victim], census)
+    assert r.hit_index is None
+    assert census.hits_unlinked_traced == 1
+
+
+def test_link_hits_outside_the_time_window_is_no_ray():
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(98.0, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [victim], census)
+    assert r.hit_index is None and census.hits_no_ray == 1
+
+
+def test_link_hits_time_only_for_untraced_victim_with_exactly_one_ray():
+    r = _ray(99.9, "A")
+    census = RayCensus()
+    link_hits([r], [_hit(100.0, "V")], [], census)
+    assert (r.hit_index, r.hit_link) == (0, "time-only")
+    assert census.hits_linked_time_only == 1
+
+
+def test_link_hits_untraced_victim_with_two_rays_is_ambiguous():
+    rays = [_ray(100.05, "A"), _ray(99.95, "B")]
+    census = RayCensus()
+    link_hits(rays, [_hit(100.0, "V")], [], census)
+    assert [r.hit_index for r in rays] == [None, None]
+    assert census.hits_ambiguous == 1
+
+
+def test_link_hits_links_a_ray_whose_shooter_is_null_and_counts_it():
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0), shooter=None)
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [victim], census)
+    assert r.hit_index == 0
+    assert census.links_on_unattributed_rays == 1
+
+
+def test_link_hits_fatal_hit_after_the_last_keyframe_uses_the_last_keyframe():
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0), (99.5, 0.0, 12.0, 0.0)],
+                 death={"timeSecs": 99.4, "x": 0.0, "y": 12.0, "z": 0.0})
+    r = _aimed(99.3, (0.0, 0.0, 1.2), (0.0, 12.0, 1.0))
+    link_hits([r], [_hit(99.3, "V")], [victim], RayCensus())
+    assert r.hit_index == 0
+
+
+def test_ray_census_dict_carries_the_hit_link_counts():
+    d = RayCensus().to_dict()
+    assert d["hitLink"] == {"hitsTotal": 0, "geometric": 0, "timeOnly": 0, "ambiguous": 0,
+                            "noRay": 0, "unlinkedTraced": 0, "onUnattributedRays": 0}
+    assert d["raysWithTarget"] == 0
