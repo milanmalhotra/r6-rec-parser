@@ -134,6 +134,8 @@ def check_shot_kill_agreement(round_d: dict) -> list[tuple[str, str]]:
 RAY_SENTINEL_M = 150.0
 RAY_ATTRIBUTIONS = ("handle", "geometric")
 RAY_REASONS = (None, "no_trace_match", "ambiguous_origin", "unnamed_owner")
+RAY_HIT_LINKS = {"geometric", "time-only"}
+RAY_TARGET_WINDOW_DEG = 20.0
 
 
 def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
@@ -141,6 +143,9 @@ def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     rays = round_d.get("shotRays") or []
     shots = round_d.get("shots") or []
+    hits = round_d.get("hits") or []
+    roster = _roster(round_d)
+    seen_hits: set[int] = set()
     prev_t = None
     for i, r in enumerate(rays):
         t = r.get("timeSecs")
@@ -167,6 +172,27 @@ def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
             out.append(("ray.bad-unknown-reason", f"ray {i} reason {r.get('shooterUnknownReason')!r}"))
         if r.get("attribution") == "handle" and not r.get("shooter"):
             out.append(("ray.handle-without-shooter", f"ray {i} handle attribution with no shooter"))
+        hi, link = r.get("hitIndex"), r.get("hitLink")
+        if (hi is None) != (link is None):
+            out.append(("ray.hit-link-mismatch", f"ray {i} hitIndex {hi!r} hitLink {link!r}"))
+        if link is not None and link not in RAY_HIT_LINKS:
+            out.append(("ray.bad-hit-link", f"ray {i} hitLink {link!r}"))
+        tgt = r.get("target")
+        if hi is not None:
+            if hi < 0 or hi >= len(hits):
+                out.append(("ray.hit-index-out-of-range", f"ray {i} hitIndex {hi} of {len(hits)} hits"))
+            else:
+                if hi in seen_hits:
+                    out.append(("ray.hit-index-repeated", f"ray {i} hitIndex {hi} claimed twice"))
+                seen_hits.add(hi)
+                if link == "geometric" and (tgt is None or tgt.get("player") != hits[hi].get("victim")):
+                    out.append(("ray.geometric-link-target-mismatch",
+                                f"ray {i} target {tgt!r} but hits[{hi}] victim {hits[hi].get('victim')!r}"))
+        if tgt is not None:
+            if tgt.get("missDeg") is None or tgt["missDeg"] > RAY_TARGET_WINDOW_DEG:
+                out.append(("ray.target-outside-window", f"ray {i} target {tgt!r}"))
+            if tgt.get("player") not in roster:
+                out.append(("ray.target-not-in-roster", f"ray {i} target {tgt!r}"))
     return out
 
 

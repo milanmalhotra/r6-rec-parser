@@ -9,13 +9,15 @@ def _ray(**kw):
     d = {"timeSecs": 100.0, "shooter": "A", "shooterUnknownReason": None,
          "attribution": "geometric", "origin": [0.0, 0.0, 0.0],
          "direction": [0.0, 1.0, 0.0], "yawDeg": 0.0, "pitchDeg": 0.0,
-         "rangeM": 10.0, "shotIndex": None}
+         "rangeM": 10.0, "shotIndex": None,
+         "hitIndex": None, "hitLink": None, "target": None}
     d.update(kw)
     return d
 
 
-def _round(rays, shots=()):
-    return {"shotRays": rays, "shots": list(shots)}
+def _round(rays, shots=(), hits=(), players=()):
+    return {"shotRays": rays, "shots": list(shots), "hits": list(hits),
+            "players": [{"username": p} for p in players]}
 
 
 def test_check_is_registered():
@@ -82,3 +84,42 @@ def test_handle_and_unnamed_owner_are_allowed():
     assert check_shot_rays(_round([_ray(attribution="handle", shooter="A")])) == []
     assert check_shot_rays(_round([_ray(shooter=None, attribution="geometric",
                                         shooterUnknownReason="unnamed_owner")])) == []
+
+
+HIT = {"victim": "V", "timeSecs": 100.0}
+
+
+def _names(rays, **kw):
+    return [n for n, _ in check_shot_rays(_round(rays, **kw))]
+
+
+def test_hit_index_must_point_inside_hits():
+    assert _names([_ray(hitIndex=1, hitLink="geometric")], hits=[HIT]) == ["ray.hit-index-out-of-range"]
+
+
+def test_hit_index_must_not_repeat():
+    rays = [_ray(hitIndex=0, hitLink="time-only"), _ray(timeSecs=99.0, hitIndex=0, hitLink="time-only")]
+    assert "ray.hit-index-repeated" in _names(rays, hits=[HIT])
+
+
+def test_hit_link_present_exactly_when_hit_index_is():
+    assert _names([_ray(hitIndex=0)], hits=[HIT]) == ["ray.hit-link-mismatch"]
+    assert _names([_ray(hitLink="geometric")]) == ["ray.hit-link-mismatch"]
+
+
+def test_hit_link_value_is_one_of_two():
+    assert _names([_ray(hitIndex=0, hitLink="guess")], hits=[HIT]) == ["ray.bad-hit-link"]
+
+
+def test_geometric_link_target_is_the_victim():
+    ok = _ray(hitIndex=0, hitLink="geometric", target={"player": "V", "missDeg": 1.0, "distanceM": 5.0})
+    assert _names([ok], hits=[HIT], players=["V"]) == []
+    bad = _ray(hitIndex=0, hitLink="geometric", target={"player": "W", "missDeg": 1.0, "distanceM": 5.0})
+    assert "ray.geometric-link-target-mismatch" in _names([bad], hits=[HIT], players=["V", "W"])
+
+
+def test_target_inside_window_and_in_roster():
+    far = _ray(target={"player": "V", "missDeg": 25.0, "distanceM": 5.0})
+    assert _names([far], players=["V"]) == ["ray.target-outside-window"]
+    ghost = _ray(target={"player": "Nobody", "missDeg": 1.0, "distanceM": 5.0})
+    assert _names([ghost], players=["V"]) == ["ray.target-not-in-roster"]
