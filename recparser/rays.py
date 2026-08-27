@@ -26,6 +26,12 @@ ITEM_HEAD = 3
 ITEM_SIZES = {0x03: 0, 0x04: 4, RAY_KIND: RAY_LEN, 0x0a: 12}
 NO_HIT_RANGE_M = 150.0        # no Siege map has a 150 m sightline; caps seen: 150.0, 500.2
 MATCH_RADIUS_M = 1.5
+HIT_LINK_WINDOW_S = 0.5
+BODY_HEIGHT_M = 1.8
+HIT_LINK_ANGLE_DEG = 10.0
+TIME_ONLY_WINDOW_S = 0.150
+TARGET_ANGLE_DEG = 20.0
+_BODY_STEPS = 18        # 0.1 m sampling of the body segment
 RUNNER_UP_MARGIN_M = 2.0
 ORIGIN_ABOVE_ROOT_M = 1.18
 HEIGHT_TOLERANCE_M = 1.0
@@ -64,6 +70,15 @@ class RayCensus:
     attributed_by_handle: int = 0
     attributed_by_geometry: int = 0
     unattributed: int = 0
+    hits_total: int = 0
+    hits_linked_geometric: int = 0
+    hits_linked_time_only: int = 0
+    hits_ambiguous: int = 0
+    hits_no_ray: int = 0
+    hits_unlinked_traced: int = 0
+    links_on_unattributed_rays: int = 0
+    linked_victim_not_closest: int = 0
+    rays_with_target: int = 0
 
     def note_range(self, value: float) -> None:
         if self.max_range is None or value > self.max_range:
@@ -85,7 +100,16 @@ class RayCensus:
                                "formLengths": dict(self.link_form_lengths)},
                 "attributedByHandle": self.attributed_by_handle,
                 "attributedByGeometry": self.attributed_by_geometry,
-                "unattributed": self.unattributed}
+                "unattributed": self.unattributed,
+                "hitLink": {"hitsTotal": self.hits_total,
+                            "geometric": self.hits_linked_geometric,
+                            "timeOnly": self.hits_linked_time_only,
+                            "ambiguous": self.hits_ambiguous,
+                            "noRay": self.hits_no_ray,
+                            "unlinkedTraced": self.hits_unlinked_traced,
+                            "onUnattributedRays": self.links_on_unattributed_rays,
+                            "linkedVictimNotClosest": self.linked_victim_not_closest},
+                "raysWithTarget": self.rays_with_target}
 
 
 def _item_size(p: bytes, i: int) -> int | None:
@@ -262,6 +286,41 @@ def _position_at(pp, t_s: float) -> tuple | None:
     return trace[max(i, 0)]
 
 
+def interp_position(trace: list, t_s: float) -> tuple | None:
+    """Linear interpolation on a countdown trace (descending t), clamped to
+    its ends. A trace is silent while a player stands still, so the clamp
+    is the player's real position, not a guess."""
+    if not trace:
+        return None
+    neg = [-e[0] for e in trace]
+    i = bisect_right(neg, -t_s)
+    if i == 0:
+        return trace[0][1:4]
+    if i >= len(trace):
+        return trace[-1][1:4]
+    a, b = trace[i - 1], trace[i]
+    span = a[0] - b[0]
+    f = (a[0] - t_s) / span if span else 0.0
+    return tuple(a[k] + f * (b[k] - a[k]) for k in (1, 2, 3))
+
+
+def body_angle(origin, direction, root) -> tuple[float, float]:
+    """Angle from the aim direction to the nearest point of the player's
+    vertical body segment (feet at root), and the distance to that point."""
+    best = (360.0, 0.0)
+    for k in range(_BODY_STEPS + 1):
+        p = (root[0], root[1], root[2] + BODY_HEIGHT_M * k / _BODY_STEPS)
+        v = (p[0] - origin[0], p[1] - origin[1], p[2] - origin[2])
+        n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        if n == 0.0:
+            return 0.0, 0.0
+        cos = (v[0] * direction[0] + v[1] * direction[1] + v[2] * direction[2]) / n
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, cos))))
+        if ang < best[0]:
+            best = (ang, n)
+    return best
+
+
 def attribute_bullet(bullet: Bullet, positions) -> tuple[str | None, str | None]:
     """Shooter whose trace root sits under the firing origin, or None with a
     reason: no_trace_match (nobody within MATCH_RADIUS_M at the right height)
@@ -298,6 +357,9 @@ class ShotRay:
     pitch_deg: float
     range_m: float | None
     shot_index: int | None
+    hit_index: int | None = None
+    hit_link: str | None = None
+    target: dict | None = None
 
 
 def link_shots(rays: list[ShotRay], shots) -> None:
@@ -323,7 +385,124 @@ def link_shots(rays: list[ShotRay], shots) -> None:
             r.shot_index = best[1]
 
 
-def read_rays(stream: bytes, positions, shots, strict: bool,
+def link_hits(rays: list[ShotRay], hits, positions, census: RayCensus) -> None:
+    """Each hit claims the unclaimed ray inside HIT_LINK_WINDOW_S whose aim
+    points closest to the victim's body; no names are consulted, because
+    both hits[].shooter and the ray's pawn name are known to be wrong at
+    times. An untraced victim gets a time-only link only when one ray is
+    in the window; two rays would be a coin flip. An unattributed pawn's
+    trace has an empty username, so it is excluded as a candidate."""
+    traces = {pp.username: pp.trace for pp in positions if pp.trace and pp.username}
+    claimed: set[int] = set()
+    for hit_i, h in enumerate(hits):
+        census.hits_total += 1
+        t = h.time_in_seconds
+        trace = traces.get(h.victim)
+        if trace is None:
+            near = [i for i, r in enumerate(rays)
+                    if i not in claimed and abs(r.time_in_seconds - t) <= TIME_ONLY_WINDOW_S]
+            if len(near) == 1:
+                _claim(rays[near[0]], hit_i, "time-only", claimed, near[0], census)
+                census.hits_linked_time_only += 1
+            elif near:
+                census.hits_ambiguous += 1
+            else:
+                census.hits_no_ray += 1
+            continue
+        best = None
+        for i, r in enumerate(rays):
+            if i in claimed:
+                continue
+            dt = abs(r.time_in_seconds - t)
+            if dt > HIT_LINK_WINDOW_S:
+                continue
+            root = interp_position(trace, r.time_in_seconds)
+            angle, _ = body_angle(r.origin, r.direction, root)
+            key = (angle, dt)
+            if best is None or key < best[0]:
+                best = (key, i)
+        if best is None:
+            census.hits_no_ray += 1
+        elif best[0][0] <= HIT_LINK_ANGLE_DEG:
+            _claim(rays[best[1]], hit_i, "geometric", claimed, best[1], census)
+            census.hits_linked_geometric += 1
+        else:
+            census.hits_unlinked_traced += 1
+
+
+def _claim(ray: ShotRay, hit_i: int, kind: str, claimed: set[int], ray_i: int,
+           census: RayCensus) -> None:
+    ray.hit_index = hit_i
+    ray.hit_link = kind
+    claimed.add(ray_i)
+    if ray.shooter is None:
+        census.links_on_unattributed_rays += 1
+
+
+def _closest_candidate(ray: ShotRay, traced, t: float,
+                       extra_excluded: set) -> tuple | None:
+    """Living named trace whose body the aim points closest to, within
+    TARGET_ANGLE_DEG. The shooter is excluded by name when the ray has one,
+    and by the single nearest trace within MATCH_RADIUS_M in either case: a
+    moving shooter's interpolated root can sit well outside that radius."""
+    nearest = None
+    for pp in traced:
+        root = interp_position(pp.trace, t)
+        d = math.hypot(root[0] - ray.origin[0], root[1] - ray.origin[1])
+        if nearest is None or d < nearest[0]:
+            nearest = (d, pp.username)
+    excluded = set(extra_excluded)
+    if nearest is not None and nearest[0] < MATCH_RADIUS_M:
+        excluded.add(nearest[1])
+    if ray.shooter is not None:
+        excluded.add(ray.shooter)
+    best = None
+    for pp in traced:
+        if pp.username in excluded:
+            continue
+        if pp.death is not None and t < pp.death["timeSecs"]:
+            continue
+        root = interp_position(pp.trace, t)
+        angle, dist = body_angle(ray.origin, ray.direction, root)
+        if angle <= TARGET_ANGLE_DEG and (best is None or angle < best[0]):
+            best = (angle, dist, pp.username)
+    return best
+
+
+def find_targets(rays: list[ShotRay], hits, positions, census: RayCensus) -> None:
+    """The living player each bullet's aim points closest to, within
+    TARGET_ANGLE_DEG. A ray already claimed by link_hits targets that hit's
+    victim directly, skipping both the death check and self-exclusion: the
+    hit record outranks trace interpolation. That makes the target of a linked
+    ray true by construction, so the census counts separately how often some
+    other candidate was at a smaller angle than the victim. An unattributed
+    pawn's trace has an empty username, so it is excluded as a candidate."""
+    traces = {pp.username: pp.trace for pp in positions if pp.trace and pp.username}
+    traced = [pp for pp in positions if pp.trace and pp.username]
+    for r in rays:
+        t = r.time_in_seconds
+        if r.hit_link == "geometric":
+            victim = hits[r.hit_index].victim
+            trace = traces.get(victim)
+            if trace is None:
+                continue
+            root = interp_position(trace, t)
+            angle, dist = body_angle(r.origin, r.direction, root)
+            r.target = {"player": victim, "missDeg": round(angle, 1),
+                        "distanceM": round(dist, 2)}
+            census.rays_with_target += 1
+            rival = _closest_candidate(r, traced, t, {victim})
+            if rival is not None and rival[0] < angle:
+                census.linked_victim_not_closest += 1
+            continue
+        best = _closest_candidate(r, traced, t, set())
+        if best is not None:
+            r.target = {"player": best[2], "missDeg": round(best[0], 1),
+                        "distanceM": round(best[1], 2)}
+            census.rays_with_target += 1
+
+
+def read_rays(stream: bytes, positions, shots, hits, strict: bool,
               errors: list[dict]) -> tuple[list[ShotRay], RayCensus]:
     """Decode shotRays for one round. Same hard failures as read_positions
     (no clock, no bridge table). Walks the movement section again; the walk
@@ -365,4 +544,6 @@ def read_rays(stream: bytes, positions, shots, strict: bool,
             range_m=None if rng is None else round(rng, 2), shot_index=None))
     rays.sort(key=lambda r: -r.time_in_seconds)
     link_shots(rays, shots)
+    link_hits(rays, hits, positions, census)
+    find_targets(rays, hits, positions, census)
     return rays, census

@@ -49,6 +49,8 @@ def _ray_to_dict(r: ShotRay) -> dict:
         "origin": list(r.origin), "direction": list(r.direction),
         "yawDeg": r.yaw_deg, "pitchDeg": r.pitch_deg,
         "rangeM": r.range_m, "shotIndex": r.shot_index,
+        "hitIndex": r.hit_index, "hitLink": r.hit_link,
+        "target": None if r.target is None else dict(r.target),
     }
 
 

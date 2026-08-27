@@ -80,3 +80,56 @@ def test_oregon_link_covers_the_recorder():
     c = _round(1)["_census"]["shotRays"]
     assert c["linkCensus"]["mapped"] >= 1
     assert c["attributedByHandle"] >= 1
+
+
+ONE_V_ONE = _find("Match-2026-08-23_18-32-46-18252")
+CHALET = _find("Match-2026-07-18_19-32-53-22740")
+skip_1v1 = pytest.mark.skipif(ONE_V_ONE is None, reason="controlled 1v1 recording absent")
+skip_chalet = pytest.mark.skipif(CHALET is None, reason="Chalet ranked match absent")
+
+# measured 2026-08-27 when the floors were seeded
+GEOMETRIC_LINKS_R01 = 23
+
+
+def _parse(folder: Path, n: int) -> dict:
+    return parse_round(folder / f"{folder.name}-R{n:02d}.rec", strict=False)
+
+
+@skip_1v1
+def test_1v1_every_hit_with_a_ray_links_geometrically_to_its_victim():
+    # Written ground truth: 5 hits in R01, 3 in R02. Four of the eight have no
+    # ray of any shooter in the file (the ray channel gap recorded in the
+    # findings, session 6); the other four must all link.
+    linked = unlinked = 0
+    for n in (1, 2):
+        rd = _parse(ONE_V_ONE, n)
+        hits, rays = rd["hits"], rd["shotRays"]
+        for r in rays:
+            if r["hitIndex"] is not None:
+                assert r["hitLink"] == "geometric"
+                assert r["target"]["player"] == hits[r["hitIndex"]]["victim"]
+                linked += 1
+        for i, h in enumerate(hits):
+            if any(r["hitIndex"] == i for r in rays):
+                continue
+            unlinked += 1
+            near = [r for r in rays if abs(r["timeSecs"] - h["timeSecs"]) <= 0.3]
+            assert near == [], f"R{n} hit at {h['timeSecs']} unlinked with a ray nearby"
+    assert (linked, unlinked) == (4, 4)
+
+
+@skip
+def test_oregon_solo_rounds_have_no_links_and_no_targets():
+    for n in (1, 2, 3):
+        rd = _round(n)
+        assert all(r["hitIndex"] is None and r["target"] is None for r in rd["shotRays"])
+
+
+@skip_chalet
+def test_chalet_r01_geometric_link_count_regression_pin():
+    rd = _parse(CHALET, 1)
+    census = rd["_census"]["shotRays"]["hitLink"]
+    assert census["hitsTotal"] == 30
+    assert census["geometric"] == GEOMETRIC_LINKS_R01
+    for r in rd["shotRays"]:
+        assert r["target"] is None or r["target"]["player"] != r["shooter"]

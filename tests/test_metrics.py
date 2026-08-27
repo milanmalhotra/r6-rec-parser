@@ -167,3 +167,16 @@ def test_ray_handle_share_counts_link_attributions():
     m = round_metrics(rd)
     assert m["rayAttribution"] == (2, 3)
     assert m["rayHandleShare"] == (1, 2)   # 1 handle of 2 attributed rays
+
+
+def test_hit_link_is_linked_rays_over_hits():
+    r = _round(hits=[{"victim": "A", "timeSecs": 1.0}, {"victim": "B", "timeSecs": 2.0}],
+               shotRays=[{"shooter": "X", "hitIndex": 0, "hitLink": "geometric", "target": None},
+                         {"shooter": "X", "hitIndex": None, "hitLink": None, "target": None}])
+    assert round_metrics(r)["hitLink"] == (1, 2)
+
+
+def test_ray_target_is_rays_with_a_target_over_rays():
+    r = _round(shotRays=[{"shooter": "X", "target": {"player": "A", "missDeg": 1.0, "distanceM": 2.0}},
+                         {"shooter": "X", "target": None}])
+    assert round_metrics(r)["rayTarget"] == (1, 2)
