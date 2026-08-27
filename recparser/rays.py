@@ -436,6 +436,29 @@ def _claim(ray: ShotRay, hit_i: int, kind: str, claimed: set[int], ray_i: int,
         census.links_on_unattributed_rays += 1
 
 
+def find_targets(rays: list[ShotRay], positions, census: RayCensus) -> None:
+    """The living player each bullet's aim points closest to, within
+    TARGET_ANGLE_DEG. The shooter's own trace is excluded by standing under
+    the origin, never by name. Teammates are not filtered out."""
+    traced = [pp for pp in positions if pp.trace]
+    for r in rays:
+        t = r.time_in_seconds
+        best = None
+        for pp in traced:
+            if pp.death is not None and t < pp.death["timeSecs"]:
+                continue
+            root = interp_position(pp.trace, t)
+            if math.hypot(root[0] - r.origin[0], root[1] - r.origin[1]) < MATCH_RADIUS_M:
+                continue
+            angle, dist = body_angle(r.origin, r.direction, root)
+            if angle <= TARGET_ANGLE_DEG and (best is None or angle < best[0]):
+                best = (angle, dist, pp.username)
+        if best is not None:
+            r.target = {"player": best[2], "missDeg": round(best[0], 1),
+                        "distanceM": round(best[1], 2)}
+            census.rays_with_target += 1
+
+
 def read_rays(stream: bytes, positions, shots, strict: bool,
               errors: list[dict]) -> tuple[list[ShotRay], RayCensus]:
     """Decode shotRays for one round. Same hard failures as read_positions

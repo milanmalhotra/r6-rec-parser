@@ -12,8 +12,8 @@ from recparser.positions import PlayerPositions, TimeBridge
 from recparser.rays import (
     BODY_HEIGHT_M, ITEMS_AT, NO_HIT_RANGE_M, RAY_TAG, Bullet, RayCensus,
     RayEntry, ShotRay, attribute_bullet, body_angle, extract_ray_entries,
-    group_bullets, interp_position, link_hits, link_shots, parse_ray_items,
-    range_or_none, read_rays, yaw_pitch,
+    find_targets, group_bullets, interp_position, link_hits, link_shots,
+    parse_ray_items, range_or_none, read_rays, yaw_pitch,
 )
 from recparser.serialize import _ray_to_dict
 from recparser.shots import Shot
@@ -624,3 +624,45 @@ def test_ray_census_dict_carries_the_hit_link_counts():
     assert d["hitLink"] == {"hitsTotal": 0, "geometric": 0, "timeOnly": 0, "ambiguous": 0,
                             "noRay": 0, "unlinkedTraced": 0, "onUnattributedRays": 0}
     assert d["raysWithTarget"] == 0
+
+
+def test_find_targets_names_the_player_the_aim_points_closest_to():
+    a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
+    b = _pp("B", [(100.0, 4.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.5, 10.0, 1.0))
+    census = RayCensus()
+    find_targets([r], [a, b], census)
+    assert r.target["player"] == "A"
+    assert r.target["missDeg"] == pytest.approx(2.9, abs=0.2)
+    assert r.target["distanceM"] == pytest.approx(10.0, abs=0.1)
+    assert census.rays_with_target == 1
+
+
+def test_find_targets_excludes_the_shooters_own_trace_by_origin_not_name():
+    me = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
+    r = _aimed(99.9, (0.3, 0.2, 1.2), (0.0, 0.0, 1.0), shooter="somebody else")
+    find_targets([r], [me], RayCensus())
+    assert r.target is None
+
+
+def test_find_targets_is_null_beyond_the_window():
+    a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (5.0, 10.0, 1.0))          # about 27 degrees
+    find_targets([r], [a], RayCensus())
+    assert r.target is None
+
+
+def test_find_targets_ignores_a_player_after_their_death():
+    a = _pp("A", [(100.0, 0.0, 10.0, 0.0)],
+            death={"timeSecs": 99.95, "x": 0.0, "y": 10.0, "z": 0.0})
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    find_targets([r], [a], RayCensus())
+    assert r.target is None
+
+
+def test_find_targets_rounds_to_the_contract_precision():
+    a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.123, 10.0, 1.0))
+    find_targets([r], [a], RayCensus())
+    assert r.target["missDeg"] == round(r.target["missDeg"], 1)
+    assert r.target["distanceM"] == round(r.target["distanceM"], 2)
