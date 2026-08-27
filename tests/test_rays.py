@@ -703,6 +703,25 @@ def test_find_targets_unlinked_ray_excludes_only_the_nearest_trace():
     assert r.target["player"] == "B"
 
 
+def test_find_targets_ignores_an_unnamed_traces_pawn():
+    unnamed = _pp("", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    census = RayCensus()
+    find_targets([r], [], [unnamed], census)
+    assert r.target is None
+    assert census.rays_with_target == 0
+
+
+def test_link_hits_ignores_an_unnamed_trace_and_still_links_the_named_victim():
+    unnamed = _pp("", [(100.0, 5.0, 5.0, 0.0)])
+    victim = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [unnamed, victim], census)
+    assert (r.hit_index, r.hit_link) == (0, "geometric")
+    assert census.hits_linked_geometric == 1
+
+
 def test_read_rays_end_to_end_links_a_hit_and_a_target():
     origin, direction = (1.0, 2.0, 1.2), (0.0, 1.0, 0.0)
     p = _ray_payload([_ray_item(origin=origin, direction=direction, rng=500.2),

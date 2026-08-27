@@ -388,8 +388,9 @@ def link_hits(rays: list[ShotRay], hits, positions, census: RayCensus) -> None:
     points closest to the victim's body; no names are consulted, because
     both hits[].shooter and the ray's pawn name are known to be wrong at
     times. An untraced victim gets a time-only link only when one ray is
-    in the window; two rays would be a coin flip."""
-    traces = {pp.username: pp.trace for pp in positions if pp.trace}
+    in the window; two rays would be a coin flip. An unattributed pawn's
+    trace has an empty username, so it is excluded as a candidate."""
+    traces = {pp.username: pp.trace for pp in positions if pp.trace and pp.username}
     claimed: set[int] = set()
     for hit_i, h in enumerate(hits):
         census.hits_total += 1
@@ -443,9 +444,10 @@ def find_targets(rays: list[ShotRay], hits, positions, census: RayCensus) -> Non
     hit record outranks trace interpolation. Otherwise the shooter's own
     trace is excluded, but only the single nearest trace within
     MATCH_RADIUS_M; every other trace, including teammates, stays a
-    candidate."""
-    traces = {pp.username: pp.trace for pp in positions if pp.trace}
-    traced = [pp for pp in positions if pp.trace]
+    candidate. An unattributed pawn's trace has an empty username, so it
+    is excluded as a candidate."""
+    traces = {pp.username: pp.trace for pp in positions if pp.trace and pp.username}
+    traced = [pp for pp in positions if pp.trace and pp.username]
     for r in rays:
         t = r.time_in_seconds
         if r.hit_link == "geometric":
