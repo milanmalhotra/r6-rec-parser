@@ -34,8 +34,8 @@ ambiguous, no-ray, unlinked-traced, links on unattributed rays and
 is its victim by construction, so `linkedVictimNotClosest` is what measures the
 divergence: how often another candidate sat at a smaller angle. Over the whole
 Chalet match: 81 geometric, 1 time-only, 21 ambiguous, 4 no-ray and 9
-unlinked-traced of 116 hits, 3 linked victims that were not the closest, and 940
-of 1491 rays carrying a target.
+unlinked-traced of 116 hits, 3 linked victims that were not the closest, and
+1007 of 1491 rays carrying a target.
 
 **Gates.** Invariants: Tier 1 clean with seven new checks (`ray.hit-index-*`,
 `ray.hit-link-mismatch`, `ray.bad-hit-link`, `ray.geometric-link-target-mismatch`,

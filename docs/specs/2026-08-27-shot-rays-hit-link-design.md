@@ -136,7 +136,7 @@ single nearest trace within `MATCH_RADIUS_M` of the firing origin (the 1.5 m
 radius Part 1's attribution already uses to find the shooter), plus the ray's own
 `shooter` by name when it has one. Proximity alone is not enough, because a
 moving shooter's interpolated trace root can sit well outside 1.5 m of the
-muzzle; on Chalet that left 30 of 1491 rays targeting the player who fired them.
+muzzle; on Chalet that left 20 of 1491 rays targeting the player who fired them.
 Only the single nearest trace is dropped by proximity, so a victim standing
 point-blank stays a candidate.
 
@@ -148,8 +148,8 @@ construction, so the census counts separately how often another candidate sat at
 a smaller angle than the victim (3 of the 81 geometrically linked rays on
 Chalet).
 
-Measured on Chalet with the shipped rule, 940 of 1491 rays carry a target; on the
-1v1, 77 of 220 (most of that recording is magazine dumps into walls).
+Measured on Chalet with the shipped rule, 1007 of 1491 rays carry a target; on
+the 1v1, 77 of 220 (most of that recording is magazine dumps into walls).
 
 ## Output contract
 

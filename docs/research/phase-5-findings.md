@@ -1086,12 +1086,14 @@ ranked match produced targets with empty player names.
 
 Dropping the nearest trace is still not enough to keep a shooter out of their own
 sights: a moving shooter's interpolated root can sit more than 1.5 m from the
-muzzle, and on Chalet 30 of 1491 rays then targeted the player who fired them,
+muzzle, and on Chalet 20 of 1491 rays then targeted the player who fired them,
 every one of them attributed by the ownership handle. A ray with a known shooter
-now excludes that name too. Chalet targets fall from 970 to 940 and the corpus
-`rayTarget` floor from 75.56 to 75.12 (14828 of 19739 rays), re-seeded on the
-same unreleased branch that seeded it. The target of a linked ray is true by
-construction, so the divergence is now counted instead: `linkedVictimNotClosest`
+now excludes that name too. Chalet targets fall from 1019 to 1007; 20 rays that
+targeted their own shooter lost their target and 8 moved to a different player.
+The corpus `rayTarget` floor moves from 75.56 to 75.12 (14828 of 19739 rays),
+re-seeded on the same unreleased branch that seeded it. The target of a linked
+ray is true by construction, so the divergence is now counted instead:
+`linkedVictimNotClosest`
 is 3 of the 81 geometric links on Chalet.
 
 ### Open after session 6
