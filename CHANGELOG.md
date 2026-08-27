@@ -8,8 +8,11 @@
 
 Each `shotRays` entry gains `hitIndex` (index into `hits[]` of the hit the bullet
 caused, or null), `hitLink` (`"geometric"` or `"time-only"`, null with
-`hitIndex`) and `target` (`{"player", "missDeg", "distanceM"}`: the living player
-the aim pointed closest to within 20 degrees, or null). Nothing existing changed.
+`hitIndex`) and `target` (`{"player", "missDeg", "distanceM"}`, or null). For a
+ray with `hitLink` `"geometric"` the target is the linked hit's victim, by
+construction; for every other ray it is the living named player the aim points
+closest to within 20 degrees, never the ray's own shooter. Nothing existing
+changed.
 Spec: `docs/specs/2026-08-27-shot-rays-hit-link-design.md`.
 
 **The rule uses no names.** A hit claims the unclaimed ray within 0.5 s whose
@@ -26,15 +29,18 @@ findings session 6. On the Chalet ranked match 81 of 93 traced hits link, median
 `tests/test_rays_integration.py`.
 
 **Census.** `_census.shotRays.hitLink` counts hits total, geometric, time-only,
-ambiguous, no-ray, unlinked-traced and links on unattributed rays;
-`raysWithTarget` counts targets. Over the whole Chalet match: 81 geometric, 1
-time-only, 21 ambiguous, 4 no-ray and 9 unlinked-traced of 116 hits, with 1019
+ambiguous, no-ray, unlinked-traced, links on unattributed rays and
+`linkedVictimNotClosest`; `raysWithTarget` counts targets. A linked ray's target
+is its victim by construction, so `linkedVictimNotClosest` is what measures the
+divergence: how often another candidate sat at a smaller angle. Over the whole
+Chalet match: 81 geometric, 1 time-only, 21 ambiguous, 4 no-ray and 9
+unlinked-traced of 116 hits, 3 linked victims that were not the closest, and 940
 of 1491 rays carrying a target.
 
 **Gates.** Invariants: Tier 1 clean with seven new checks (`ray.hit-index-*`,
 `ray.hit-link-mismatch`, `ray.bad-hit-link`, `ray.geometric-link-target-mismatch`,
 `ray.target-*`); new floors `hitLink` 65.21% (1108 of 1699 hits linked) and
-`rayTarget` 75.56% (14914 of 19739 rays) seeded from this run; the Chalet match
+`rayTarget` 75.12% (14828 of 19739 rays) seeded from this run; the Chalet match
 pinned, `pinnedMatches` 22 to 23. Pinning Chalet enlarged the corpus and diluted
 four existing floors, re-seeded by explicit decision with every numerator higher
 than before: `causeResolution` 67.27 to 67.04 (335/498 to 358/534),

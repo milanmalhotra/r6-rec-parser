@@ -106,9 +106,9 @@ Controlled 1v1 Border match `Match-2026-08-23_18-32-46-18252` (both players
 traced, 8 hits written down before parsing): every hit that has a ray links, 4 of
 4, largest angle 6.2 degrees. The other 4 hits have no ray of any shooter within
 0.5 s. They coincide exactly with the 4 `shots[]` entries in that match that have
-no ray within 0.3 s (round 1 at clock 1725.7 and 1726.8, round 2 at 1721.5 and
-1727.5, the last being the Kapkan headshot kill). The ammo decrement recorded the
-bullet; the ray channel did not. The rounds hold 122 and 98 rays against 130 and
+no ray within 0.3 s: round 1 at clock 1725.7 and 1726.8, round 2 at 1721.5 (the
+Kapkan headshot kill) and 1727.5. The ammo decrement recorded the bullet; the
+ray channel did not. The rounds hold 122 and 98 rays against 130 and
 108 written-down shots.
 
 Controlled Oregon solo match `Match-2026-08-24_17-44-55-48452`: 2 hits (the
@@ -122,17 +122,34 @@ a limitation of the format.
 
 ## The target block
 
-For every ray, hit or not, the same geometry is run against every traced player
-except the shooter's own pawn. The shooter's pawn is excluded by origin proximity
-(a trace whose horizontal distance from the ray origin at the ray's time is under
-`MATCH_RADIUS_M`, the 1.5 m radius Part 1's attribution already uses to find the
-shooter), never by name. The player whose body segment the direction points closest to,
-within `TARGET_ANGLE_DEG = 20`, becomes the target; otherwise null. Friendly fire is
-not filtered: a teammate in the sights is a teammate in the sights, and issue #2
+For every ray, hit or not, the same geometry is run against the round's traced
+players. Only named traces are candidates, here and in `link_hits`: an
+unattributed pawn's trace has an empty username, and a target nobody can name is
+not a target. A player is not a candidate for a ray later than their recorded
+death. The player whose body segment the direction points closest to, within
+`TARGET_ANGLE_DEG = 20`, becomes the target; otherwise null. Friendly fire is not
+filtered: a teammate in the sights is a teammate in the sights, and issue #2
 wants that stat.
 
-Measured on Chalet with the shipped rule, 1019 of 1491 rays carry a target; on the 1v1, 77 of 220 (most
-of that recording is magazine dumps into walls).
+The shooter is never their own target, and two exclusions do that work: the
+single nearest trace within `MATCH_RADIUS_M` of the firing origin (the 1.5 m
+radius Part 1's attribution already uses to find the shooter), plus the ray's own
+`shooter` by name when it has one. Proximity alone is not enough, because a
+moving shooter's interpolated trace root can sit well outside 1.5 m of the
+muzzle; on Chalet that left 30 of 1491 rays targeting the player who fired them.
+Only the single nearest trace is dropped by proximity, so a victim standing
+point-blank stays a candidate.
+
+A ray that carries a geometric hit link takes that hit's victim as its target,
+skipping the death check and both exclusions: the hit record outranks trace
+interpolation, and deaths are recorded at whole seconds, which can make a victim
+look dead before the bullet that killed them. That target is therefore true by
+construction, so the census counts separately how often another candidate sat at
+a smaller angle than the victim (3 of the 81 geometrically linked rays on
+Chalet).
+
+Measured on Chalet with the shipped rule, 940 of 1491 rays carry a target; on the
+1v1, 77 of 220 (most of that recording is magazine dumps into walls).
 
 ## Output contract
 
@@ -142,14 +159,15 @@ Additions to each `shotRays` entry. Nothing existing changes.
 |---|---|---|
 | `hitIndex` | int or null | index into this round's `hits[]` of the hit this bullet caused |
 | `hitLink` | `"geometric"`, `"time-only"`, or null | how `hitIndex` was chosen; null exactly when `hitIndex` is null |
-| `target` | object or null | `{"player": username, "missDeg": float (1 decimal), "distanceM": float (2 decimals)}`: the player the aim pointed closest to, the angle to their body segment, and the range to its nearest point |
+| `target` | object or null | `{"player": username, "missDeg": float (1 decimal), "distanceM": float (2 decimals)}`: for a ray with `hitLink` `"geometric"` the linked hit's victim, by construction; for every other ray the living named player the aim points closest to within 20 degrees, never the ray's own shooter. `missDeg` is the angle to that player's body segment, `distanceM` the range to its nearest point |
 
 Each `hits[]` index appears at most once across the round's rays. The census under
 `_census.shotRays` gains, per round: `hitsTotal`, `hitsLinkedGeometric`,
 `hitsLinkedTimeOnly`, `hitsAmbiguous` (victim untraced, several rays in window),
 `hitsNoRay` (no candidate ray), `hitsUnlinkedTraced` (candidates, none pointing at
-the victim), `linksOnUnattributedRays` (linked ray with `shooter` null), and
-`raysWithTarget`. The consumer reads linked-against-total from these.
+the victim), `linksOnUnattributedRays` (linked ray with `shooter` null),
+`linkedVictimNotClosest` (linked ray whose victim was not the smallest angle),
+and `raysWithTarget`. The consumer reads linked-against-total from these.
 
 **`PARSER_VERSION` becomes 0.4.0.** New per-entry fields are additive; the minor
 bump follows Part 1's precedent for a new consumer-facing contract.
@@ -168,7 +186,7 @@ All in `recparser/rays.py`, after `attribute_bullets` and `link_shots`:
    `at(time) -> (x, y, z) | None`.
 3. `link_hits(rays, hits, positions, census) -> None`: sets `hit_index` and
    `hit_link` per the rule; fills the census counts.
-4. `find_targets(rays, positions, census) -> None`: sets `target` per ray.
+4. `find_targets(rays, hits, positions, census) -> None`: sets `target` per ray.
 5. `read_rays` calls both after `link_shots`. `ShotRay` gains `hit_index`,
    `hit_link`, `target`.
 
