@@ -436,20 +436,42 @@ def _claim(ray: ShotRay, hit_i: int, kind: str, claimed: set[int], ray_i: int,
         census.links_on_unattributed_rays += 1
 
 
-def find_targets(rays: list[ShotRay], positions, census: RayCensus) -> None:
+def find_targets(rays: list[ShotRay], hits, positions, census: RayCensus) -> None:
     """The living player each bullet's aim points closest to, within
-    TARGET_ANGLE_DEG. The shooter's own trace is excluded by standing under
-    the origin, never by name. Teammates are not filtered out."""
+    TARGET_ANGLE_DEG. A ray already claimed by link_hits targets that hit's
+    victim directly, skipping both the death check and self-exclusion: the
+    hit record outranks trace interpolation. Otherwise the shooter's own
+    trace is excluded, but only the single nearest trace within
+    MATCH_RADIUS_M; every other trace, including teammates, stays a
+    candidate."""
+    traces = {pp.username: pp.trace for pp in positions if pp.trace}
     traced = [pp for pp in positions if pp.trace]
     for r in rays:
         t = r.time_in_seconds
+        if r.hit_link == "geometric":
+            trace = traces.get(hits[r.hit_index].victim)
+            if trace is None:
+                continue
+            root = interp_position(trace, t)
+            angle, dist = body_angle(r.origin, r.direction, root)
+            r.target = {"player": hits[r.hit_index].victim,
+                        "missDeg": round(angle, 1), "distanceM": round(dist, 2)}
+            census.rays_with_target += 1
+            continue
+        nearest = None
+        for pp in traced:
+            root = interp_position(pp.trace, t)
+            d = math.hypot(root[0] - r.origin[0], root[1] - r.origin[1])
+            if nearest is None or d < nearest[0]:
+                nearest = (d, pp.username)
+        exclude = nearest[1] if nearest is not None and nearest[0] < MATCH_RADIUS_M else None
         best = None
         for pp in traced:
+            if pp.username == exclude:
+                continue
             if pp.death is not None and t < pp.death["timeSecs"]:
                 continue
             root = interp_position(pp.trace, t)
-            if math.hypot(root[0] - r.origin[0], root[1] - r.origin[1]) < MATCH_RADIUS_M:
-                continue
             angle, dist = body_angle(r.origin, r.direction, root)
             if angle <= TARGET_ANGLE_DEG and (best is None or angle < best[0]):
                 best = (angle, dist, pp.username)
@@ -502,5 +524,5 @@ def read_rays(stream: bytes, positions, shots, hits, strict: bool,
     rays.sort(key=lambda r: -r.time_in_seconds)
     link_shots(rays, shots)
     link_hits(rays, hits, positions, census)
-    find_targets(rays, positions, census)
+    find_targets(rays, hits, positions, census)
     return rays, census

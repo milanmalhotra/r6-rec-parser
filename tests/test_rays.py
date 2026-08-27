@@ -636,7 +636,7 @@ def test_find_targets_names_the_player_the_aim_points_closest_to():
     b = _pp("B", [(100.0, 4.0, 10.0, 0.0)])
     r = _aimed(99.9, (0.0, 0.0, 1.2), (0.5, 10.0, 1.0))
     census = RayCensus()
-    find_targets([r], [a, b], census)
+    find_targets([r], [], [a, b], census)
     assert r.target["player"] == "A"
     assert r.target["missDeg"] == pytest.approx(2.9, abs=0.2)
     assert r.target["distanceM"] == pytest.approx(10.0, abs=0.1)
@@ -646,14 +646,14 @@ def test_find_targets_names_the_player_the_aim_points_closest_to():
 def test_find_targets_excludes_the_shooters_own_trace_by_origin_not_name():
     me = _pp("A", [(100.0, 0.0, 0.0, 0.0)])
     r = _aimed(99.9, (0.3, 0.2, 1.2), (0.0, 0.0, 1.0), shooter="somebody else")
-    find_targets([r], [me], RayCensus())
+    find_targets([r], [], [me], RayCensus())
     assert r.target is None
 
 
 def test_find_targets_is_null_beyond_the_window():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
     r = _aimed(99.9, (0.0, 0.0, 1.2), (5.0, 10.0, 1.0))          # about 27 degrees
-    find_targets([r], [a], RayCensus())
+    find_targets([r], [], [a], RayCensus())
     assert r.target is None
 
 
@@ -661,16 +661,46 @@ def test_find_targets_ignores_a_player_after_their_death():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)],
             death={"timeSecs": 99.95, "x": 0.0, "y": 10.0, "z": 0.0})
     r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
-    find_targets([r], [a], RayCensus())
+    find_targets([r], [], [a], RayCensus())
     assert r.target is None
 
 
 def test_find_targets_rounds_to_the_contract_precision():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
     r = _aimed(99.9, (0.0, 0.0, 1.2), (0.123, 10.0, 1.0))
-    find_targets([r], [a], RayCensus())
+    find_targets([r], [], [a], RayCensus())
     assert r.target["missDeg"] == round(r.target["missDeg"], 1)
     assert r.target["distanceM"] == round(r.target["distanceM"], 2)
+
+
+def test_find_targets_uses_the_linked_hits_victim_over_a_smaller_angle_rival():
+    v = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    w = _pp("W", [(100.0, 0.2, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [v, w], census)
+    find_targets([r], [_hit(99.9, "V")], [v, w], census)
+    assert r.hit_link == "geometric"
+    assert r.target["player"] == "V"
+
+
+def test_find_targets_uses_the_linked_hits_victim_despite_a_stale_death_time():
+    v = _pp("V", [(100.0, 0.0, 10.0, 0.0)],
+            death={"timeSecs": 100.0, "x": 0.0, "y": 10.0, "z": 0.0})
+    r = _aimed(99.95, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    census = RayCensus()
+    link_hits([r], [_hit(99.95, "V")], [v], census)
+    find_targets([r], [_hit(99.95, "V")], [v], census)
+    assert r.hit_link == "geometric"
+    assert r.target["player"] == "V"
+
+
+def test_find_targets_unlinked_ray_excludes_only_the_nearest_trace():
+    shooter = _pp("A", [(100.0, 0.3, 0.0, 0.0)])
+    other = _pp("B", [(100.0, 1.4, 0.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (1.4, 0.0, 1.0))
+    find_targets([r], [], [shooter, other], RayCensus())
+    assert r.target["player"] == "B"
 
 
 def test_read_rays_end_to_end_links_a_hit_and_a_target():
