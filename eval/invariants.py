@@ -185,6 +185,7 @@ def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
                 if hi in seen_hits:
                     out.append(("ray.hit-index-repeated", f"ray {i} hitIndex {hi} claimed twice"))
                 seen_hits.add(hi)
+                # find_targets sets the victim, so this guards the serializer's shape, it measures nothing
                 if link == "geometric" and (tgt is None or tgt.get("player") != hits[hi].get("victim")):
                     out.append(("ray.geometric-link-target-mismatch",
                                 f"ray {i} target {tgt!r} but hits[{hi}] victim {hits[hi].get('victim')!r}"))

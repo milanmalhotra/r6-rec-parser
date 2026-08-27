@@ -77,6 +77,7 @@ class RayCensus:
     hits_no_ray: int = 0
     hits_unlinked_traced: int = 0
     links_on_unattributed_rays: int = 0
+    linked_victim_not_closest: int = 0
     rays_with_target: int = 0
 
     def note_range(self, value: float) -> None:
@@ -106,7 +107,8 @@ class RayCensus:
                             "ambiguous": self.hits_ambiguous,
                             "noRay": self.hits_no_ray,
                             "unlinkedTraced": self.hits_unlinked_traced,
-                            "onUnattributedRays": self.links_on_unattributed_rays},
+                            "onUnattributedRays": self.links_on_unattributed_rays,
+                            "linkedVictimNotClosest": self.linked_victim_not_closest},
                 "raysWithTarget": self.rays_with_target}
 
 
@@ -437,46 +439,63 @@ def _claim(ray: ShotRay, hit_i: int, kind: str, claimed: set[int], ray_i: int,
         census.links_on_unattributed_rays += 1
 
 
+def _closest_candidate(ray: ShotRay, traced, t: float,
+                       extra_excluded: set) -> tuple | None:
+    """Living named trace whose body the aim points closest to, within
+    TARGET_ANGLE_DEG. The shooter is excluded by name when the ray has one,
+    and by the single nearest trace within MATCH_RADIUS_M in either case: a
+    moving shooter's interpolated root can sit well outside that radius."""
+    nearest = None
+    for pp in traced:
+        root = interp_position(pp.trace, t)
+        d = math.hypot(root[0] - ray.origin[0], root[1] - ray.origin[1])
+        if nearest is None or d < nearest[0]:
+            nearest = (d, pp.username)
+    excluded = set(extra_excluded)
+    if nearest is not None and nearest[0] < MATCH_RADIUS_M:
+        excluded.add(nearest[1])
+    if ray.shooter is not None:
+        excluded.add(ray.shooter)
+    best = None
+    for pp in traced:
+        if pp.username in excluded:
+            continue
+        if pp.death is not None and t < pp.death["timeSecs"]:
+            continue
+        root = interp_position(pp.trace, t)
+        angle, dist = body_angle(ray.origin, ray.direction, root)
+        if angle <= TARGET_ANGLE_DEG and (best is None or angle < best[0]):
+            best = (angle, dist, pp.username)
+    return best
+
+
 def find_targets(rays: list[ShotRay], hits, positions, census: RayCensus) -> None:
     """The living player each bullet's aim points closest to, within
     TARGET_ANGLE_DEG. A ray already claimed by link_hits targets that hit's
     victim directly, skipping both the death check and self-exclusion: the
-    hit record outranks trace interpolation. Otherwise the shooter's own
-    trace is excluded, but only the single nearest trace within
-    MATCH_RADIUS_M; every other trace, including teammates, stays a
-    candidate. An unattributed pawn's trace has an empty username, so it
-    is excluded as a candidate."""
+    hit record outranks trace interpolation. That makes the target of a linked
+    ray true by construction, so the census counts separately how often some
+    other candidate was at a smaller angle than the victim. An unattributed
+    pawn's trace has an empty username, so it is excluded as a candidate."""
     traces = {pp.username: pp.trace for pp in positions if pp.trace and pp.username}
     traced = [pp for pp in positions if pp.trace and pp.username]
     for r in rays:
         t = r.time_in_seconds
         if r.hit_link == "geometric":
-            trace = traces.get(hits[r.hit_index].victim)
+            victim = hits[r.hit_index].victim
+            trace = traces.get(victim)
             if trace is None:
                 continue
             root = interp_position(trace, t)
             angle, dist = body_angle(r.origin, r.direction, root)
-            r.target = {"player": hits[r.hit_index].victim,
-                        "missDeg": round(angle, 1), "distanceM": round(dist, 2)}
+            r.target = {"player": victim, "missDeg": round(angle, 1),
+                        "distanceM": round(dist, 2)}
             census.rays_with_target += 1
+            rival = _closest_candidate(r, traced, t, {victim})
+            if rival is not None and rival[0] < angle:
+                census.linked_victim_not_closest += 1
             continue
-        nearest = None
-        for pp in traced:
-            root = interp_position(pp.trace, t)
-            d = math.hypot(root[0] - r.origin[0], root[1] - r.origin[1])
-            if nearest is None or d < nearest[0]:
-                nearest = (d, pp.username)
-        exclude = nearest[1] if nearest is not None and nearest[0] < MATCH_RADIUS_M else None
-        best = None
-        for pp in traced:
-            if pp.username == exclude:
-                continue
-            if pp.death is not None and t < pp.death["timeSecs"]:
-                continue
-            root = interp_position(pp.trace, t)
-            angle, dist = body_angle(r.origin, r.direction, root)
-            if angle <= TARGET_ANGLE_DEG and (best is None or angle < best[0]):
-                best = (angle, dist, pp.username)
+        best = _closest_candidate(r, traced, t, set())
         if best is not None:
             r.target = {"player": best[2], "missDeg": round(best[0], 1),
                         "distanceM": round(best[1], 2)}

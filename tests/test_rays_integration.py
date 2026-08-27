@@ -131,3 +131,5 @@ def test_chalet_r01_geometric_link_count_regression_pin():
     census = rd["_census"]["shotRays"]["hitLink"]
     assert census["hitsTotal"] == 30
     assert census["geometric"] == GEOMETRIC_LINKS_R01
+    for r in rd["shotRays"]:
+        assert r["target"] is None or r["target"]["player"] != r["shooter"]

@@ -627,14 +627,15 @@ def test_link_hits_fatal_hit_after_the_last_keyframe_uses_the_last_keyframe():
 def test_ray_census_dict_carries_the_hit_link_counts():
     d = RayCensus().to_dict()
     assert d["hitLink"] == {"hitsTotal": 0, "geometric": 0, "timeOnly": 0, "ambiguous": 0,
-                            "noRay": 0, "unlinkedTraced": 0, "onUnattributedRays": 0}
+                            "noRay": 0, "unlinkedTraced": 0, "onUnattributedRays": 0,
+                            "linkedVictimNotClosest": 0}
     assert d["raysWithTarget"] == 0
 
 
 def test_find_targets_names_the_player_the_aim_points_closest_to():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
     b = _pp("B", [(100.0, 4.0, 10.0, 0.0)])
-    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.5, 10.0, 1.0))
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.5, 10.0, 1.0), shooter="S")
     census = RayCensus()
     find_targets([r], [], [a, b], census)
     assert r.target["player"] == "A"
@@ -652,7 +653,7 @@ def test_find_targets_excludes_the_shooters_own_trace_by_origin_not_name():
 
 def test_find_targets_is_null_beyond_the_window():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
-    r = _aimed(99.9, (0.0, 0.0, 1.2), (5.0, 10.0, 1.0))          # about 27 degrees
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (5.0, 10.0, 1.0), shooter="S")   # about 27 degrees
     find_targets([r], [], [a], RayCensus())
     assert r.target is None
 
@@ -660,17 +661,48 @@ def test_find_targets_is_null_beyond_the_window():
 def test_find_targets_ignores_a_player_after_their_death():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)],
             death={"timeSecs": 99.95, "x": 0.0, "y": 10.0, "z": 0.0})
-    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0))
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0), shooter="S")
     find_targets([r], [], [a], RayCensus())
     assert r.target is None
 
 
 def test_find_targets_rounds_to_the_contract_precision():
     a = _pp("A", [(100.0, 0.0, 10.0, 0.0)])
-    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.123, 10.0, 1.0))
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.123, 10.0, 1.0), shooter="S")
     find_targets([r], [], [a], RayCensus())
     assert r.target["missDeg"] == round(r.target["missDeg"], 1)
     assert r.target["distanceM"] == round(r.target["distanceM"], 2)
+
+
+def test_find_targets_never_targets_the_rays_own_shooter():
+    # a moving shooter's interpolated root can sit outside MATCH_RADIUS_M
+    me = _pp("A", [(100.0, 0.0, 3.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 3.0, 1.0), shooter="A")
+    census = RayCensus()
+    find_targets([r], [], [me], census)
+    assert r.target is None
+    assert census.rays_with_target == 0
+
+
+def test_find_targets_counts_a_linked_victim_that_was_not_the_closest():
+    v = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    w = _pp("W", [(100.0, 0.2, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.2, 10.0, 1.0), shooter="A")
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [v, w], census)
+    find_targets([r], [_hit(99.9, "V")], [v, w], census)
+    assert r.target["player"] == "V"
+    assert census.linked_victim_not_closest == 1
+
+
+def test_find_targets_linked_victim_is_the_closest_when_nobody_else_is_traced():
+    v = _pp("V", [(100.0, 0.0, 10.0, 0.0)])
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (0.0, 10.0, 1.0), shooter="A")
+    census = RayCensus()
+    link_hits([r], [_hit(99.9, "V")], [v], census)
+    find_targets([r], [_hit(99.9, "V")], [v], census)
+    assert r.target["player"] == "V"
+    assert census.linked_victim_not_closest == 0
 
 
 def test_find_targets_uses_the_linked_hits_victim_over_a_smaller_angle_rival():
@@ -695,10 +727,10 @@ def test_find_targets_uses_the_linked_hits_victim_despite_a_stale_death_time():
     assert r.target["player"] == "V"
 
 
-def test_find_targets_unlinked_ray_excludes_only_the_nearest_trace():
+def test_find_targets_unnamed_shooter_excludes_only_the_nearest_trace():
     shooter = _pp("A", [(100.0, 0.3, 0.0, 0.0)])
     other = _pp("B", [(100.0, 1.4, 0.0, 0.0)])
-    r = _aimed(99.9, (0.0, 0.0, 1.2), (1.4, 0.0, 1.0))
+    r = _aimed(99.9, (0.0, 0.0, 1.2), (1.4, 0.0, 1.0), shooter=None)
     find_targets([r], [], [shooter, other], RayCensus())
     assert r.target["player"] == "B"
 
