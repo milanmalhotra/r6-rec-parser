@@ -14,7 +14,7 @@ DEATH_ALIGN_S = 1.0
 METRIC_NAMES = ("killsAccounted", "causeExtraction", "causeResolution",
                 "loadoutAttribution", "shotAttribution", "positionAttribution",
                 "deathAlignment", "rayAttribution", "rayShotLink",
-                "rayHandleShare")
+                "rayHandleShare", "hitLink", "rayTarget")
 
 
 def _kills(round_d: dict) -> list[dict]:
@@ -33,6 +33,7 @@ def round_metrics(round_d: dict) -> dict[str, tuple[int, int]]:
     loadout_names = {lo.get("username") for lo in round_d.get("loadouts") or []
                      if lo.get("username")}
     shots = round_d.get("shots") or []
+    hits = round_d.get("hits") or []
     rays = round_d.get("shotRays") or []
     attributed = [r for r in rays if r.get("shooter")]
 
@@ -70,6 +71,8 @@ def round_metrics(round_d: dict) -> dict[str, tuple[int, int]]:
                         len(rays)),
         "rayHandleShare": (sum(1 for r in attributed if r.get("attribution") == "handle"),
                            len(attributed)),
+        "hitLink": (sum(1 for r in rays if r.get("hitIndex") is not None), len(hits)),
+        "rayTarget": (sum(1 for r in rays if r.get("target") is not None), len(rays)),
     }
 
 
