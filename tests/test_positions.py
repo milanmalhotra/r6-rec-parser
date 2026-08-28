@@ -301,8 +301,8 @@ BELOW_THRESHOLD = LEAN_LEFT_THRESHOLD - 0.30   # a centered/lean-right-shaped sa
 
 def _lean_stream(flags: list[bool], gap_ms: float = 500.0):
     """One BMA-tagged record per flag, `gap_ms` apart. At the default gap
-    and LEAN_LEFT_MIN_HOLD_MS, 3 consecutive True flags span 2*gap_ms - over
-    the minimum when gap_ms=500 - while 2 span only gap_ms, under it."""
+    and LEAN_LEFT_MIN_HOLD_MS, 3 consecutive True flags span 2*gap_ms, over
+    the minimum when gap_ms=500, while 2 span only gap_ms, under it."""
     parts = []
     for i, flag in enumerate(flags):
         v = ABOVE_THRESHOLD if flag else BELOW_THRESHOLD

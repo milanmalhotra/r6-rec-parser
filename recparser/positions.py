@@ -305,9 +305,9 @@ def _filter_lean_holds(ticks: list) -> list:
     """Rewrites a raw (ms, bool) stream (descending ms, chronological) so
     only True runs lasting at least LEAN_LEFT_MIN_HOLD_MS stay True; shorter
     runs are ordinary camera-motion noise (findings s12). Uses full
-    hindsight - a qualifying run is marked True for its entire span, not
-    just the tail after the minimum is reached, since this is a batch
-    decode, not a live filter."""
+    hindsight: a qualifying run is marked True for its entire span, not just
+    the tail after the minimum is reached, because this is a batch decode,
+    not a live filter."""
     out = []
     i, n = 0, len(ticks)
     while i < n:
