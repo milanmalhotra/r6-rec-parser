@@ -1142,3 +1142,147 @@ saved as standalone scripts.
 3. Lean-right's signal, if it exists, is not in the player's body handle or
    the one weapon-adjacent handle checked. A controlled recording or a
    full-stream handle sweep are the remaining avenues.
+
+## Session 13 (2026-08-28) — leanLeft is not shippable yet: the detector is entangled with camera orientation, not a clean lean/center binary
+
+Session 12 shipped `positions.players[].leanLeft` (implementation plan
+`docs/plans/2026-08-28-lean-left-offset.md`, branch `research/lean-left-offset`).
+Its own Task 4 required a corpus-wide sanity check before shipping broadly
+(see that plan's Task 4). Running it found a real, serious problem. **This
+session's outcome: the feature is NOT ready to ship.** `PlayerPositions.lean_left`,
+`extract_lean` and the Tier 1 check are committed on the branch (through
+commit `bb209f5`), but the underlying signal is not what session 12 believed
+it was, and no fix attempted this session solved it. Do not merge this
+branch or trust `leanLeft` output until this is resolved.
+
+### The corpus check's finding
+
+Task 4's `tools/research/scratch_lean_corpus_check.py` (uncommitted, sitting
+locally on the branch) measured a maximum True-tick fraction of 62.8% for
+one player-round (`Match-2026-07-12_17-21-40-21844` round 3, `frfrmyg`,
+2909/4635 ticks) - far past the plan's 15% stop threshold. Task 4's
+implementer correctly stopped (BLOCKED status, nothing committed) rather
+than push through.
+
+### Root cause of the frfrmyg case: a frozen value, not a decode bug in the usual sense
+
+Dumping the raw quaternion component (`BMA_TAG` offset + `LEAN_LEFT_OFFSET`)
+chronologically for `frfrmyg` (pawn `aa681bf0`) showed the value **perfectly
+frozen at exactly `-0.8300`** for a continuous 98-second stretch (game clock
+2:41 down to 1:03 remaining), with only trivial float noise (`-0.8299`)
+inside that span. This is not death: `frfrmyg`'s actual death is at 53s
+remaining (confirmed via `hits[]`), roughly 10 seconds of real, changing
+values *after* the frozen stretch ends. `frfrmyg` was Kapkan, a defender who
+plausibly held one stationary, un-moved camera angle for that long. The
+value stops updating because nothing about the pose is changing tick to
+tick - consistent with how `trace`/`yaw` are already documented elsewhere
+in this file as "silent while stationary." The frozen value itself,
+`-0.83`, sits far outside every previously observed center (~`-0.317`) or
+lean-left (~`+0.48` to `+0.60`) value.
+
+### Cross-validation against a second controlled recording
+
+The user recorded a fresh controlled Oregon match specifically to test this
+further (`Match-2026-08-28_16-46-10-18612`, GreasyJam/Ash, matchID
+`3b3630c4-e3bc-4b51-90f2-39ca6c3ee32c`, backed up to `Saved GT Matches`),
+with a dense hand-written log of 17+ lean-left/lean-right transitions
+including several deliberately "very quick" taps. Its player pawn does not
+resolve through the normal `classify_handles` pipeline (a short custom-game
+recording; found instead by taking the handle with the most `BMA_TAG`-tagged
+records, `acaf02f0`).
+
+Run-detecting the raw threshold-crossing value against this recording found
+7 runs, and their timing lines up with the logged lean-LEFT events (never
+lean-RIGHT, consistent with every prior session - lean-right produces no
+signal in this field): every run's value stayed within `|v|` about `0.40` to
+`0.48`, matching session 2's Border/Vigil range almost exactly despite a
+different map, operator, and (presumably) different facing directions
+during the two recordings. One genuinely quick tap (~29:13, 486 ms) fell
+below `LEAN_LEFT_MIN_HOLD_MS` and was correctly filtered as noise - a real,
+known precision/recall trade-off of the hold filter, not a bug.
+
+### Attempted fix: narrow to a band. Partially worked, then failed corpus-wide
+
+Hypothesis: real lean-left lives in a tight band (`0.40` to about `0.48-0.60`
+with headroom), and `-0.83` is a different, uncharacterized state entirely.
+Tested by re-running the corpus check with `0.40 < abs(v) < 0.60` instead of
+the open-ended `abs(v) > 0.40`.
+
+Result: it fixed the specific case investigated (`frfrmyg`: 67.8% -> 4.6%)
+and a couple of others (`Match-2026-07-12_17-21-40-21844` round 6, one pawn:
+55.7% -> 10.0%; `Match-2026-07-12_18-55-16-21844` round 4: 51.1% -> 8.7%).
+**It did not fix the broader corpus.** The majority of the corpus's
+high-fraction player-rounds were essentially unchanged: 58.2% -> 58.2%,
+58.3% -> 56.4%, 55.3% -> 53.5%, 53.3% -> 52.3%, 51.8% -> 49.7%, 51.6% ->
+49.3%, 51.3% -> 49.4%, 49.6% -> 48.3%, 48.4% -> 48.4%, 47.4% -> 45.1%, 46.8%
+-> 42.8%, 46.5% -> 44.7%, across `Match-2026-07-12_17-21-40-21844` (several
+different rounds and pawns), `Match-2026-07-12_15-49-41-21844`,
+`Match-2026-07-12_16-56-02-21844`, `Match-2026-07-18_19-32-53-22740`,
+`Match-2026-07-11_18-09-55-14148`, `Match-2026-07-11_18-26-33-14148`,
+`Match-2026-07-11_18-37-35-14148`, `Match-2026-07-12_19-21-59-21844`.
+786 pawn-rounds were analyzed total.
+
+These are not `-0.83`-style outliers. Their values already sit *inside* the
+`0.40`-`0.60` "real lean" band - the same band that both controlled
+recordings' genuine lean-left holds occupy - yet cannot plausibly represent
+real held leans for roughly half of an entire round.
+
+### The real problem: this component is not a clean lean/center binary
+
+Working hypothesis, not yet confirmed: the raw quaternion component is
+sensitive to the player's overall camera orientation (yaw and/or pitch), not
+purely to lean state. Session 2 and the new Oregon recording happening to
+share the same `~-0.317` "center" baseline may be a coincidence of both
+testers facing a similar relative direction when centered, not evidence of a
+universal constant. A long stationary hold freezes the component at
+whatever value corresponds to that moment's orientation - for `frfrmyg`
+that was `-0.83` (safely outside the lean band), but for a large fraction of
+real players across the corpus, their frozen "just looking somewhere,
+not leaning" value apparently lands inside the `0.40`-`0.60` band by
+coincidence often enough to produce these huge false-positive fractions.
+If true, no fixed threshold or band on this one component - however
+tightly calibrated - can separate real lean-left from "stopped moving the
+camera while facing some particular direction," because both produce the
+same kind of sustained-constant-value signature.
+
+### What was NOT done this session (the real next step)
+
+The natural test was not run: correlate this component's frozen/resting
+value against the player's own decoded `yaw` at the same moments, across
+several of the corpus's high-fraction cases, to see whether "centered, no
+lean" value is actually `f(yaw)` rather than a constant - and if so, whether
+the true lean-left signal is a *relative* deviation from that
+orientation-dependent baseline, not an absolute value. This needs the
+existing corpus data (no new recording required) and is the recommended
+starting point for the next session.
+
+### State of the branch and what to do with it
+
+`research/lean-left-offset` HEAD is `bb209f5` (Tasks 1-3 of the
+implementation plan: `extract_lean`, `PlayerPositions.lean_left`,
+serialization, `PARSER_VERSION` 0.4.2, the Tier 1 check). **This is
+committed but not validated** - Task 4 (ground truth + corpus-wide
+validation) is blocked and the plan is paused there, not abandoned. Local,
+uncommitted changes from the blocked Task 4 remain in the working tree:
+`tests/test_positions_integration.py` (modified, adds the session-2
+ground-truth integration test with a documented ramp-margin fix) and
+`tools/research/scratch_lean_corpus_check.py` (new, the plan's original
+corpus sanity script). `docs/plans/2026-08-28-lean-left-offset.md` is also
+uncommitted. None of this should be discarded - resume from here.
+
+`tools/research/scratch_lean_band_check.py` (committed this session) is the
+corpus-wide old-threshold-vs-band-threshold comparison script whose output
+is quoted above; rerun it (or extend it to correlate against yaw) rather
+than rebuilding the corpus sweep from scratch.
+
+### Outcome
+
+Negative but load-bearing: the frfrmyg-style frozen-value failure mode is
+understood and partially fixed by band-narrowing, but the band fix does not
+generalize, and the deeper cause (orientation entanglement, not a threshold
+calibration problem) is identified but not yet confirmed or fixed. Per
+CLAUDE.md's decodability rule, this is not yet decoded, not unrecoverable -
+the game renders correct lean state from the file regardless of camera
+orientation, so the entanglement is a property of this one decode approach,
+not a ceiling on the format. `leanLeft` stays unshipped until the
+yaw-correlation check above is run and a real fix is found.
