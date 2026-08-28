@@ -6,7 +6,7 @@ module replaces."""
 import math
 import struct
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import StreamError
 from .movement import FC_UPDATE, classify_handles, walk_movement
@@ -371,6 +371,12 @@ class PlayerPositions:
                            # across a gap, never interpolate one
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
     pawn: bytes = b""     # this player's pawn movement handle (for the ownership link)
+    lean_left: list = field(default_factory=list)
+                           # [(t, bool)] dense, one entry per tick a BMA
+                           # record is present, NOT sparse like yaw. False
+                           # means "not confirmed leaning left"; it does not
+                           # mean centered, since lean-right is undecoded
+                           # and looks identical to center (findings s12).
 
 
 def _death_for(trace_ms: list, kill_s: float, username: str,
@@ -408,6 +414,7 @@ def read_positions(stream: bytes, header, match_feedback,
     if not census.pawns:
         raise StreamError("no pawn handles found in movement section")
     pos, yaw = extract_traces(stream, groups, census.pawns, bridge)
+    lean = extract_lean(stream, groups, census.pawns, bridge)
     # Phantom filter: a handle can carry thousands of records and pass
     # b-family classification yet yield ZERO valid xyz keyframes - a
     # non-player trackable (2026-07-20 Border/Calypso diagnostic: 2-4 per
@@ -456,8 +463,10 @@ def read_positions(stream: bytes, header, match_feedback,
         if sample_hz:
             trace = resample_trace(trace, sample_hz)
         yaw_s = [(round(ms / 1000.0, 3), round(d, 1)) for ms, d in yaw[h]]
+        lean_s = [(round(ms / 1000.0, 3), flag) for ms, flag in lean[h]]
         out.append(PlayerPositions(username=player.username, attribution=how,
-                                   trace=trace, yaw=yaw_s, death=death, pawn=h))
+                                   trace=trace, yaw=yaw_s, death=death, pawn=h,
+                                   lean_left=lean_s))
     return out
 
 

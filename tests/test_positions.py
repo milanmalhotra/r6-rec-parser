@@ -434,6 +434,20 @@ def test_read_positions_end_to_end():
     assert bob.death is None
 
 
+def test_read_positions_includes_lean_left():
+    # Reuses the existing single-pawn round-stream builder with an extra
+    # BMA-tagged record injected via extra_per_tick, sustained the whole
+    # 600-tick stream (3000 ms at the builder's 5-tick/25ms-ish cadence,
+    # well over LEAN_LEFT_MIN_HOLD_MS).
+    extra = _rec(PAWN_V, _bma_payload(0.60))
+    stream = _build_round_stream(extra_per_tick=extra)
+    header = _round_header()
+    pp = read_positions(stream, header, [], strict=False, errors=[])
+    victim = next(p for p in pp if p.username == "alice")
+    assert victim.lean_left
+    assert all(flag for _, flag in victim.lean_left)
+
+
 def test_read_positions_sets_the_pawn_handle():
     stream = _build_round_stream()
     out = read_positions(stream, _round_header(), _kill_feed(),

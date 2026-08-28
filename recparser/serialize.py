@@ -120,6 +120,7 @@ def _player_positions_to_dict(pp: PlayerPositions) -> dict:
         "trace": [list(e) for e in pp.trace],
         "yaw": [list(e) for e in pp.yaw],
         "death": pp.death,
+        "leanLeft": [list(e) for e in pp.lean_left],
     }
 
 
