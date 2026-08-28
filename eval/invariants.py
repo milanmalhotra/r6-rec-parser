@@ -197,6 +197,25 @@ def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
     return out
 
 
+def check_positions_lean(round_d: dict) -> list[tuple[str, str]]:
+    """Structural sanity of positions.players[].leanLeft."""
+    out: list[tuple[str, str]] = []
+    for p in (round_d.get("positions") or {}).get("players", []):
+        lean = p.get("leanLeft") or []
+        prev_t = None
+        for i, e in enumerate(lean):
+            if not (isinstance(e, list) and len(e) == 2):
+                out.append(("lean.bad-shape", f"{p.get('username')} entry {i}: {e!r}"))
+                continue
+            t, flag = e
+            if not isinstance(flag, bool):
+                out.append(("lean.bad-type", f"{p.get('username')} entry {i} flag {flag!r}"))
+            if prev_t is not None and t > prev_t:
+                out.append(("lean.unsorted", f"{p.get('username')} entry {i} at t={t} follows t={prev_t}"))
+            prev_t = t
+    return out
+
+
 ALL_CHECKS = (
     check_referential_integrity,
     check_loadout_uniqueness,
@@ -204,6 +223,7 @@ ALL_CHECKS = (
     check_team_consistency,
     check_shot_kill_agreement,
     check_shot_rays,
+    check_positions_lean,
 )
 
 
