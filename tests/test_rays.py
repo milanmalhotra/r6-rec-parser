@@ -369,10 +369,7 @@ def test_zero_direction_sample_is_dropped_and_counted():
     assert census.to_dict()["zeroDirectionItems"] == 1
 
 
-from recparser.rays import (
-    CHANNEL_TAG, OWNER_SUBTAG_PREFIX,
-    build_ownership_map,
-)
+from recparser.rays import CHANNEL_TAG, build_ownership_map
 
 RAYH = b"\x58\x08\x00\xf0"
 PAWNH = b"\x4c\x0a\x00\xf0"
@@ -380,13 +377,14 @@ RAYH2 = b"\xb3\x09\x00\xf0"
 PAWNH2 = b"\x0d\x0a\x00\xf0"
 
 
-def _owner_payload(pawn=PAWNH, ray=RAYH, length=175):
+def _owner_payload(pawn=PAWNH, ray=RAYH, length=175, subtag=b"\xf0\x14"):
     # f014-family payload owned by the ray-item channel; the pawn handle is
     # repeated at +12 and +50 so it is the unique non-self repeated handle. The
     # map key is the handle passed to _rec, not anything in the payload.
     p = bytearray(b"\x00" * max(length, 54))
     p[0:4] = CHANNEL_TAG
-    p[4:8] = b"\xf0\x14\x01\x01"
+    p[4:6] = subtag
+    p[6:8] = b"\x01\x01"
     p[12:16] = pawn
     p[50:54] = pawn
     return bytes(p)
@@ -441,6 +439,24 @@ def test_ownership_map_ignores_non_owner_records():
     assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
 
 
+@pytest.mark.parametrize("subtag", [b"\xd0\x14", b"\xc0\x10", b"\xe0\x14",
+                                    b"\xc0\x18", b"\xc0\x1c", b"\xf8\x14"])
+def test_ownership_map_reads_the_broader_owner_subtag_family(subtag):
+    # findings s6: many weapon/gadget slots carry an owner record whose
+    # subtag's low byte is 0x10/0x14/0x18/0x1c/0x1f (f014 is one instance),
+    # with a variable high byte per slot. Verified against 6 real matches
+    # (ranked, custom, controlled 1v1, Border) with zero disagreements
+    # against f014-resolved handles on the same weapon.
+    stream, groups = _owner_groups([_owner_payload(PAWNH, subtag=subtag)])
+    assert build_ownership_map(stream, groups, RayCensus()) == {RAYH: PAWNH}
+
+
+def test_ownership_map_ignores_a_subtag_outside_the_owner_family():
+    # low byte 0x20 is not in the confirmed owner-family set - never guessed
+    stream, groups = _owner_groups([_owner_payload(PAWNH, subtag=b"\xf0\x20")])
+    assert build_ownership_map(stream, groups, RayCensus()) == {}
+
+
 def test_read_rays_prefers_the_link_when_pawn_is_named():
     direction = (0.0, 1.0, 0.0)
     ray_p = _ray_payload([_ray_item(origin=(1.0, 2.0, 1.2), direction=direction), EMPTY, TAIL_ITEM])
@@ -485,9 +501,9 @@ def test_read_rays_unnamed_owner_when_link_resolves_but_pawn_not_named():
     assert census.unattributed == 1
 
 
-def test_version_is_0_4_0():
+def test_version_is_0_4_1():
     from recparser import PARSER_VERSION
-    assert PARSER_VERSION == "0.4.0"
+    assert PARSER_VERSION == "0.4.1"
 
 
 def test_interp_position_interpolates_between_bracketing_keyframes():

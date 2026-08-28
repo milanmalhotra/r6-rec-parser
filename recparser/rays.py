@@ -16,7 +16,12 @@ from .proplog import ClockTable
 
 RAY_TAG = bytes.fromhex("607385fe38010100")
 CHANNEL_TAG = bytes.fromhex("607385fe")
-OWNER_SUBTAG_PREFIX = bytes.fromhex("f014")
+# Owner-record family (findings s5, widened s6): the sub-tag's low byte is
+# one of these values, with a variable high byte per weapon/gadget slot.
+# f014 (the original instance this decoder recognized) is one member.
+# Verified against 6 real matches - ranked, custom, controlled 1v1, Border -
+# with zero disagreements against f014-resolved handles on the same weapon.
+OWNER_SUBTAG_LOW_BYTES = frozenset({0x10, 0x14, 0x18, 0x1c, 0x1f})
 ZERO_HANDLE = bytes.fromhex("000000f0")
 ITEMS_AT = 122
 WEAPON_ID_AT = 106
@@ -195,17 +200,20 @@ def _repeated_pawn(p: bytes, own: bytes) -> bytes | None:
 
 
 def build_ownership_map(stream: bytes, groups, census: RayCensus) -> dict[bytes, bytes]:
-    """ray channel handle -> pawn handle, from the 607385fe f014 records each ray
-    channel owns (findings s5). The record's own movement handle is the ray-item
-    channel the bullets are keyed by, so the map keys by it; the pawn is the
-    handle repeated in the payload, which is sub-tag-form independent. Majority
-    vote per ray handle guards an off-form record; a record that names no single
+    """ray channel handle -> pawn handle, from the 607385fe owner-family records
+    each ray channel owns (findings s5, family widened s6 - f014 is the one
+    instance this decoder originally recognized; OWNER_SUBTAG_LOW_BYTES covers
+    the rest). The record's own movement handle is the ray-item channel the
+    bullets are keyed by, so the map keys by it; the pawn is the handle
+    repeated in the payload, which is sub-tag-form independent. Majority vote
+    per ray handle guards an off-form record; a record that names no single
     repeated pawn is counted, never guessed."""
     votes: dict[bytes, Counter] = {}
     for g in groups:
         for r in g.records:
             s = r.payload_start
-            if stream[s:s + 4] != CHANNEL_TAG or stream[s + 4:s + 6] != OWNER_SUBTAG_PREFIX:
+            if (stream[s:s + 4] != CHANNEL_TAG
+                    or stream[s + 5] not in OWNER_SUBTAG_LOW_BYTES):
                 continue
             p = stream[s:s + r.length]
             census.link_records += 1

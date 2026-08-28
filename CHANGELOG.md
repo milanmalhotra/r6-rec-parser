@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### shotRays ownership: wider owner-record family recovers previously-unlinked weapons (2026-08-28, issue #42 investigation)
+
+`PARSER_VERSION` 0.4.1.
+
+`build_ownership_map` (`recparser/rays.py`) matched only the literal `f014`
+sub-tag on `607385fe` weapon-channel records. Investigating issue #42 (a
+player's `shotRays` going fully silent for a whole round despite real
+`shots[]` pulls) found a wider owner-record family sharing the same
+repeated-pawn payload shape: the sub-tag's low byte is one of
+`{0x10, 0x14, 0x18, 0x1c, 0x1f}`, with a variable high byte per weapon or
+gadget slot; `f014` is one member. Verified against 6 real matches (ranked,
+custom, controlled 1v1, Border) with zero disagreements between the wider
+family and the existing `f014`-only mapping on handles both cover, and many
+handles resolved only by the wider family and never by `f014` at all.
+`OWNER_SUBTAG_LOW_BYTES` replaces the exact `f014` match.
+
+**Gates.** Invariants over the 23-match pinned corpus, this change's actual
+effect (every other Tier 2 metric, including `shotAttribution`, is unchanged
+numerator and denominator): `rayAttribution` 88.05% -> 90.6% (17381 -> 17883
+of 19739), `rayHandleShare` 88.8% -> 99.8% (15434/17381 -> 17847/17883, nearly
+every attributed ray is now handle-linked rather than geometric fallback),
+`rayShotLink` 30.84% -> 30.96%. `rayTarget` fell 75.12% -> 75.02% (14828 ->
+14808 of 19739) as a direct, verified consequence: `_closest_candidate` only
+excludes a ray's own shooter from target candidacy once the shooter is known,
+so the 502 newly-attributed rays got that exclusion for the first time and 20
+lost a target self-exclusion should have blocked all along, the same
+mechanism as the 2026-08-27 `rayTarget` re-seed reaching rays it could not
+previously see. `rayTarget` floor re-seeded 75.12 -> 75.02
+(`eval/invariant-floors.json` records the numerators). Port parity
+unaffected: net 100.0%, 130 reference-bug entries, 0 unexplained.
+
+Issue #42 itself (a Glaz OTs-03 weapon whose `RAY_TAG` records have a
+variable-length preamble the fixed item-list offset misreads, and a Tachanka
+DP27 weapon whose entities are correctly owned via this wider family but never
+emit a `RAY_TAG` record at all) remains open; this change only recovers the
+ownership-link half of the investigation.
+
 ### shotRays hit link and target block (2026-08-27, issue #40)
 
 `PARSER_VERSION` 0.4.0.
