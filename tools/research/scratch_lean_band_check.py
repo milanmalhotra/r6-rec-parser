@@ -19,13 +19,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from recparser.container import decompress_stream, read_header_magic  # noqa: E402
 from recparser.header import read_header  # noqa: E402
 from recparser.stream import ByteReader  # noqa: E402
 from recparser.proplog import ClockTable  # noqa: E402
 from recparser.movement import walk_movement, classify_handles  # noqa: E402
-from recparser.positions import build_bridge, BMA_TAG, LEAN_LEFT_OFFSET  # noqa: E402
+from recparser.positions import build_bridge  # noqa: E402
+from _lean_legacy import BMA_TAG, LEAN_LEFT_OFFSET  # noqa: E402
 
 ROOTS = [
     Path(r"C:\Users\mnm04\Desktop\Saved GT Matches"),

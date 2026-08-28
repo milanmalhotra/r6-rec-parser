@@ -197,20 +197,28 @@ def check_shot_rays(round_d: dict) -> list[tuple[str, str]]:
     return out
 
 
+BOMB_TIMER_S = 45.0   # a defuser plant restarts the round clock at 45 s
+
+
 def check_positions_lean(round_d: dict) -> list[tuple[str, str]]:
-    """Structural sanity of positions.players[].leanLeft."""
+    """Structural sanity of positions.players[].lean. Timestamps count down
+    like trace/yaw, and like them restart at a defuser plant, so an upward
+    step is allowed only in a round with a plant and only to a value inside
+    the bomb timer."""
     out: list[tuple[str, str]] = []
+    planted = any((u.get("type") or {}).get("name") == "DefuserPlantComplete"
+                  for u in round_d.get("matchFeedback") or [])
     for p in (round_d.get("positions") or {}).get("players", []):
-        lean = p.get("leanLeft") or []
+        lean = p.get("lean") or []
         prev_t = None
         for i, e in enumerate(lean):
             if not (isinstance(e, list) and len(e) == 2):
                 out.append(("lean.bad-shape", f"{p.get('username')} entry {i}: {e!r}"))
                 continue
-            t, flag = e
-            if not isinstance(flag, bool):
-                out.append(("lean.bad-type", f"{p.get('username')} entry {i} flag {flag!r}"))
-            if prev_t is not None and t > prev_t:
+            t, side = e
+            if not isinstance(side, int) or isinstance(side, bool) or side not in (-1, 0, 1):
+                out.append(("lean.bad-side", f"{p.get('username')} entry {i} side {side!r}"))
+            if prev_t is not None and t > prev_t and not (planted and t <= BOMB_TIMER_S):
                 out.append(("lean.unsorted", f"{p.get('username')} entry {i} at t={t} follows t={prev_t}"))
             prev_t = t
     return out

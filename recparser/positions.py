@@ -289,66 +289,38 @@ def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge
     return pos, yaw
 
 
-# One component of a quaternion-shaped 4-float region (roughly +15 to +87)
-# following each per-tick BMA bone-record hit (findings s5, s12). Holds a
-# stable baseline while centered or leaning right, and a different stable
-# value throughout a held left lean; apparent mid-hold sign flips are the
-# quaternion double-cover property (q and -q are the same rotation), not a
-# third state, so the detector uses abs(value).
-BMA_TAG = bytes.fromhex("020070889858")
-LEAN_LEFT_OFFSET = 30
-LEAN_LEFT_THRESHOLD = 0.40    # baseline ~0.32, held lean-left ~0.48-0.60
-LEAN_LEFT_MIN_HOLD_MS = 900   # noise blips run <500ms; every real hold >=2878ms (findings s12)
-
-
-def _filter_lean_holds(ticks: list) -> list:
-    """Rewrites a raw (ms, bool) stream (descending ms, chronological) so
-    only True runs lasting at least LEAN_LEFT_MIN_HOLD_MS stay True; shorter
-    runs are ordinary camera-motion noise (findings s12). Uses full
-    hindsight: a qualifying run is marked True for its entire span, not just
-    the tail after the minimum is reached, because this is a batch decode,
-    not a live filter."""
-    out = []
-    i, n = 0, len(ticks)
-    while i < n:
-        ms, flag = ticks[i]
-        if not flag:
-            out.append((ms, False))
-            i += 1
-            continue
-        j = i
-        while j < n and ticks[j][1]:
-            j += 1
-        held = ticks[i][0] - ticks[j - 1][0] >= LEAN_LEFT_MIN_HOLD_MS
-        out.extend((ticks[k][0], held) for k in range(i, j))
-        i = j
-    return out
+# Lean is a signed float in every per-tick body movement record, 12 bytes
+# before LEAN_ANCHOR (findings s15): 0 centered, -90 leaning left, +90
+# leaning right. It is the applied input state, so it switches on the tick
+# with no ramp, and it reads while walking as well as standing. Its record
+# offset varies by record shape, so it is located by the anchor, never by
+# offset. The word after the anchor varies per match and is not part of it.
+LEAN_ANCHOR = bytes.fromhex("b7f1e0ca0000000024eac4db")
+LEAN_VALUE_OFFSET = -12
+LEAN_SIDES = {-90.0: -1, 0.0: 0, 90.0: 1}
 
 
 def extract_lean(stream: bytes, groups, pawns: list[bytes],
                  bridge: TimeBridge) -> dict[bytes, list]:
-    """Per-pawn left-lean stream, (ms, bool), already hold-filtered. The BMA
-    tag's own offset within a record varies by record length (findings
-    s12), so it is found fresh per record, never assumed fixed."""
-    raw: dict[bytes, list] = {h: [] for h in pawns}
+    """Per-pawn lean stream, (ms, side) with side -1 left, 0 center, +1
+    right, one entry per record carrying the anchor. A value outside the
+    three known ones is skipped, not rounded."""
+    out: dict[bytes, list] = {h: [] for h in pawns}
     for g in groups:
         ms = bridge.ms_at_frame(g.frame)
         for rec in g.records:
             h = rec.handle
-            if h not in raw or rec.length < LEAN_LEFT_OFFSET + 4:
+            if h not in out:
                 continue
             p = stream[rec.payload_start:rec.payload_start + rec.length]
-            bma_off = p.find(BMA_TAG)
-            if bma_off == -1:
+            i = p.find(LEAN_ANCHOR)
+            if i + LEAN_VALUE_OFFSET < 0:
                 continue
-            off = bma_off + LEAN_LEFT_OFFSET
-            if off + 4 > len(p):
-                continue
-            v = struct.unpack_from("<f", p, off)[0]
-            if not math.isfinite(v):
-                continue
-            raw[h].append((ms, abs(v) > LEAN_LEFT_THRESHOLD))
-    return {h: _filter_lean_holds(ticks) for h, ticks in raw.items()}
+            v = struct.unpack_from("<f", p, i + LEAN_VALUE_OFFSET)[0]
+            side = LEAN_SIDES.get(v)
+            if side is not None:
+                out[h].append((ms, side))
+    return out
 
 
 DEATH_TOLERANCE_S = 2.0   # research measured trace-stop-vs-kill within 0.6 s
@@ -371,12 +343,10 @@ class PlayerPositions:
                            # across a gap, never interpolate one
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
     pawn: bytes = b""     # this player's pawn movement handle (for the ownership link)
-    lean_left: list = field(default_factory=list)
-                           # [(t, bool)] dense, one entry per tick a BMA
-                           # record is present, NOT sparse like yaw. False
-                           # means "not confirmed leaning left"; it does not
-                           # mean centered, since lean-right is undecoded
-                           # and looks identical to center (findings s12).
+    lean: list = field(default_factory=list)
+                           # [(t, side)] dense, one entry per body record,
+                           # NOT sparse like yaw; side is -1 left, 0 center,
+                           # +1 right (findings s15)
 
 
 def _death_for(trace_ms: list, kill_s: float, username: str,
@@ -463,10 +433,10 @@ def read_positions(stream: bytes, header, match_feedback,
         if sample_hz:
             trace = resample_trace(trace, sample_hz)
         yaw_s = [(round(ms / 1000.0, 3), round(d, 1)) for ms, d in yaw[h]]
-        lean_s = [(round(ms / 1000.0, 3), flag) for ms, flag in lean[h]]
+        lean_s = [(round(ms / 1000.0, 3), side) for ms, side in lean[h]]
         out.append(PlayerPositions(username=player.username, attribution=how,
                                    trace=trace, yaw=yaw_s, death=death, pawn=h,
-                                   lean_left=lean_s))
+                                   lean=lean_s))
     return out
 
 

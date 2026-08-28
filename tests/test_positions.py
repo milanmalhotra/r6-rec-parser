@@ -7,14 +7,14 @@ import struct
 import pytest
 
 from _stream_builders import (
-    _bma_payload, _clock_record, _frame, _pos_payload, _rec, _tail,
+    LEAN_ANCHOR, _clock_record, _frame, _lean_payload, _pos_payload, _rec, _tail,
 )
 from recparser.errors import StreamError
 from recparser.events import MatchUpdate
 from recparser.header import Header, HeaderPlayer
 from recparser.movement import FC_UPDATE, walk_movement
 from recparser.positions import (
-    CLOCK_RESET_FLOOR_MS, LEAN_LEFT_MIN_HOLD_MS, LEAN_LEFT_THRESHOLD,
+    CLOCK_RESET_FLOOR_MS,
     TimeBridge, attribute_pawns, build_bridge, extract_lean, extract_traces,
     read_positions, resample_trace,
 )
@@ -295,63 +295,50 @@ def test_unknown_tags_and_foreign_handles_ignored():
     assert pos[PAWN] == [] and yaw[PAWN] == []
 
 
-ABOVE_THRESHOLD = LEAN_LEFT_THRESHOLD + 0.20   # a held-lean-shaped sample
-BELOW_THRESHOLD = LEAN_LEFT_THRESHOLD - 0.30   # a centered/lean-right-shaped sample
-
-
-def _lean_stream(flags: list[bool], gap_ms: float = 500.0):
-    """One BMA-tagged record per flag, `gap_ms` apart. At the default gap
-    and LEAN_LEFT_MIN_HOLD_MS, 3 consecutive True flags span 2*gap_ms, over
-    the minimum when gap_ms=500, while 2 span only gap_ms, under it."""
+def _lean_stream(values: list[float], gap_ms: float = 500.0):
+    """One anchored body record per value, `gap_ms` apart."""
     parts = []
-    for i, flag in enumerate(flags):
-        v = ABOVE_THRESHOLD if flag else BELOW_THRESHOLD
-        parts.append(_rec(PAWN, _bma_payload(v)))
+    for i, v in enumerate(values):
+        parts.append(_rec(PAWN, _lean_payload(v)))
         parts.append(_tail(100 + i))
     stream = b"".join(parts)
-    n = max(len(flags) - 1, 1)
+    n = max(len(values) - 1, 1)
     bridge = TimeBridge([(100, 10000.0), (100 + n, 10000.0 - n * gap_ms)])
     return stream, bridge
 
 
-def test_extract_lean_keeps_a_hold_that_reaches_the_minimum_duration():
-    assert 2 * 500.0 >= LEAN_LEFT_MIN_HOLD_MS  # sanity: this stream's span qualifies
-    stream, bridge = _lean_stream([True, True, True])  # spans 2*500=1000ms
+def test_extract_lean_maps_the_three_values_to_sides():
+    stream, bridge = _lean_stream([0.0, -90.0, 90.0, 0.0])
     groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
     lean = extract_lean(stream, groups, [PAWN], bridge)
-    assert [flag for _, flag in lean[PAWN]] == [True, True, True]
+    assert [side for _, side in lean[PAWN]] == [0, -1, 1, 0]
+    assert [ms for ms, _ in lean[PAWN]] == [10000.0, 9500.0, 9000.0, 8500.0]
 
 
-def test_extract_lean_drops_a_blip_under_the_minimum_duration():
-    assert 500.0 < LEAN_LEFT_MIN_HOLD_MS  # sanity: this stream's span does not qualify
-    stream, bridge = _lean_stream([True, True])  # spans 1*500=500ms
+def test_extract_lean_switches_on_the_tick_with_no_hold_filter():
+    stream, bridge = _lean_stream([0.0, 90.0, 0.0])
     groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
     lean = extract_lean(stream, groups, [PAWN], bridge)
-    assert [flag for _, flag in lean[PAWN]] == [False, False]
+    assert [side for _, side in lean[PAWN]] == [0, 1, 0]
 
 
-def test_extract_lean_held_run_surrounded_by_centered_ticks():
-    stream, bridge = _lean_stream([False, True, True, True, False])
+def test_extract_lean_skips_an_unknown_value_instead_of_rounding_it():
+    stream, bridge = _lean_stream([0.0, 45.0, -90.0])
     groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
     lean = extract_lean(stream, groups, [PAWN], bridge)
-    assert [flag for _, flag in lean[PAWN]] == [False, True, True, True, False]
+    assert [side for _, side in lean[PAWN]] == [0, -1]
 
 
-def test_extract_lean_sign_flip_mid_hold_does_not_break_it():
-    # q and -q are the same rotation (findings s12); a hold that flips sign
-    # partway through must still read True throughout once it is sustained
-    gap_ms = 500.0
-    stream = (_rec(PAWN, _bma_payload(ABOVE_THRESHOLD)) + _tail(100)
-              + _rec(PAWN, _bma_payload(-ABOVE_THRESHOLD)) + _tail(101)
-              + _rec(PAWN, _bma_payload(ABOVE_THRESHOLD)) + _tail(102))
-    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
-    bridge = TimeBridge([(100, 10000.0), (102, 10000.0 - 2 * gap_ms)])
-    lean = extract_lean(stream, groups, [PAWN], bridge)
-    assert [flag for _, flag in lean[PAWN]] == [True, True, True]
-
-
-def test_extract_lean_records_without_the_bma_tag_are_ignored():
+def test_extract_lean_records_without_the_anchor_are_ignored():
     stream = _rec(PAWN, FC_UPDATE + b"\x30\x06" + b"\x00" * 40) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert lean[PAWN] == []
+
+
+def test_extract_lean_anchor_too_early_for_a_value_is_ignored():
+    stream = _rec(PAWN, LEAN_ANCHOR + b"\x00" * 20) + _tail(100)
     groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
     bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
     lean = extract_lean(stream, groups, [PAWN], bridge)
@@ -360,7 +347,7 @@ def test_extract_lean_records_without_the_bma_tag_are_ignored():
 
 def test_extract_lean_foreign_handle_ignored():
     other = b"\x55\x66\x00\xf0"
-    stream = _rec(other, _bma_payload(ABOVE_THRESHOLD)) + _tail(100)
+    stream = _rec(other, _lean_payload(-90.0)) + _tail(100)
     groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
     bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
     lean = extract_lean(stream, groups, [PAWN], bridge)
@@ -434,18 +421,16 @@ def test_read_positions_end_to_end():
     assert bob.death is None
 
 
-def test_read_positions_includes_lean_left():
-    # Reuses the existing single-pawn round-stream builder with an extra
-    # BMA-tagged record injected via extra_per_tick, sustained the whole
-    # 600-tick stream (3000 ms at the builder's 5-tick/25ms-ish cadence,
-    # well over LEAN_LEFT_MIN_HOLD_MS).
-    extra = _rec(PAWN_V, _bma_payload(0.60))
+def test_read_positions_includes_lean():
+    # Reuses the single-pawn round-stream builder with an anchored body
+    # record injected via extra_per_tick, leaning right the whole stream.
+    extra = _rec(PAWN_V, _lean_payload(90.0))
     stream = _build_round_stream(extra_per_tick=extra)
     header = _round_header()
     pp = read_positions(stream, header, [], strict=False, errors=[])
     victim = next(p for p in pp if p.username == "alice")
-    assert victim.lean_left
-    assert all(flag for _, flag in victim.lean_left)
+    assert victim.lean
+    assert all(side == 1 for _, side in victim.lean)
 
 
 def test_read_positions_sets_the_pawn_handle():

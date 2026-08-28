@@ -33,14 +33,13 @@ def _pos_payload(tag: bytes, x: float, y: float, z: float) -> bytes:
     return FC_UPDATE + tag + struct.pack("<fff", x, y, z)
 
 
-BMA_TAG = bytes.fromhex("020070889858")
+LEAN_ANCHOR = bytes.fromhex("b7f1e0ca0000000024eac4db")
 
 
-def _bma_payload(value: float, offset: int = 30) -> bytes:
-    """A per-tick BMA bone-record payload (findings s5, s12) with a
-    controllable float at `offset` bytes from the start of the tag, matching
-    how extract_lean measures LEAN_LEFT_OFFSET."""
-    body = bytearray(max(offset + 4, 40))
-    body[:len(BMA_TAG)] = BMA_TAG
-    struct.pack_into("<f", body, offset, value)
+def _lean_payload(value: float) -> bytes:
+    """A per-tick body-record payload carrying the signed lean float 12
+    bytes before LEAN_ANCHOR (findings s15), padded like a real record."""
+    body = bytearray(64)
+    struct.pack_into("<f", body, 20, value)
+    body[32:32 + len(LEAN_ANCHOR)] = LEAN_ANCHOR
     return bytes(body)

@@ -1286,3 +1286,215 @@ the game renders correct lean state from the file regardless of camera
 orientation, so the entanglement is a property of this one decode approach,
 not a ceiling on the format. `leanLeft` stays unshipped until the
 yaw-correlation check above is run and a real fix is found.
+
+## Session 14 (2026-08-28): the BMA quaternion is a pose in the pawn's own frame, and lean-left is a fixed pose, not a threshold
+
+Session 13 left one test recommended and not run: correlate the
+`BMA` + 30 component's resting value against the player's decoded `yaw`.
+This session ran it, and the answer falsified session 13's hypothesis in a
+useful direction.
+
+### Step 1: which four floats form the quaternion
+
+Session 12 located one component at `BMA` + 30 inside a "roughly +15 to +87"
+region without pinning the block. Checking unit norm over every 4-float
+window containing offset 30, on the frfrmyg pawn (`aa681bf0`,
+`Match-2026-07-12_17-21-40-21844`, file R04) across all 4635 of its ticks:
+offsets `+22, +26, +30, +34` are unit norm on 4635/4635 ticks; every other
+alignment is unit norm on 0 to 11 ticks. The component session 12 used is
+the third (`z`) of a unit quaternion at `BMA` + 22.
+
+### Step 2: the yaw correlation, and why it was misleading
+
+Binning that component by the player's held `yaw` on frfrmyg gave a strong
+dependence (mean -0.80 while facing -120 to -60 degrees, near 0 while facing
+150 to 180), which at first looks like session 13's entanglement. Decomposing
+the full quaternion into a rotation matrix showed otherwise. The bone's
+forward axis (local z in the quaternion's frame) has the **same** heading on
+both controlled recordings even though their decoded yaws differ by 125
+degrees: Oregon (`acaf02f0`, yaw -36) reads heading -5.0 centered and +26.1
+during every lean-left hold; Border session 2 (`7ad302f0`, yaw +88.5) reads
+-4.9 centered and +26.1 during every hold. A world-frame quaternion cannot do
+that. The quaternion is expressed in the pawn's own frame, so it is not
+entangled with camera yaw at all. The yaw correlation on frfrmyg was the
+frozen 98-second stretch (a pitched-up pose at heading +19.9, pitch +28.3)
+dominating one yaw bin.
+
+### Step 3: lean-left is a discrete pose attractor
+
+Averaging the raw quaternion (sign-canonicalized) over the hold windows of
+both recordings:
+
+| state | Oregon | Border s2 |
+|---|---|---|
+| held lean-left | (+0.206, +0.675, +0.474, +0.526), sd <= 0.018 | (+0.202, +0.676, +0.477, +0.524), sd <= 0.013 |
+| standing center | (+0.368, +0.601, +0.317, +0.635), sd 0.002 | (+0.367, +0.601, +0.318, +0.633), sd <= 0.035 |
+
+Two testers, two maps, two operators, two facing directions, and the two
+poses agree to the third decimal. The `z` component of the center pose is
+the `0.317` baseline every earlier session saw. Lean-left is a fixed pose
+about 31 degrees from standing center, and the correct detector is the
+angular distance `2*acos(|q . q_lean|)` from that pose, not a threshold on
+one component.
+
+Corpus-wide (786 pawn-rounds, 2.48 million BMA ticks), the histogram of that
+angle in 1-degree bins has 113k ticks under 2 degrees, then a trough (9k to
+12k per bin from 2 to 8 degrees), a second attractor at 20 degrees (120k),
+the standing-center attractor at 30 degrees (418k), and a broad moving-pose
+mass above 40. The 20-degree attractor is the crouch idle pose (heading +5,
+pitch 0; it appears exactly through the Border recording's crouch stretch at
+27:43). A 10-degree cutoff sits in the trough with margin on both sides.
+
+### Step 4: ground truth and the corpus check, re-run with the pose detector
+
+Border session 2, pose detector plus the unchanged 900 ms hold filter: three
+runs, 28:33 to 28:28, 28:19 to 28:17, 28:13 to 28:06. The hand log has lean
+LEFT at 28:33 (center 28:27), 28:19 (lean right 28:16), 28:12 (un-ADS and
+stay leaned 28:08, center 28:06). Exact, including the hold through the
+un-ADS. Oregon: six runs, identical in count and span to the six the
+one-component detector produced, which session 13 matched to the hand log.
+
+Corpus sweep (`tools/research/scratch_lean_pose_check.py`, hold-filtered
+both ways): every frozen-pose false positive is gone. frfrmyg 62.8% to 0.0%;
+of the old top 15, ten now read 0.0% to 2.4%. 397/786 pawn-rounds read zero
+(172 before). Corpus-wide, 3.7% of ticks are inside a lean-left hold, and only
+7.7% of those ticks have a position sample within 100 ms: held leans are
+stationary, as they should be.
+
+What remains is a set of pawn-rounds at 20% to 41%, and inspection says they
+are real. `1a811ef0` (`Match-2026-07-12_17-21-40-21844` R02, 35.5%) is seven
+separate holds of 3.3, 12.2, 4.6, 7.5, 9.6, 6.4 and 0.9 seconds, each parked
+1.7 degrees from the lean pose at heading +26.1, pitch +0.2, with 0 to 3
+position samples per hold. `49f202f0` (41%) is two holds of 7.3 and 8.0
+seconds in a 34-second life. That is an anchoring defender holding a
+lean-left angle, not a decode artifact. The plan's "over 15% means a false
+positive" rule was an assumption about how much players lean, and it was
+wrong; the ground-truth recordings and the pose structure are the evidence,
+not the fraction.
+
+### Known recall limit, unchanged from before
+
+Crouched lean-left is not the standing pose. The Border log's "crouched:
+right then left, a couple times" at 27:38 produces short, noisy excursions
+(heading +30 to +56, 0.5 to 1.5 s) that neither the old detector nor the
+pose detector marks. It was already unmarked at session 12; it is now
+documented. A controlled recording with sustained crouched and prone leans
+would pin those poses the same way this session pinned the standing one.
+Lean-right is still absent from this bone (no mirror attractor at heading
+-36 anywhere in either controlled recording or the corpus histogram).
+
+### Outcome
+
+`extract_lean` now reads the unit quaternion at `BMA` + 22, rejects
+non-unit reads, and marks a tick when the pose is within `LEAN_POSE_MAX_DEG`
+(10) of `LEAN_LEFT_POSE`; the 900 ms hold filter is unchanged. Session 13's
+blocking finding is resolved by a different decode, not by a wider threshold.
+Instruments: `scratch_lean_yaw_corr.py` (block alignment plus the yaw bins),
+`scratch_lean_tilt.py` (rotation-matrix decomposition), `scratch_lean_relyaw.py`
+(heading and pitch per tick against held yaw, the step that exposed the
+local frame), `scratch_lean_pose_check.py` (the corpus sweep quoted above).
+
+## Session 15 (2026-08-28): lean-right found, and it is the same field as lean-left: a signed per-tick lean direction
+
+Session 14 ended with lean-left decoded from a bone pose and lean-right
+absent from that bone. This session started the lean-right hunt with the
+full-quaternion method and ended somewhere better: a single float that
+carries both sides, with no ramp and no hold filter.
+
+### Step 1: no bone in the pawn record moves for lean-right
+
+Enumerating every unit-quaternion block in the standing pawn record
+(`607385fe3006`, 1081 bytes) on Border session 2's pawn: two vary, the
+session 14 bone at record offset 31 (`BMA` + 22) and its partner at 72
+(`BMA` + 63, heading -26 centered, +4 leaned left). During the hand log's
+two lean-right windows both sit exactly at their center pose. Every other
+unit block in the record is static. The other record shapes (`b001`,
+`b802`, ...) have no ticks inside the lean windows at all, since the tester
+was stationary. An all-handle event-clustering search around the eight
+logged transitions found nothing above the baseline rate either.
+
+### Step 2: a byte-level differential with a positive control
+
+A robust per-offset separation score (10th and 90th percentiles, center
+windows against lean windows) on the two handles that emit per-tick
+records while standing: lean-left lights up the two quaternion blocks as
+expected, and one more thing, a float at record offset 548 reading 0.0
+centered and -90.0 leaned left. Read across the whole recording it takes
+exactly three values, and its runs are the hand log verbatim:
+
+| run | value | log |
+|---|---|---|
+| 28:34.1 to 28:28.3 | -90 | lean LEFT 28:33, center 28:27 |
+| 28:25.7 to 28:21.7 | +90 | lean RIGHT 28:25, center 28:21 |
+| 28:20.0 to 28:17.2 | -90 | lean LEFT 28:19 |
+| 28:17.1 to 28:13.3 | +90 | lean RIGHT 28:16 |
+| 28:13.3 to 28:06.9 | -90 | lean LEFT 28:12, un-ADS 28:08, center 28:06 |
+
+Oregon (`acaf02f0`) reads 21 runs alternating -90 and +90, including the
+486 ms tap at 29:13.6 that the 900 ms hold filter had to discard, and
+one-tick transients where the tester switched directly from one side to
+the other. Transitions land on the logged second with no ramp: this is the
+applied lean direction, not an animation result.
+
+### Step 3: anchoring it
+
+The float's record offset varies by shape (548 in `3006`/`3806`, 565 in
+`b002`/`b802`) and some same-prefix records use a different layout, so a
+fixed offset reads garbage exactly the way the BMA lesson predicted. The
+12 bytes `b7f1e0ca 00000000 24eac4db` sit 12 bytes after the float in every
+pawn checked (the word after them varies per match: `00000000`,
+`009e3517`, `00e6c55d`, which is why a longer signature matched only
+Border). Anchored on those 12 bytes, a corpus sample of 1.7 million pawn
+ticks reads only 0.0, +90.0 and -90.0, with zero garbage values, zero
+records carrying the anchor twice, and 98 to 100% coverage on every body
+record shape (`3006`, `3806`, `b001`, `b801`, `b802`, `b803`, `3004` to
+`3008`, `9801`, `b003`). The `3001`/`3801`/`1004` shapes on the same handles
+(0 to 19%) are not body records.
+
+Convention: -90 is lean-left, +90 is lean-right, both hand logs agree.
+
+### Step 4: what it looks like in ranked play, and the sprint check
+
+Corpus sample (333 pawn-rounds): 42% of ticks are non-zero, which at first
+looks impossible. Run structure says otherwise: median run 0.9 s, p90 6.6 s,
+about 9 runs per minute per player, with occasional long anchored holds
+(one player from 1:51 to 0:41). That is peek spam plus angle holding. The
+decisive check is pawn speed from the trace at every tick: non-zero ticks
+sit at a median 1.36 m/s with 3.7% above 4 m/s; zero ticks at a median 3.52
+m/s with 41.7% above 4 m/s. Leaning while walking or ADS-walking is allowed
+in Siege and sprinting cancels it, which is exactly this split. The `b803`
+shape carries lean on 48% of its ticks, so it is not a sprint-only record;
+session 10 named it for its yaw source, not for a movement state.
+
+Cross-check against the session 14 pose detector on standing ticks: when
+the pose says lean-left the field reads -90 on 95.4% of ticks; the pose in
+turn sees only 66% of -90 ticks (it misses ramps, crouched leans, and every
+lean while moving). The field supersedes the pose as the product decode.
+The bone pose remains a validated fact about the skeleton, and a second,
+independent confirmation of the -90 side.
+
+### Two more things the differential turned up
+
+- A second ±90 field, two copies 272 bytes apart (`433`/`705` in `b001`,
+  `356`/`628` in `3005`, `416`/`688` in `3006` on a few ticks), lights up
+  while the tester strafes and while walking. Not decoded, not lean; a
+  lead for the deferred movement-state work (strafe direction).
+- The Border log's "27:38 crouched: right then left" produces no lean field
+  activity, so it was crouched strafing, not crouched leaning. Crouched
+  lean is still unverified by ground truth, but this field is an input
+  state, not a pose, so there is no reason it would differ.
+
+### Outcome and open decision
+
+Lean-right is decoded, and lean-left is decoded a second way that is
+strictly better (instant, both sides, moving or standing). The shipped
+`leanLeft` boolean from the session 14 branch should be replaced before it
+ever reaches a consumer, and its shape is a design decision: a dense
+per-tick signed value, a per-tick tri-state, or run-length lean intervals.
+Decided the same day: shipped as `positions.players[].lean`, dense
+`[t, side]` with side -1/0/1, PARSER_VERSION 0.4.2; `leanLeft` and the pose
+detector never reached a release (CHANGELOG 0.4.2, spec superseding
+section). Instruments: `scratch_lean_right_quats.py` (unit-block enumeration),
+`scratch_lean_right_sweep.py` (all-handle differential; its first version
+missed the field through a scan bug and was superseded by the ad hoc
+percentile ranking quoted above).

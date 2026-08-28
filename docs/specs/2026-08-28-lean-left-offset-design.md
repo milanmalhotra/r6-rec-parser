@@ -20,7 +20,42 @@ offset in meters (the underlying signal is a two-state rotation marker, not
 a stored distance - see "What this is not" below), crouch and prone
 posture (separate, undecoded).
 
-## The signal
+## Superseded on 2026-08-28: the shipped decode is the signed lean field (findings session 15)
+
+Everything below this section describes the bone-pose detector (sessions
+12 to 14) that this spec was written around. It was never released. Before
+it shipped, the lean-right hunt (findings session 15) found a signed float
+that carries both sides and replaces it:
+
+- Every per-tick body movement record on the pawn handle carries a float 12
+  bytes before the anchor `b7f1e0ca 00000000 24eac4db`, reading `0.0`
+  centered, `-90.0` leaning left, `+90.0` leaning right. Located by the
+  anchor, never by record offset (the offset shifts between record shapes).
+- It is the applied input state: it switches on the tick with no ramp, so
+  there is no hold filter, and it reads while walking as well as standing.
+  Sprinting cancels lean in the game and the corpus agrees (leaning ticks
+  move at a median 1.36 m/s, 3.7% above 4 m/s).
+- Ground truth: Border session 2, 3 lean-left and 2 lean-right windows,
+  exact; Oregon (`Match-2026-08-28_16-46-10-18612`), 21 runs both sides
+  including a 486 ms tap. Corpus sample of 1.7 million ticks: only the three
+  values, 98 to 100% coverage on every body record shape.
+
+The output contract is therefore `lean`, not `leanLeft`:
+
+| field | type | value |
+|---|---|---|
+| `lean` | list of `[t, side]` | dense, one entry per body record; `side` is `-1` left, `0` center, `1` right. `t` countdown seconds, chronological like `trace`. Empty if the player's body handle was never resolved. |
+
+Tier 1 checks: every entry is `[t, side]` with `side` in `{-1, 0, 1}` and an
+int (a bool is rejected); timestamps descend except at a defuser plant,
+where the round clock restarts at 45 s exactly as `trace` and `yaw` do. No
+Tier 2 floor.
+
+The bone pose remains a validated, independent fact about the skeleton
+(the standing lean-left pose quaternion at `BMA` + 22) and the record of how
+this was found; it is kept in `tools/research/`, not in the parser.
+
+## The signal (retired bone-pose detector)
 
 `docs/research/phase-3-findings.md` session 2 first found this in 2026-07;
 session 12 (2026-08-28) re-derived it independently, since session 2's
@@ -28,30 +63,34 @@ result was never saved as a script and had not been re-verified since. Full
 derivation, including a false start and its root cause, is in session 12.
 Summary of what is confirmed:
 
-A 4-float, quaternion-shaped block sits roughly 15 to 87 bytes after each
-per-tick `BMA` bone-record hit (tag `020070889858`, the same per-tick
-heartbeat used elsewhere for the movement-section time bridge). It holds a
-stable baseline value while the player is centered or leaning right, ramps
-smoothly (about 1 second) to a different stable value throughout a left
-lean, and ramps back on release. One component, `BMA` offset + 30, cleanly
-separates the two states: `|value| > 0.40` is leaning left, `<= 0.40` is
-not. (Apparent mid-hold sign flips are the quaternion double-cover property
-- `q` and `-q` are the same rotation - not a third state; the absolute
-value already collapses this.)
+A unit quaternion sits 22 bytes after each per-tick `BMA` bone-record hit
+(tag `020070889858`, the same per-tick heartbeat used elsewhere for the
+movement-section time bridge), expressed in the pawn's own frame (findings
+session 14: identical values at every camera yaw). It is a discrete pose:
+standing center and held lean-left are two fixed quaternions about 31
+degrees apart, agreeing to the third decimal across two controlled
+recordings (different testers, maps, operators and facing directions). The
+detector is the angular distance from the lean-left pose,
+`2*acos(|q . LEAN_LEFT_POSE|)`, under `LEAN_POSE_MAX_DEG` (10 degrees; a
+held lean sits under 2 degrees away, the nearest other pose attractor, crouch
+idle, sits 20 degrees away). Session 12's single-component threshold
+(`|BMA + 30| > 0.40`) was that quaternion's `z` component; session 13 showed
+other poses share its value, which is why it produced corpus-wide false
+positives, and session 14 replaced it.
 
 **Confirmed:** the detector, filtered to holds of at least 900 ms (holds
 under that are ordinary camera-motion noise, not a real lean - see below),
-matches all 3 logged lean-left windows in the one controlled recording
-checked (`Match-2026-07-19_14-24-49-8216`), with zero false positives
-anywhere else in that same recording's ~4.5 minutes of walking, sprinting,
-ADS, strafing, crouching and prone movement.
+matches all 3 logged lean-left windows in `Match-2026-07-19_14-24-49-8216`
+and all 6 in `Match-2026-08-28_16-46-10-18612`, with zero false positives
+anywhere else in either recording's walking, sprinting, ADS, strafing,
+crouching, prone and lean-right movement. Crouched lean-left is a different,
+undecoded pose (findings session 14) and reads `false`.
 
-**Not yet confirmed:** whether the same offset and thresholds hold for
-other operators, weapons, and record shapes. This recording is Vigil, one
-weapon, one player. Validating that (or finding the offset needs to be
-generalized, the way `f014`-family records generalize by their low byte
-rather than an absolute value) is implementation work, covered under
-Testing below.
+**Corpus check (session 14):** over 786 pawn-rounds the held-lean fraction
+is no longer dominated by frozen stationary poses; the remaining
+high-fraction pawn-rounds are repeated multi-second stationary holds at the
+exact lean pose, consistent with anchoring play. A held-lean fraction is not
+a false-positive metric; the controlled recordings are.
 
 ### Why a duration filter, not a raw per-tick flag
 
@@ -108,7 +147,7 @@ consumer-facing contract.
 `recparser/positions.py`:
 
 1. A new constant module, or additions to the existing bone/movement
-   constants: `BMA` tag, `LEAN_LEFT_OFFSET`, `LEAN_LEFT_THRESHOLD`,
+   constants: `BMA` tag, `LEAN_QUAT_OFFSET`, `LEAN_LEFT_POSE`, `LEAN_POSE_MAX_DEG`,
    `LEAN_LEFT_MIN_HOLD_MS`, named and documented the way `rays.py` names
    its constants.
 2. `extract_lean(stream, groups, pawns) -> dict[bytes, list]`: walks
@@ -116,8 +155,9 @@ consumer-facing contract.
    alongside it in `read_positions`), for each pawn's records locates the
    `BMA` tag within the record (offset varies by record length, so this is
    found fresh per record, not assumed fixed - `scratch_lean_hunt.py`
-   already does this), reads the float at `bma_offset + LEAN_LEFT_OFFSET`,
-   and buffers `(ms, abs(value) > THRESHOLD)` per tick.
+   already does this), reads the unit quaternion at
+   `bma_offset + LEAN_QUAT_OFFSET`, drops non-unit reads, and buffers
+   `(ms, pose_angle < LEAN_POSE_MAX_DEG)` per tick.
 3. A per-pawn hold-duration pass converts the raw per-tick booleans into
    the filtered `leanLeft` list: a run of consecutive `true` ticks is
    rewritten `true` only once it reaches `LEAN_LEFT_MIN_HOLD_MS`; shorter
@@ -152,8 +192,8 @@ tests should reuse it rather than re-transcribe it.
 ## Testing
 
 - Synthetic builders: a per-tick record with the `BMA` tag and controllable
-  float at the lean offset, extended from the existing movement-record test
-  builders. Unit tests: a value above threshold sustained past
+  quaternion at the lean offset, extended from the existing movement-record
+  test builders. Unit tests: the lean pose sustained past
   `MIN_HOLD_MS` reads `true`; a blip under the hold minimum reads `false`;
   the ramp-in period before the hold threshold is reached reads `false`;
   double-cover sign flip mid-hold does not break the hold (both signs
