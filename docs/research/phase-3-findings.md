@@ -1024,3 +1024,121 @@ scripts.
    but consistent with every result this session.
 3. `LEVEL2`'s (29:48-29:47) large bone-quaternion variance, unexplained -
    parked as a side-observation, not investigated further.
+
+## Session 12 (2026-08-28) — lean-left re-derived and confirmed independently; lean-right re-checked, still parked
+
+Prompted by a Siege Coach investigation (issue #43): their first-person
+replay camera showed a consistent 0.5-2.1 m horizontal offset between a
+killer's trace root and the true shot origin on several real hits, pointing
+at an undecoded lean/camera-lateral signal. Session 2's lean-left claim had
+never been saved as a script or re-verified since, so this session
+re-derives it from scratch on the same recording (session 2's "recording
+2", `Match-2026-07-19_14-24-49-8216`) before trusting the prose numbers.
+
+### False start: the first "positive control" was contaminated
+
+An initial full-record byte/float32 differential scan (center vs pooled
+lean-left vs pooled lean-right windows, following the same method as
+session 11's blind scans) found exactly one candidate distinguishing center
+from lean-left: a binary-looking float that was 1.0 throughout center and
+lean-right, 0.86 (high variance) pooled across lean-left. Taken at face
+value this looked like a clean recovery of the known signal. It was not: a
+full per-tick time series (not pooled means) showed the value is a flat 1.0
+constant across every logged lean-left AND lean-right window, and steps to
+0.0 exactly once, at the "un-ADS, stay leaned left" log line (28:08) - an
+ADS-active flag, not a lean marker. One of the three lean-left windows used
+in the pooled scan (28:12-28:08) straddled that ADS/un-ADS transition, and
+the resulting mix of 1.0/0.0 samples produced the spurious "signal." Lesson
+for future differential scans on this recording: exclude any window that
+crosses a logged state transition, and always eyeball the raw per-tick
+series before trusting a pooled mean/stdev - a contaminated window looks
+exactly like a real, noisy signal in aggregate.
+
+### The real signal
+
+With the contaminated window dropped, the same scan found nothing "tight."
+Widening to full per-tick inspection (not pooled) of the whole `BMA`-tag
+region (roughly +15 to +87 relative to the tag hit, the same broad region
+session 2 attributed to the head/chest bones) found a 4-float,
+quaternion-shaped block that:
+
+- Sits at a stable baseline throughout every center and lean-right window
+  (session 2's recording 2: roughly `-0.32, -0.52, -0.68, -0.60`).
+- Ramps smoothly (~1 s) to a different, stable value throughout every
+  lean-left window, then ramps back.
+- Appears to sign-flip mid-hold in some windows. This is not a second
+  state: all four components flip together with magnitudes unchanged - the
+  quaternion double-cover property (`q` and `-q` encode the identical
+  rotation), an engine/encoding artifact, not new information. Taking the
+  absolute value of one component collapses this correctly.
+- Matches session 2's "head and chest values essentially mirror-swap" note:
+  two of the four components swap values with each other between the two
+  states, consistent with a genuine bone-pair reorientation, not a single
+  translated offset.
+
+One component (`BMA` tag offset + 30) was used as the detector:
+`|value| > 0.40` separates the two states (center/lean-right cluster near
+0.32, lean-left near 0.48-0.60). Run across the ENTIRE recording (not just
+the lean block) with no duration filter, the raw threshold crosses 85
+times - but 82 of those are blips under 500 ms scattered through ordinary
+walking, sprinting, strafing and crouching elsewhere in the file (ordinary
+camera motion crossing the threshold momentarily). Filtering to holds of at
+least 900 ms leaves exactly 3 runs, matching the three logged lean-left
+windows almost exactly: `28:34->28:28` (5865 ms, logged `28:33->28:27`),
+`28:19->28:17` (2878 ms, logged `28:19->28:16`), `28:13->28:06` (6418 ms,
+logged `28:12->28:08` plus the "stay leaned left" tail into "center
+(un-aimed)" - the player's pose genuinely held past the un-ADS log line, so
+the longer run is correct, not an error). Zero false positives, zero missed
+holds. Script: `tools/research/scratch_lean_hunt.py` (committed).
+
+**What this is not, yet:** a meters value. Session 2's "~0.5 m lateral" was
+evidently a geometric approximation from this quaternion, not a stored
+distance; converting it to real lateral displacement would need a camera
+pivot/arm-length assumption not yet derived or validated. What is decoded,
+cleanly and independently confirmed, is a two-state marker: leaning left,
+or not.
+
+### Lean-right: re-checked, conclusion unchanged, reason strengthened
+
+The same full-record scan (byte-level and float32, both the player's body
+handle and the one weapon-adjacent handle that co-occurs with it every
+tick) found nothing for lean-right - no offset with a low-noise, consistent
+shift between center and lean-right, discrete or continuous. This is a
+materially more thorough check than session 2's known-offsets-only look,
+and it reinforces the same conclusion: parked, not guessed. The record-
+length-agnostic BMA-relative approach that worked for lean-left ruled out
+a form-shift explanation (the tag sits at a consistent relative offset
+across the record shapes checked). Per CLAUDE.md's decodability rule, this
+is not yet decoded, not unrecoverable - the game renders the lean-right
+camera shift from the file. The next real avenue is a controlled recording
+targeting lean-right specifically, or a scan of every entity handle in the
+stream rather than just the two known to co-occur with the player.
+
+### Outcome
+
+Lean-left: re-derived independently, confirmed 3-for-3 against ground
+truth with zero false positives elsewhere in the recording. Ready to
+productionize as a boolean per-tick field; see
+`docs/specs/2026-08-28-lean-left-offset-design.md`. Lean-right: still
+parked, now with a stronger negative result and a documented next step.
+
+### Instruments
+
+`tools/research/scratch_lean_hunt.py` (committed - the BMA-relative
+detector plus the whole-recording duration filter, cross-referenced against
+the ground-truth log inline). The differential scans (pooled and per-tick,
+including the contaminated first attempt) were ad hoc this session, not
+saved as standalone scripts.
+
+### Open questions after session 12
+
+1. Whether the BMA-relative offset-30 detector and the 0.40/900 ms
+   thresholds generalize to other weapons, operators, and record shapes
+   beyond this one controlled recording - needed before shipping broadly,
+   not yet checked against the wider corpus.
+2. The precise geometric meaning of the quaternion (which two components
+   mirror-swap and why) - not needed for a boolean field, but would be
+   needed for any future numeric lateral-offset output.
+3. Lean-right's signal, if it exists, is not in the player's body handle or
+   the one weapon-adjacent handle checked. A controlled recording or a
+   full-stream handle sweep are the remaining avenues.
