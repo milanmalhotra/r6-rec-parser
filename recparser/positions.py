@@ -289,6 +289,68 @@ def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge
     return pos, yaw
 
 
+# One component of a quaternion-shaped 4-float region (roughly +15 to +87)
+# following each per-tick BMA bone-record hit (findings s5, s12). Holds a
+# stable baseline while centered or leaning right, and a different stable
+# value throughout a held left lean; apparent mid-hold sign flips are the
+# quaternion double-cover property (q and -q are the same rotation), not a
+# third state, so the detector uses abs(value).
+BMA_TAG = bytes.fromhex("020070889858")
+LEAN_LEFT_OFFSET = 30
+LEAN_LEFT_THRESHOLD = 0.40    # baseline ~0.32, held lean-left ~0.48-0.60
+LEAN_LEFT_MIN_HOLD_MS = 900   # noise blips run <500ms; every real hold >=2878ms (findings s12)
+
+
+def _filter_lean_holds(ticks: list) -> list:
+    """Rewrites a raw (ms, bool) stream (descending ms, chronological) so
+    only True runs lasting at least LEAN_LEFT_MIN_HOLD_MS stay True; shorter
+    runs are ordinary camera-motion noise (findings s12). Uses full
+    hindsight - a qualifying run is marked True for its entire span, not
+    just the tail after the minimum is reached, since this is a batch
+    decode, not a live filter."""
+    out = []
+    i, n = 0, len(ticks)
+    while i < n:
+        ms, flag = ticks[i]
+        if not flag:
+            out.append((ms, False))
+            i += 1
+            continue
+        j = i
+        while j < n and ticks[j][1]:
+            j += 1
+        held = ticks[i][0] - ticks[j - 1][0] >= LEAN_LEFT_MIN_HOLD_MS
+        out.extend((ticks[k][0], held) for k in range(i, j))
+        i = j
+    return out
+
+
+def extract_lean(stream: bytes, groups, pawns: list[bytes],
+                 bridge: TimeBridge) -> dict[bytes, list]:
+    """Per-pawn left-lean stream, (ms, bool), already hold-filtered. The BMA
+    tag's own offset within a record varies by record length (findings
+    s12), so it is found fresh per record, never assumed fixed."""
+    raw: dict[bytes, list] = {h: [] for h in pawns}
+    for g in groups:
+        ms = bridge.ms_at_frame(g.frame)
+        for rec in g.records:
+            h = rec.handle
+            if h not in raw or rec.length < LEAN_LEFT_OFFSET + 4:
+                continue
+            p = stream[rec.payload_start:rec.payload_start + rec.length]
+            bma_off = p.find(BMA_TAG)
+            if bma_off == -1:
+                continue
+            off = bma_off + LEAN_LEFT_OFFSET
+            if off + 4 > len(p):
+                continue
+            v = struct.unpack_from("<f", p, off)[0]
+            if not math.isfinite(v):
+                continue
+            raw[h].append((ms, abs(v) > LEAN_LEFT_THRESHOLD))
+    return {h: _filter_lean_holds(ticks) for h, ticks in raw.items()}
+
+
 DEATH_TOLERANCE_S = 2.0   # research measured trace-stop-vs-kill within 0.6 s
                           # (s4/s5); 2 s is the safety margin. Beyond it the
                           # last keyframe is stale, and reporting it as the

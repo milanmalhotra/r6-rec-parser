@@ -31,3 +31,16 @@ def _tail(counter: int) -> bytes:
 
 def _pos_payload(tag: bytes, x: float, y: float, z: float) -> bytes:
     return FC_UPDATE + tag + struct.pack("<fff", x, y, z)
+
+
+BMA_TAG = bytes.fromhex("020070889858")
+
+
+def _bma_payload(value: float, offset: int = 30) -> bytes:
+    """A per-tick BMA bone-record payload (findings s5, s12) with a
+    controllable float at `offset` bytes from the start of the tag, matching
+    how extract_lean measures LEAN_LEFT_OFFSET."""
+    body = bytearray(max(offset + 4, 40))
+    body[:len(BMA_TAG)] = BMA_TAG
+    struct.pack_into("<f", body, offset, value)
+    return bytes(body)
