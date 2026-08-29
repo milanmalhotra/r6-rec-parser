@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+### positions: `lean`, per-tick lean direction, both sides (2026-08-28, findings s12 to s15)
+
+`PARSER_VERSION` 0.4.2.
+
+`positions.players[].lean` is a dense `[[t, side], ...]` list, one entry per
+body movement record, with `side` `-1` leaning left, `0` centered, `1`
+leaning right. It switches on the tick with no ramp and reads while walking
+as well as standing.
+
+**Decode.** A signed float sits 12 bytes before the anchor
+`b7f1e0ca 00000000 24eac4db` in every per-tick body record on the pawn
+handle, reading exactly `0.0`, `-90.0` or `+90.0`. It is located by the
+anchor, never by record offset: the offset shifts between record shapes and
+some same-prefix records use a different layout. A value outside the three
+is skipped, not rounded.
+
+**How it was found.** Session 12 decoded lean-left from a bone quaternion
+component. Session 13's corpus check found that component shared by other
+poses (one stationary Kapkan read 62.8% of a round as leaning) and paused
+the feature. Session 14 fixed that with the full pose quaternion and
+falsified the yaw-entanglement hypothesis (the quaternion is in the pawn's
+own frame). Session 15's hunt for lean-right, which no recorded bone moves
+for, found the signed field with a byte-level differential against the hand
+log, and it superseded the pose detector before either shipped.
+
+**Ground truth.** Border session 2: three lean-left and two lean-right
+windows, exact to the logged second, including a hold through an un-ADS.
+Oregon (`Match-2026-08-28_16-46-10-18612`, pinned): 21 runs alternating
+sides, including a 486 ms tap. Zero false positives across walking,
+sprinting, ADS, strafing, crouching and prone in both recordings.
+
+**Corpus.** 1.7 million pawn ticks sampled: only the three values, 98 to
+100% coverage on every body record shape, no record carrying the anchor
+twice. 42% of ranked ticks are non-zero, which is peek spam plus angle
+holding (median run 0.9 s, about 9 runs per minute per player); leaning
+ticks move at a median 1.36 m/s with 3.7% above 4 m/s, against 41.7% for
+centered ticks, matching the game's sprint-cancels-lean rule. Against the
+session 14 pose detector on standing ticks, pose lean-left implies `-90` on
+95.4% of ticks, and the pose saw only 66% of `-90` ticks (ramps, crouched
+and moving leans).
+
+**Gates.** Parity: net 100.0%, 130 reference-bug, 0 unexplained,
+coverage 14/14, unchanged. Invariants: Tier 1 clean over 24 pinned and 20
+rotating folders, every Tier 2 metric at or above its floor, all numerators
+unchanged from 0.4.1.
+The Tier 1 `lean.unsorted` check, first exercised this version, flagged 58
+defuser-plant clock restarts that `trace` and `yaw` carry identically, and
+now allows an upward step only in a round with `DefuserPlantComplete` and
+only inside the 45 s bomb timer. `positionAttribution` floor re-seeded 90.8
+to 90.69 and `pinnedMatches` 23 to 24 for the pinned Oregon recording:
+numerator unchanged at 701 (701/772 to 701/773), its solo custom-game pawn
+does not attribute, corpus dilution not a regression, recorded in
+`eval/invariant-floors.json`.
+
+**Not decoded.** Lean amount is not in this field (it is a direction), and a
+second `+-90` pair field 272 bytes apart that lights up on strafing is a
+lead for movement states, not part of this change.
+
 ### shotRays ownership: wider owner-record family recovers previously-unlinked weapons (2026-08-28, issue #42 investigation)
 
 `PARSER_VERSION` 0.4.1.

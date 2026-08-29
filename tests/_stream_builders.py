@@ -31,3 +31,15 @@ def _tail(counter: int) -> bytes:
 
 def _pos_payload(tag: bytes, x: float, y: float, z: float) -> bytes:
     return FC_UPDATE + tag + struct.pack("<fff", x, y, z)
+
+
+LEAN_ANCHOR = bytes.fromhex("b7f1e0ca0000000024eac4db")
+
+
+def _lean_payload(value: float) -> bytes:
+    """A per-tick body-record payload carrying the signed lean float 12
+    bytes before LEAN_ANCHOR (findings s15), padded like a real record."""
+    body = bytearray(64)
+    struct.pack_into("<f", body, 20, value)
+    body[32:32 + len(LEAN_ANCHOR)] = LEAN_ANCHOR
+    return bytes(body)

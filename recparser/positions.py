@@ -6,7 +6,7 @@ module replaces."""
 import math
 import struct
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import StreamError
 from .movement import FC_UPDATE, classify_handles, walk_movement
@@ -289,6 +289,40 @@ def extract_traces(stream: bytes, groups, pawns: list[bytes], bridge: TimeBridge
     return pos, yaw
 
 
+# Lean is a signed float in every per-tick body movement record, 12 bytes
+# before LEAN_ANCHOR (findings s15): 0 centered, -90 leaning left, +90
+# leaning right. It is the applied input state, so it switches on the tick
+# with no ramp, and it reads while walking as well as standing. Its record
+# offset varies by record shape, so it is located by the anchor, never by
+# offset. The word after the anchor varies per match and is not part of it.
+LEAN_ANCHOR = bytes.fromhex("b7f1e0ca0000000024eac4db")
+LEAN_VALUE_OFFSET = -12
+LEAN_SIDES = {-90.0: -1, 0.0: 0, 90.0: 1}
+
+
+def extract_lean(stream: bytes, groups, pawns: list[bytes],
+                 bridge: TimeBridge) -> dict[bytes, list]:
+    """Per-pawn lean stream, (ms, side) with side -1 left, 0 center, +1
+    right, one entry per record carrying the anchor. A value outside the
+    three known ones is skipped, not rounded."""
+    out: dict[bytes, list] = {h: [] for h in pawns}
+    for g in groups:
+        ms = bridge.ms_at_frame(g.frame)
+        for rec in g.records:
+            h = rec.handle
+            if h not in out:
+                continue
+            p = stream[rec.payload_start:rec.payload_start + rec.length]
+            i = p.find(LEAN_ANCHOR)
+            if i + LEAN_VALUE_OFFSET < 0:
+                continue
+            v = struct.unpack_from("<f", p, i + LEAN_VALUE_OFFSET)[0]
+            side = LEAN_SIDES.get(v)
+            if side is not None:
+                out[h].append((ms, side))
+    return out
+
+
 DEATH_TOLERANCE_S = 2.0   # research measured trace-stop-vs-kill within 0.6 s
                           # (s4/s5); 2 s is the safety margin. Beyond it the
                           # last keyframe is stale, and reporting it as the
@@ -309,6 +343,10 @@ class PlayerPositions:
                            # across a gap, never interpolate one
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
     pawn: bytes = b""     # this player's pawn movement handle (for the ownership link)
+    lean: list = field(default_factory=list)
+                           # [(t, side)] dense, one entry per body record,
+                           # NOT sparse like yaw; side is -1 left, 0 center,
+                           # +1 right (findings s15)
 
 
 def _death_for(trace_ms: list, kill_s: float, username: str,
@@ -346,6 +384,7 @@ def read_positions(stream: bytes, header, match_feedback,
     if not census.pawns:
         raise StreamError("no pawn handles found in movement section")
     pos, yaw = extract_traces(stream, groups, census.pawns, bridge)
+    lean = extract_lean(stream, groups, census.pawns, bridge)
     # Phantom filter: a handle can carry thousands of records and pass
     # b-family classification yet yield ZERO valid xyz keyframes - a
     # non-player trackable (2026-07-20 Border/Calypso diagnostic: 2-4 per
@@ -394,8 +433,10 @@ def read_positions(stream: bytes, header, match_feedback,
         if sample_hz:
             trace = resample_trace(trace, sample_hz)
         yaw_s = [(round(ms / 1000.0, 3), round(d, 1)) for ms, d in yaw[h]]
+        lean_s = [(round(ms / 1000.0, 3), side) for ms, side in lean[h]]
         out.append(PlayerPositions(username=player.username, attribution=how,
-                                   trace=trace, yaw=yaw_s, death=death, pawn=h))
+                                   trace=trace, yaw=yaw_s, death=death, pawn=h,
+                                   lean=lean_s))
     return out
 
 

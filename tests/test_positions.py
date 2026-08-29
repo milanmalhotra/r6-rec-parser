@@ -6,14 +6,17 @@ import struct
 
 import pytest
 
-from _stream_builders import _clock_record, _frame, _pos_payload, _rec, _tail
+from _stream_builders import (
+    LEAN_ANCHOR, _clock_record, _frame, _lean_payload, _pos_payload, _rec, _tail,
+)
 from recparser.errors import StreamError
 from recparser.events import MatchUpdate
 from recparser.header import Header, HeaderPlayer
 from recparser.movement import FC_UPDATE, walk_movement
 from recparser.positions import (
-    CLOCK_RESET_FLOOR_MS, TimeBridge, attribute_pawns, build_bridge,
-    extract_traces, read_positions, resample_trace,
+    CLOCK_RESET_FLOOR_MS,
+    TimeBridge, attribute_pawns, build_bridge, extract_lean, extract_traces,
+    read_positions, resample_trace,
 )
 from recparser.proplog import ClockTable
 
@@ -292,6 +295,65 @@ def test_unknown_tags_and_foreign_handles_ignored():
     assert pos[PAWN] == [] and yaw[PAWN] == []
 
 
+def _lean_stream(values: list[float], gap_ms: float = 500.0):
+    """One anchored body record per value, `gap_ms` apart."""
+    parts = []
+    for i, v in enumerate(values):
+        parts.append(_rec(PAWN, _lean_payload(v)))
+        parts.append(_tail(100 + i))
+    stream = b"".join(parts)
+    n = max(len(values) - 1, 1)
+    bridge = TimeBridge([(100, 10000.0), (100 + n, 10000.0 - n * gap_ms)])
+    return stream, bridge
+
+
+def test_extract_lean_maps_the_three_values_to_sides():
+    stream, bridge = _lean_stream([0.0, -90.0, 90.0, 0.0])
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert [side for _, side in lean[PAWN]] == [0, -1, 1, 0]
+    assert [ms for ms, _ in lean[PAWN]] == [10000.0, 9500.0, 9000.0, 8500.0]
+
+
+def test_extract_lean_switches_on_the_tick_with_no_hold_filter():
+    stream, bridge = _lean_stream([0.0, 90.0, 0.0])
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert [side for _, side in lean[PAWN]] == [0, 1, 0]
+
+
+def test_extract_lean_skips_an_unknown_value_instead_of_rounding_it():
+    stream, bridge = _lean_stream([0.0, 45.0, -90.0])
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert [side for _, side in lean[PAWN]] == [0, -1]
+
+
+def test_extract_lean_records_without_the_anchor_are_ignored():
+    stream = _rec(PAWN, FC_UPDATE + b"\x30\x06" + b"\x00" * 40) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert lean[PAWN] == []
+
+
+def test_extract_lean_anchor_too_early_for_a_value_is_ignored():
+    stream = _rec(PAWN, LEAN_ANCHOR + b"\x00" * 20) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert lean[PAWN] == []
+
+
+def test_extract_lean_foreign_handle_ignored():
+    other = b"\x55\x66\x00\xf0"
+    stream = _rec(other, _lean_payload(-90.0)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    lean = extract_lean(stream, groups, [PAWN], bridge)
+    assert lean[PAWN] == []
+
+
 PAWN_V = b"\x12\x70\x00\xf0"   # victim pawn
 PAWN_S = b"\x34\x70\x00\xf0"   # survivor pawn
 
@@ -357,6 +419,18 @@ def test_read_positions_end_to_end():
     # bob survives: 600 keyframes, no death
     assert len(bob.trace) == 600
     assert bob.death is None
+
+
+def test_read_positions_includes_lean():
+    # Reuses the single-pawn round-stream builder with an anchored body
+    # record injected via extra_per_tick, leaning right the whole stream.
+    extra = _rec(PAWN_V, _lean_payload(90.0))
+    stream = _build_round_stream(extra_per_tick=extra)
+    header = _round_header()
+    pp = read_positions(stream, header, [], strict=False, errors=[])
+    victim = next(p for p in pp if p.username == "alice")
+    assert victim.lean
+    assert all(side == 1 for _, side in victim.lean)
 
 
 def test_read_positions_sets_the_pawn_handle():

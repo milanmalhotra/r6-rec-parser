@@ -94,3 +94,32 @@ def test_session5_ranked_scale():
         # findings s5: trace stop within +/-0.6 s of the quantized kill time
         last_t = victim["trace"][-1][0]
         assert abs(last_t - ev["timeInSeconds"]) <= 1.0, ev["target"]
+
+
+S2 = _find("Match-2026-07-19_14-24-49-8216")
+
+
+@pytest.mark.skipif(S2 is None, reason="session-2 controlled recording absent")
+def test_session2_lean_matches_the_logged_windows_both_sides():
+    # Ground truth: docs/research/phase-3-findings.md session 2's action
+    # log (game-clock mm:ss, counting down). Findings s15 read the signed
+    # lean field against it: three lean-LEFT and two lean-RIGHT windows.
+    rd = parse_round(_rec(S2, 1), strict=False)
+    pp = next(p for p in rd["positions"]["players"] if p["username"] == "GreasyJam")
+    lean = pp["lean"]
+
+    def mmss_to_s(s: str) -> float:
+        m, sec = s.split(":")
+        return int(m) * 60 + int(sec)
+
+    # the field switches on the tick; the margin only covers the
+    # second-precision human timestamps (the measured 28:33 run ends at
+    # 28:28.3 against a logged "center 28:27")
+    MARGIN_S = 1.4
+    windows = [("28:33", "28:27", -1), ("28:25", "28:21", 1), ("28:19", "28:16", -1),
+               ("28:16", "28:12", 1), ("28:12", "28:06", -1), ("28:06", "28:02", 0)]
+    for hi, lo, side in windows:
+        hi_s, lo_s = mmss_to_s(hi), mmss_to_s(lo)
+        mid = [v for t, v in lean if lo_s + MARGIN_S <= t <= hi_s - MARGIN_S]
+        assert mid, f"window {hi}-{lo} too narrow after the margin"
+        assert all(v == side for v in mid), f"window {hi}-{lo} not held at {side}: {mid}"
