@@ -323,6 +323,40 @@ def extract_lean(stream: bytes, groups, pawns: list[bytes],
     return out
 
 
+# Look pitch is a float32 in DEGREES 16 bytes after LEAN_ANCHOR (findings
+# s16), positive looking up, hard-clamped by the engine to +-75.00. Located
+# by the same anchor as lean and for the same reason: the record offset
+# varies by shape (576 in the 1081-byte shape, 593 in the 1132-byte one), so
+# a fixed-offset read silently mixes shapes. The word at anchor+12, between
+# the anchor and this field, varies per match and is not part of either.
+PITCH_VALUE_OFFSET = 16
+PITCH_CLAMP_DEG = 75.0
+PITCH_CLAMP_TOL = 0.001   # measured max is 75.0001; beyond that the site is
+                          # not carrying a pitch and the read is dropped
+
+
+def extract_pitch(stream: bytes, groups, pawns: list[bytes],
+                  bridge: TimeBridge) -> dict[bytes, list]:
+    """Per-pawn look-pitch stream, (ms, degrees) positive up, one entry per
+    record carrying the anchor. A value outside the engine clamp is skipped,
+    not clamped: that would invent an angle the file never recorded."""
+    out: dict[bytes, list] = {h: [] for h in pawns}
+    for g in groups:
+        ms = bridge.ms_at_frame(g.frame)
+        for rec in g.records:
+            h = rec.handle
+            if h not in out:
+                continue
+            p = stream[rec.payload_start:rec.payload_start + rec.length]
+            i = p.find(LEAN_ANCHOR)
+            if i < 0 or i + PITCH_VALUE_OFFSET + 4 > len(p):
+                continue
+            v = struct.unpack_from("<f", p, i + PITCH_VALUE_OFFSET)[0]
+            if math.isfinite(v) and abs(v) <= PITCH_CLAMP_DEG + PITCH_CLAMP_TOL:
+                out[h].append((ms, v))
+    return out
+
+
 DEATH_TOLERANCE_S = 2.0   # research measured trace-stop-vs-kill within 0.6 s
                           # (s4/s5); 2 s is the safety margin. Beyond it the
                           # last keyframe is stale, and reporting it as the
@@ -344,6 +378,9 @@ class PlayerPositions:
     death: dict | None    # {"timeSecs", "x", "y", "z"} or None
     pawn: bytes = b""     # this player's pawn movement handle (for the ownership link)
     lean: list = field(default_factory=list)
+    pitch: list = field(default_factory=list)   # [(t, deg)] positive up,
+                           # dense like lean (not event-driven like yaw);
+                           # hold last value across a gap, never interpolate
                            # [(t, side)] dense, one entry per body record,
                            # NOT sparse like yaw; side is -1 left, 0 center,
                            # +1 right (findings s15)
@@ -385,6 +422,7 @@ def read_positions(stream: bytes, header, match_feedback,
         raise StreamError("no pawn handles found in movement section")
     pos, yaw = extract_traces(stream, groups, census.pawns, bridge)
     lean = extract_lean(stream, groups, census.pawns, bridge)
+    pitch = extract_pitch(stream, groups, census.pawns, bridge)
     # Phantom filter: a handle can carry thousands of records and pass
     # b-family classification yet yield ZERO valid xyz keyframes - a
     # non-player trackable (2026-07-20 Border/Calypso diagnostic: 2-4 per
@@ -434,9 +472,10 @@ def read_positions(stream: bytes, header, match_feedback,
             trace = resample_trace(trace, sample_hz)
         yaw_s = [(round(ms / 1000.0, 3), round(d, 1)) for ms, d in yaw[h]]
         lean_s = [(round(ms / 1000.0, 3), side) for ms, side in lean[h]]
+        pitch_s = [(round(ms / 1000.0, 3), round(d, 2)) for ms, d in pitch[h]]
         out.append(PlayerPositions(username=player.username, attribution=how,
                                    trace=trace, yaw=yaw_s, death=death, pawn=h,
-                                   lean=lean_s))
+                                   lean=lean_s, pitch=pitch_s))
     return out
 
 

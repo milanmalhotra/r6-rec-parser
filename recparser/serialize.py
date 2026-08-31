@@ -121,6 +121,7 @@ def _player_positions_to_dict(pp: PlayerPositions) -> dict:
         "yaw": [list(e) for e in pp.yaw],
         "death": pp.death,
         "lean": [list(e) for e in pp.lean],
+        "pitch": [list(e) for e in pp.pitch],
     }
 
 

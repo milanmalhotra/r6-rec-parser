@@ -7,7 +7,8 @@ import struct
 import pytest
 
 from _stream_builders import (
-    LEAN_ANCHOR, _clock_record, _frame, _lean_payload, _pos_payload, _rec, _tail,
+    LEAN_ANCHOR, _clock_record, _frame, _lean_payload, _pitch_payload,
+    _pos_payload, _rec, _tail,
 )
 from recparser.errors import StreamError
 from recparser.events import MatchUpdate
@@ -15,7 +16,8 @@ from recparser.header import Header, HeaderPlayer
 from recparser.movement import FC_UPDATE, walk_movement
 from recparser.positions import (
     CLOCK_RESET_FLOOR_MS,
-    TimeBridge, attribute_pawns, build_bridge, extract_lean, extract_traces,
+    TimeBridge, attribute_pawns, build_bridge, extract_lean, extract_pitch,
+    extract_traces,
     read_positions, resample_trace,
 )
 from recparser.proplog import ClockTable
@@ -715,3 +717,79 @@ def test_attribute_pawns_defaults_unchanged():
                           strict=False, errors=errors)
     assert out == {}
     assert len(errors) == 2
+
+
+def _pitch_stream(values: list[float], gap_ms: float = 500.0):
+    """One anchored body record per pitch value, `gap_ms` apart."""
+    parts = []
+    for i, v in enumerate(values):
+        parts.append(_rec(PAWN, _pitch_payload(v)))
+        parts.append(_tail(100 + i))
+    stream = b"".join(parts)
+    n = max(len(values) - 1, 1)
+    bridge = TimeBridge([(100, 10000.0), (100 + n, 10000.0 - n * gap_ms)])
+    return stream, bridge
+
+
+def test_extract_pitch_reads_degrees_positive_up():
+    stream, bridge = _pitch_stream([0.0, 75.0, -75.0, 12.5])
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    pitch = extract_pitch(stream, groups, [PAWN], bridge)
+    assert [round(d, 2) for _, d in pitch[PAWN]] == [0.0, 75.0, -75.0, 12.5]
+    assert [ms for ms, _ in pitch[PAWN]] == [10000.0, 9500.0, 9000.0, 8500.0]
+
+
+def test_extract_pitch_skips_a_value_outside_the_engine_clamp():
+    # beyond +-75 the site is not carrying a pitch; dropping beats clamping,
+    # which would invent an angle the file never recorded
+    stream, bridge = _pitch_stream([0.0, 130.0, -75.0])
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    pitch = extract_pitch(stream, groups, [PAWN], bridge)
+    assert [round(d, 2) for _, d in pitch[PAWN]] == [0.0, -75.0]
+
+
+def test_extract_pitch_accepts_the_measured_clamp_overshoot():
+    stream, bridge = _pitch_stream([75.0001, -75.0001])
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    pitch = extract_pitch(stream, groups, [PAWN], bridge)
+    assert len(pitch[PAWN]) == 2
+
+
+def test_extract_pitch_is_located_by_anchor_not_by_offset():
+    # same value at two different record shapes: a fixed-offset read would
+    # find it in only one of them (findings s16, why session 11 missed it)
+    short = _rec(PAWN, _pitch_payload(40.0))
+    long_body = bytearray(_pitch_payload(40.0))
+    long_body[0:0] = bytes(24)        # shift the whole record
+    parts = [short, _tail(100), _rec(PAWN, bytes(long_body)), _tail(101)]
+    stream = b"".join(parts)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (101, 9500.0)])
+    pitch = extract_pitch(stream, groups, [PAWN], bridge)
+    assert [round(d, 2) for _, d in pitch[PAWN]] == [40.0, 40.0]
+
+
+def test_extract_pitch_records_without_the_anchor_are_ignored():
+    stream = _rec(PAWN, FC_UPDATE + bytes([0x30, 0x06]) + bytes(40)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    pitch = extract_pitch(stream, groups, [PAWN], bridge)
+    assert pitch[PAWN] == []
+
+
+def test_extract_pitch_anchor_too_late_for_a_value_is_ignored():
+    body = bytearray(48)
+    body[36:36 + len(LEAN_ANCHOR)] = LEAN_ANCHOR   # anchor+16 runs past the end
+    stream = _rec(PAWN, bytes(body)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    pitch = extract_pitch(stream, groups, [PAWN], bridge)
+    assert pitch[PAWN] == []
+
+
+def test_extract_pitch_and_lean_read_the_same_record_independently():
+    stream = _rec(PAWN, _pitch_payload(30.0, lean=-90.0)) + _tail(100)
+    groups = walk_movement(stream, 0, len(stream), strict=True, errors=[])
+    bridge = TimeBridge([(100, 10000.0), (200, 9000.0)])
+    assert [s for _, s in extract_lean(stream, groups, [PAWN], bridge)[PAWN]] == [-1]
+    assert [round(d, 2) for _, d in extract_pitch(stream, groups, [PAWN], bridge)[PAWN]] == [30.0]
