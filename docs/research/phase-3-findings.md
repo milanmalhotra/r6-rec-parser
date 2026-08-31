@@ -1498,3 +1498,139 @@ section). Instruments: `scratch_lean_right_quats.py` (unit-block enumeration),
 `scratch_lean_right_sweep.py` (all-handle differential; its first version
 missed the field through a scan bug and was superseded by the ad hoc
 percentile ranking quoted above).
+
+## Session 16 (2026-08-31): per-tick look pitch found, 16 bytes after the lean anchor; session 11 closed with a positive
+
+Session 11 (2026-07-22) hunted per-tick pitch, falsified four hypotheses and
+recorded the accepted "failure" outcome. It also left an explicit caveat: the
+composite's sub-records 3-6 were parked, not falsified, and its open question
+2 ("whether pitch is simply not recorded in this replay format at all") was
+labeled "not proven". Two later results made a re-run worth doing:
+
+1. Phase 5 shipped `shotRays[].pitchDeg`, derived at `rays.py:273` as
+   `asin(dz)` of a stored unit direction vector. The format demonstrably
+   stores full 3D look direction, so open question 2 is falsified: pitch is
+   in the file, at least at trigger pull.
+2. Session 15 decoded `lean` from the per-tick body record, and could only do
+   it by abandoning offset-based scanning. Session 11's blind scan was a
+   fixed 4-byte-aligned offset sweep of ONE record shape, which is precisely
+   the method that hid lean for three sessions.
+
+The request came from the Siege Coach side (their issue #356, a first-person
+fight panel that hardcodes the horizon because no per-tick pitch existed).
+
+### The field
+
+A float32 in DEGREES, positive looking up, at `LEAN_ANCHOR + 16`, the same
+12-byte anchor `b7f1e0ca 00000000 24eac4db` session 15 already uses for lean.
+Layout around the anchor: lean at -12, the anchor, a per-match-varying word
+at +12, pitch at +16. Hard-clamped by the engine to exactly +-75.00.
+
+Located by anchor, never by offset, for the same reason lean is: the raw
+offset moves with record shape (576 in the 1081-byte shape, 593 in the
+1132-byte, 653 in 1158, 669 in 1208).
+
+### Why session 11 missed it
+
+Two independent reasons, both structural rather than bad luck. Its blind scan
+covered only the 1081-byte `3006` idle-tick shape, and at any single offset
+that scan mixes shapes and washes the signal out. And the `3006` idle shape
+is the one frequent family that carries neither this scalar's neighbors nor
+the orientation tail described below, so it was the worst possible choice of
+record to scan.
+
+### Ground truth
+
+Session 11's own controlled recording, re-used unchanged:
+`Match-2026-07-22_20-16-17-33372-R01.rec`, Border, Zofia solo, scripted
+level/clamp-up/clamp-down windows across stationary, walking, sprinting and
+ADS. Archived to `Saved GT Matches` this session; it was 22 folders from
+rotating out of `MatchReplay`.
+
+On that recording: present in 1923 of 1925 pawn ticks, range exactly
+-75.0000 to +75.0001, 532 exact clamp reads, zero samples beyond the clamp,
+level windows reading ~0.
+
+The raw hold-window means look unimpressive (+64.4 at HOLD top, -46.9 at HOLD
+bottom) because the hand-written window labels lag the action by 0.5 to 1.5 s
+and bleed ramp into each hold. That is an explanation, and this project
+distrusts explanations that rescue a result, so it was not relied on. The
+window-independent test below is what settles it.
+
+### Cross-validation against the ray channel (the decisive test)
+
+Per-tick pitch was compared against `shotRays[].pitchDeg` at fire time. The
+ray channel is decoded from a different record family by a different method,
+so this test shares no assumption with the GT windows.
+
+    match        rays   median |dpitch|   <=5 deg   p90    ray coverage
+    Chalet R01    431       0.64 deg       99.3%   1.53         431/431
+    Border R01    384       0.73 deg       99.0%   1.60         384/384
+    third R01     382       0.72 deg       97.4%   2.07         382/382
+
+Control, same harness, already-trusted channels: per-tick yaw against ray
+`yawDeg` reads a median of 0.20 deg but covers only 332 of 431 rays on
+Chalet, and degrades badly on the third round (p90 69 deg). Pitch is both
+denser and better behaved than yaw.
+
+### A second, redundant carrier
+
+The unit quaternion at `payload_end - 17` also carries pitch, as
+`asin(2*(qy*qz + qw*qx))`, with roll identically zero. `positions.py:279-284`
+has been reading that exact quaternion for two months for sprint yaw and
+extracting only `(qz, qw)`.
+
+It agrees with the scalar to a median of 0.00 deg (p90 0.20 to 0.56), which
+is the strongest evidence in this session: two carriers found by two
+independent scans, agreeing to zero. It is not shipped, because it is sparser
+(13,063 samples against 35,022 on Chalet; 370 rays covered against 431). It
+rides any record whose FC-UPDATE tag has the 0x08 bit set, which reframes
+session 10's "sprint yaw tag b803" as "position record with orientation
+tail": the tail also rides b801, b802 and 3806.
+
+### Ruled out, so nobody re-runs it
+
+Look direction is NOT stored as a unit 3-vector anywhere in the per-tick
+channel: every byte offset, aligned and unaligned, across all 34 record
+shapes, at full tick coverage of the scripted minute. 35,476 unit-vector hits
+at 641 distinct sites, 84 site/axis combinations with full hold coverage,
+zero passing. The decisive kill: during both stationary clamp holds, no unit
+vector anywhere in any pawn record had a component in [0.94, 0.995], and a
+pitch-carrying unit vector must read ~+-0.966 there. The one near-miss
+(len-1132 offset 10/14, reading ~0.965 during ADS) is POSITIVE in both the
+up and down ADS holds, so it is a horizontal facing component, not pitch.
+
+### Record shape census (first time written down)
+
+Single pawn, 1925 records, 34 distinct payload lengths, every record starting
+`607385fe` (FC-UPDATE) plus a 2-byte tag. Frequent shapes: `3006` idle tick
+(1081, n=497), `b803` position+tail (1208, n=384), `b802` orientation (1132,
+n=343), `b001` position (1158, n=200), `3806` idle+tail (1115, n=110), plus
+b801 and the 3005/3805/3007/3008/3003 stance variants. The lean anchor is
+present in 100% of pawn records of every frequent shape, which is why the
+scalar carrier has near-total coverage while the tail quaternion does not.
+
+### Sub-records 3-6: bounded, still open
+
+Session 11's parked lead exists and was scanned: `[0b][hash][entity handle]
+[payload][1.0 pad]` entries after BMB, reusing the BMA/BMB hashes plus
+`e387a36f`, `2b1cd883`, `4df97587`, `6cf375b6`, `07605832`, referencing a
+handle adjacent to the pawn in handle space, 810 occurrences per hash per
+round. It contains nothing quaternion-shaped that correlates with pitch.
+Pitch does not live there. What those entity references mean is still
+undecoded, so the lead is narrowed, not closed.
+
+### Control
+
+The session 11 BMA/BMB result reproduces exactly: both bones read flat across
+all five holds (within-hold sd 0.0000 to 0.0014) at genuinely different look
+angles. The harness that found pitch also reproduces the old negative, which
+is what makes the new positive trustworthy.
+
+### Shipped
+
+`positions.players[].pitch`, a dense `[[t, deg], ...]` list, one entry per
+body movement record, positive up. Hold the last value across a gap, never
+interpolate. Values outside the clamp are skipped, not clamped: clamping
+would invent an angle the file never recorded. `PARSER_VERSION` 0.4.3, Tier 1
+check `pitch.*` gated at zero violations.

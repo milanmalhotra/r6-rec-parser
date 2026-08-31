@@ -43,3 +43,13 @@ def _lean_payload(value: float) -> bytes:
     struct.pack_into("<f", body, 20, value)
     body[32:32 + len(LEAN_ANCHOR)] = LEAN_ANCHOR
     return bytes(body)
+
+
+def _pitch_payload(value: float, lean: float = 0.0) -> bytes:
+    """Same body record as _lean_payload, with the pitch float 16 bytes
+    AFTER the anchor (findings s16). The word between them at anchor+12
+    varies per match in real files, so it is filled with junk here."""
+    body = bytearray(_lean_payload(lean))
+    struct.pack_into("<I", body, 32 + len(LEAN_ANCHOR), 0x5DC5E600)
+    struct.pack_into("<f", body, 32 + len(LEAN_ANCHOR) + 4, value)
+    return bytes(body)

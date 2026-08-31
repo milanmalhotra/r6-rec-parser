@@ -224,6 +224,36 @@ def check_positions_lean(round_d: dict) -> list[tuple[str, str]]:
     return out
 
 
+PITCH_CLAMP_DEG = 75.0    # engine vertical aim limit, measured independently
+PITCH_CLAMP_TOL = 0.001   # from the ray channel (phase 5) and the per-tick
+                          # field (findings s16); they agree to 0.00 median
+
+
+def check_positions_pitch(round_d: dict) -> list[tuple[str, str]]:
+    """Structural sanity of positions.players[].pitch. Degrees, positive up,
+    bounded by the engine clamp. Timestamps count down like trace/yaw/lean,
+    and like them restart at a defuser plant, so an upward step is allowed
+    only in a round with a plant and only inside the bomb timer."""
+    out: list[tuple[str, str]] = []
+    planted = any((u.get("type") or {}).get("name") == "DefuserPlantComplete"
+                  for u in round_d.get("matchFeedback") or [])
+    for p in (round_d.get("positions") or {}).get("players", []):
+        prev_t = None
+        for i, e in enumerate(p.get("pitch") or []):
+            if not (isinstance(e, list) and len(e) == 2):
+                out.append(("pitch.bad-shape", f"{p.get('username')} entry {i}: {e!r}"))
+                continue
+            t, deg = e
+            if isinstance(deg, bool) or not isinstance(deg, (int, float)):
+                out.append(("pitch.bad-value", f"{p.get('username')} entry {i} pitch {deg!r}"))
+            elif abs(deg) > PITCH_CLAMP_DEG + PITCH_CLAMP_TOL:
+                out.append(("pitch.out-of-clamp", f"{p.get('username')} entry {i} pitch {deg}"))
+            if prev_t is not None and t > prev_t and not (planted and t <= BOMB_TIMER_S):
+                out.append(("pitch.unsorted", f"{p.get('username')} entry {i} at t={t} follows t={prev_t}"))
+            prev_t = t
+    return out
+
+
 ALL_CHECKS = (
     check_referential_integrity,
     check_loadout_uniqueness,
@@ -232,6 +262,7 @@ ALL_CHECKS = (
     check_shot_kill_agreement,
     check_shot_rays,
     check_positions_lean,
+    check_positions_pitch,
 )
 
 

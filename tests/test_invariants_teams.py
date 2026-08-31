@@ -97,7 +97,7 @@ def test_non_fatal_shot_hit_is_not_checked():
 
 
 def test_check_round_runs_every_check():
-    assert len(ALL_CHECKS) == 7
+    assert len(ALL_CHECKS) == 8
     r = _round(teams=_teams(a_won=True, d_won=True),
                loadouts=[{"username": "Alice"}, {"username": "Alice"}])
     names = [x[0] for x in check_round(r)]

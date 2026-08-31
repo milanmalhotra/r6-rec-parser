@@ -501,9 +501,9 @@ def test_read_rays_unnamed_owner_when_link_resolves_but_pawn_not_named():
     assert census.unattributed == 1
 
 
-def test_version_is_0_4_2():
+def test_version_is_0_4_3():
     from recparser import PARSER_VERSION
-    assert PARSER_VERSION == "0.4.2"
+    assert PARSER_VERSION == "0.4.3"
 
 
 def test_interp_position_interpolates_between_bracketing_keyframes():

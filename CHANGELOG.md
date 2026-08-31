@@ -2,6 +2,77 @@
 
 ## Unreleased
 
+### positions: `pitch`, per-tick look pitch in degrees (2026-08-31, findings s16)
+
+`PARSER_VERSION` 0.4.3.
+
+`positions.players[].pitch` is a dense `[[t, deg], ...]` list, one entry per
+body movement record, positive looking up, hard-clamped by the engine to
+`+-75.00`. Hold the last value across a gap, never interpolate. It is as
+dense as `lean` and roughly 2.8x denser than `yaw`, which fires only while
+turning.
+
+**Decode.** A float32 in degrees sits 16 bytes after the anchor
+`b7f1e0ca 00000000 24eac4db`, the same anchor `lean` already uses. Layout:
+lean at -12, the anchor, a per-match-varying word at +12, pitch at +16. It is
+located by the anchor, never by record offset: the offset moves with record
+shape (576 in the 1081-byte shape, 593 in the 1132-byte, 653, 669). A value
+outside the clamp is skipped, not clamped, since clamping would invent an
+angle the file never recorded.
+
+**How it was found.** Session 11 (2026-07-22) hunted pitch and recorded a
+failure, but it parked sub-records 3-6 without falsifying them and labeled
+"pitch may not be recorded at all" explicitly unproven. Phase 5 then shipped
+`shotRays[].pitchDeg`, proving the format stores full 3D look direction, and
+session 15 showed that offset-based scanning is what hides fields in this
+record family. Re-running the hunt with anchor-relative scanning found the
+field in session 11's own recording. Session 11 missed it twice over: its
+blind scan covered only the 1081-byte `3006` idle shape, and at a single
+offset that scan mixes record shapes and washes the signal out.
+
+**Ground truth.** Session 11's controlled recording, unchanged
+(`Match-2026-07-22_20-16-17-33372`, Border, Zofia solo, scripted clamp
+windows across stationary, walking, sprinting and ADS). Present in 1923 of
+1925 pawn ticks, range exactly -75.0000 to +75.0001, 532 exact clamp reads,
+zero samples beyond the clamp, level windows at ~0.
+
+**Cross-validation.** Compared against `shotRays[].pitchDeg` at fire time, a
+channel decoded from a different record family by a different method, so the
+test shares no assumption with the hand-labeled windows: median disagreement
+0.64 / 0.73 / 0.72 degrees across Chalet, Border and a third ranked round,
+97 to 99% within 5 degrees, at 100% ray coverage (1,197 shots). The same
+harness on the already-shipped channels reads a 0.20 degree median for yaw
+but covers only 332 of 431 rays on Chalet.
+
+**A second carrier, not shipped.** The unit quaternion at `payload_end - 17`
+also carries pitch as `asin(2*(qy*qz + qw*qx))`, roll identically zero;
+`positions.py` has been reading that quaternion for sprint yaw for two months
+and discarding pitch. It agrees with the shipped scalar to a median of
+0.00 degrees, which is the strongest evidence here: two carriers found by two
+independent scans agreeing to zero. It is not shipped because it is sparser
+(13,063 samples against 35,022 on Chalet). It also reframes session 10's
+"sprint yaw tag b803" as "position record with orientation tail", since the
+tail rides b801, b802 and 3806 too.
+
+**Not decoded.** Look direction is not stored as a unit 3-vector anywhere in
+the per-tick channel: every offset, aligned and unaligned, across all 34
+record shapes, at full tick coverage, zero candidates surviving. Session 11's
+sub-records 3-6 lead is narrowed rather than closed: it exists, it was
+scanned, it carries no pitch, and its entity references remain undecoded.
+
+**Gates.** Parity: raw 95.78%, net 100.0%, 130 reference-bug, 0 ours-bug,
+0 unexplained, coverage 14/14, unchanged. Invariants: GATE PASSED over 25
+pinned and 18 rotating folders, Tier 1 no violations, every Tier 2 metric at
+or above its floor with no floor re-seeded. New Tier 1 check `pitch.*`
+(bad-shape, bad-value, out-of-clamp, unsorted), clean on its first run, with
+the same defuser-plant clock restart allowance `trace`, `yaw` and `lean`
+already carry.
+
+`pinnedMatches` rises 24 to 25: session 11's pitch ground-truth recording
+`Match-2026-07-22_20-16-17-33372` was archived into `Saved GT Matches` and
+pinned this session, 22 folders from rotating out of `MatchReplay`. It is a
+solo recording, and no metric floor needed re-seeding for it.
+
 ### positions: `lean`, per-tick lean direction, both sides (2026-08-28, findings s12 to s15)
 
 `PARSER_VERSION` 0.4.2.
